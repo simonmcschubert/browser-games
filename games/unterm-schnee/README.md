@@ -4,7 +4,7 @@ A quiet adventure for 1 to 8 people in one room. The world is on the TV or a lap
 
 ## State
 
-Places 1 (snowfield), 3 (the ear), 4 (the dreams), 5 (the heart) and 6 (the awakening) of 6 are playable, about five minutes each. Each leads straight into the next. The full journey is planned for about 30 minutes: snowfield, fur forest, the ear, the dreams, the heart, the awakening. If time runs short, the fur forest is left out first.
+All six places are playable, about five minutes each. Each leads straight into the next. The full journey takes about 30 minutes: snowfield, fur forest, the ear, the dreams, the heart, the awakening.
 
 ## Place 1, the snowfield
 
@@ -13,6 +13,16 @@ Places 1 (snowfield), 3 (the ear), 4 (the dreams), 5 (the heart) and 6 (the awak
 - When at least 60 % of the group is near the great tree, the stars fly into it and it lights up.
 - Drifting sparks point the way when nothing happens for a while. Glass baubles light up near a lantern and take on some of its color.
 - The land rises and falls with a breath of nine seconds. This is the first hint of the secret.
+
+## Place 2, the fur forest
+
+- A forest without branches: every stem is a hair, up to 45 metres tall. They bend aside for the group and for the camera, lead the light of a lantern upwards and lose their snow when somebody touches them.
+- Moths of light sleep on a thick stem in thousands. The first lantern wakes them; from then on they fly ahead as a river of light to wherever the group should go.
+- An old bell hangs frozen between three stems. Lanterns thaw it, the more the faster. It tolls once, and a ring of light runs through the forest.
+- Three crystal flowers dissolve into drifting seeds when a lantern touches them. Glass baubles and a paper star along the way light up by themselves.
+- When everybody stands in the clearing (after 45 seconds, half is enough), the forest holds its breath for ten seconds. Then a shiver runs to the horizon: all hairs rise, the snow flies up, the stars appear.
+- The way ends in a dark opening. Behind it the walls turn into folds of mother-of-pearl, lit from the ear that comes next.
+- Frost crystals on the stems light up as lanterns pass. Nobody can get lost: the middle of the forest is free to cross, and `abS` and `bisS` in fellland.ts keep the group's place on the way within the current part of the story.
 
 ## Place 3, the ear
 
@@ -59,21 +69,23 @@ Places 1 (snowfield), 3 (the ear), 4 (the dreams), 5 (the heart) and 6 (the awak
 ## Code
 
 - [tv.ts](src/tv.ts) runs the game on the TV. [handy.ts](src/handy.ts) is the phone. It needs neither 3D nor sound nor WebAssembly, because locked-down iPhones block them. [netz.ts](src/netz.ts) connects both through `/api/schnee/*`.
+- Place 2: [fellwald.ts](src/welt/fellwald.ts) is story and camera, [fellland.ts](src/welt/fellland.ts) the way, the ground and where every hair grows (pure functions with tests), [haare.ts](src/welt/haare.ts) draws about 12,000 hairs as ribbons in three levels of detail, [felldinge.ts](src/welt/felldinge.ts) ground, down, mist, moths, flowers and the opening. `halmPunkt` and the shader function `punkt` must stay the same curve.
 - [regeln.ts](src/regeln.ts): landscape, places, walking. Pure functions with tests.
 - [welt.ts](src/welt/welt.ts): what all places share: people, lanterns, camera, picture. Each place is a class with its own scene and story: [schneefeld.ts](src/welt/schneefeld.ts), [traum.ts](src/welt/traum.ts). `REISE` in tv.ts lists them in order. [glsl.ts](src/welt/glsl.ts): light, breath and mist shared by all materials. [himmel.ts](src/welt/himmel.ts), [boden.ts](src/welt/boden.ts), [wald.ts](src/welt/wald.ts), [wanderer.ts](src/welt/wanderer.ts), [effekte.ts](src/welt/effekte.ts), [funken.ts](src/welt/funken.ts): what is seen. [ton.ts](src/ton.ts): music in layers and sounds.
-- The resolution drops by itself when the computer is too slow. `?leicht` is a lean mode for tests.
+- The resolution drops by itself when the computer is too slow. Places 2 and 6 then also draw fewer hairs and blades; place 2 also less mist and fewer moths. `?leicht` is a lean mode for tests.
 - Pictures, models and sounds were made with AI for this game. [dateien.ts](src/dateien.ts) lists them.
 
 ## Keys on the TV
 
 **N** jumps to the next thing, **Q** shows the code for latecomers, **Shift+R** opens a new room.
 
-`?ort=3` in the address starts at the ear, `?ort=4` at the dreams, `?ort=5` at the heart, `?ort=6` at the awakening.
+`?ort=2` in the address starts in the fur forest, `?ort=3` at the ear, `?ort=4` at the dreams, `?ort=5` at the heart, `?ort=6` at the awakening.
 
 ## Tools
 
 ```sh
 node games/unterm-schnee/tools/bilder.mjs /tmp/pictures [filter] [width]     # still pictures of the scenes in tools/bilder.json
 node games/unterm-schnee/tools/roh.mjs /tmp/raw                              # takes over raw pictures, models and sounds
+node games/unterm-schnee/tools/irren.mjs /tmp/stray 20                       # place 2 with 1, 3 and 8 people who wander off: 20 games by the real rules, 4 seconds each
 node games/unterm-schnee/tools/spielen.mjs http://localhost:8787 /tmp/play 3 4  # plays everything with 3 simulated phones at 4x speed; ORT=4 starts at the dreams
 ```

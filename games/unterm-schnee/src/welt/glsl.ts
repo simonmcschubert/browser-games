@@ -24,6 +24,8 @@ float atem(vec2 p) { return uZug * hebt(p); }
 vec2 rund(vec3 d) { return vec2(atan(d.z, d.x) * .15915494 + .5, acos(clamp(d.y, -1., 1.)) * .31830989); }
 /** Panorama lookup without the thin line where the angle jumps from one end to the other. */
 vec4 ohneNaht(sampler2D t, vec2 u) { vec2 a = dFdx(u), b = dFdy(u); a.x -= floor(a.x + .5); b.x -= floor(b.x + .5); return textureGrad(t, u, a, b); }
+/** Place 2, the forest: moonlight in mist, warm ground. uGlut is the light inside the stems, uSchlag clears the air. */
+vec3 himmelWeich2(vec3 d) { float h = max(d.y, 0.), m = max(dot(normalize(vec3(d.x, d.y * .5, d.z)), normalize(vec3(uMond.x, uMond.y * .5, uMond.z))), 0.), dicht = 1. - uSchlag * .75; vec3 c = mix(vec3(.0120, .0215, .0430), vec3(.0022, .0048, .0140), pow(h, .45)); c += (vec3(.020, .032, .052) * pow(m, 3.) + vec3(.080, .092, .104) * pow(m, 18.)) * dicht; c += vec3(.030, .0135, .0050) * exp(-max(d.y + .12, 0.) * 7.) * .55 * dicht * dicht; return c * uHell + vec3(.030, .015, .0065) * uGlut * exp(-h * 9.); }
 /** Place 3, uOhr: colour of the passage (0 cold, 1 honey, 2 violet), breath, thickness of the mist, how far inside the hall. */
 uniform vec4 uOhr; vec3 ohrWeich(vec3 d) { vec3 c = mix(vec3(.012, .021, .044), vec3(.030, .017, .020), min(uOhr.x, 1.)); c = mix(c, vec3(.024, .014, .066), clamp(uOhr.x - 1., 0., 1.)); return c * (.62 + .45 * uOhr.y) * (1. - .35 * d.y); }
 vec3 ohrNebel(vec3 c, vec3 p, vec3 v) { float d = length(v), f = 1. - exp(-d * .0092 * uOhr.z - max(0., -5. - p.y) * .075 * step(.5, uOhr.x)); return mix(c, ohrWeich(v / max(d, .001)) * 1.25, f); }
@@ -32,6 +34,7 @@ vec3 morgenWeich(vec3 d) { float h = max(d.y, 0.), a = dot(normalize(d.xz + 1e-5
 vec3 morgen(vec3 d) { float w = atan(d.x * uOsten.y - d.z * uOsten.x, dot(d.xz, uOsten)), h = asin(clamp(d.y, -1., 1.)) / .78; vec3 t = ohneNaht(uDaemm, vec2(w * .15915494 * 2. + .47, clamp(h, .004, .996))).rgb; float s = smoothstep(1., .45, h) * smoothstep(1.6, .7, abs(w)); return uMorgen * (t * t * .62 + t * .05) * s * step(-.02, d.y); }
 /** The soft colour of the sky in one direction: mist, ambient light. */
 vec3 himmelWeich(vec3 d) {
+  if (abs(uOrt - 2.) < .5) return himmelWeich2(d);
   if (abs(uOrt - 3.) < .5) return ohrWeich(d);
   if (abs(uOrt - 5.) < .5) return mix(vec3(.0125, .0195, .0360), vec3(.0042, .0068, .0150), clamp(d.y * .6 + .4, 0., 1.)) + vec3(.052, .018, .010) * min(uGlut, 1.) * (.70 - .55 * d.y); if (abs(uOrt - 4.) < .5) { float h = abs((uDreh * d).y); return (vec3(.150, .070, .058) * exp(-h * 15.) + vec3(.040, .026, .092) * exp(-h * 3.6) + vec3(.005, .005, .020)) * uHell; } float h = max(d.y, 0.), m = max(dot(normalize(vec3(d.x, d.y * .6, d.z)), normalize(vec3(uMond.x, uMond.y * .6, uMond.z))), 0.);
   vec3 c = mix(vec3(.0085, .0185, .044), vec3(.0011, .0028, .0100), pow(h, .40)); c += vec3(.020, .031, .052) * pow(m, 5.) + vec3(.045, .056, .072) * pow(m, 40.) * .8;
@@ -39,7 +42,9 @@ vec3 himmelWeich(vec3 d) {
   c += vec3(.003, .022, .016) * uAurK * exp(-h * 2.2) * (.55 + .45 * -d.z); return c * uHell + vec3(.035, .019, .007) * uWarm * exp(-h * 3.) * max(0., -d.z); }
 /** Everything in the sky except the moon disc and the stars. */
 vec3 aurora(vec3 d) { return d.y > .004 ? texture2D(uAurora, vec2(atan(d.z, d.x) * .15915494 + .5, sqrt(clamp(d.y, 0., 1.)))).rgb * uAurK : vec3(0.); }
-vec3 himmel(vec3 d) { if (abs(uOrt - 6.) < .5 && uMorgen > .001) return himmelWeich(d) * .75 + pow(ohneNaht(uMilch, rund(d)).rgb, vec3(1.7)) * .20 * smoothstep(-.02, .5, d.y) * uHell + aurora(d) * mix(1., .35, uMorgen * smoothstep(.6, .1, d.y)) + morgen(d);
+vec3 himmel(vec3 d) {
+  if (abs(uOrt - 2.) < .5) return himmelWeich2(d) + pow(ohneNaht(uMilch, rund(d)).rgb, vec3(1.5)) * .42 * uSchlag * smoothstep(-.02, .4, d.y);
+  if (abs(uOrt - 6.) < .5 && uMorgen > .001) return himmelWeich(d) * .75 + pow(ohneNaht(uMilch, rund(d)).rgb, vec3(1.7)) * .20 * smoothstep(-.02, .5, d.y) * uHell + aurora(d) * mix(1., .35, uMorgen * smoothstep(.6, .1, d.y)) + morgen(d);
   if (abs(uOrt - 5.) < .5) return himmelWeich(d); if (abs(uOrt - 4.) < .5) { vec3 D = uDreh * d; return ohneNaht(uPano, rund(D)).rgb * uHell; } vec3 c = himmelWeich(d); c += pow(ohneNaht(uMilch, rund(d)).rgb, vec3(1.7)) * .20 * smoothstep(-.02, .5, d.y) * uHell; return c + aurora(d); }
 /** Firs between camera and group melt away, so that nobody is ever hidden. */
 bool imWeg(vec3 p, vec2 px) { if (uFrei.w <= 0.) return false; vec3 a = uFrei.xyz - cameraPosition; float l = length(a), t = dot(p - cameraPosition, a) / l; if (t > l - 1.5) return false; float d = length(p - cameraPosition - a * (t / l)), r = mix(1.2, uFrei.w, clamp(t / l, 0., 1.)); return d < r * (.86 + .22 * hsh(floor(px))); }
@@ -51,8 +56,11 @@ vec3 lampen(vec3 p, vec3 n, float weich) { vec3 s = vec3(0.); for (int i = 0; i 
     s += uLC[i] * w * a; } return s; }
 /** Light of everything that was woken: baubles, stones, the great tree. */
 vec3 karte(vec3 p) { vec2 u = p.xz / ${KARTE_M.toFixed(1)} + .5; if (abs(u.x - .5) > .5 || abs(u.y - .5) > .5) return vec3(0.); return texture2D(uKarte, vec2(u.x, 1. - u.y)).rgb; }
+/** Mist of place 2: deep between the stems, thick and warm at the ground, whose height near the group is uFrei.y. */
+vec3 nebel2(vec3 c, vec3 p, vec3 eye) { vec3 v = p - eye; float d = length(v); vec3 r = v / max(d, .001); float h = max(p.y - uFrei.y + 1.1, 0.), f = 1. - exp(-d * mix(.0135, .0010, uSchlag) - pow(d * mix(.0060, .0014, uSchlag), 2.)), q = fbm(p.xz * .06 - uWind * uT * .10 + p.y * .05), tief = (1. - exp(-d * .036)) * exp(-h * .26) * (.20 + .85 * q) * (1. - uSchlag * .85); vec3 n = himmelWeich2(vec3(r.x, r.y * .75 + .02, r.z)) * 1.15; float lo = length((p - vec3(-4., 3., -99.) - vec3(.35, -.134, -.927) * clamp(dot(p - vec3(-4., 3., -99.), vec3(.35, -.134, -.927)), 0., 110.)) * vec3(1., .8, .75)), loch = (1. - uSchlag) * smoothstep(27., 12., lo), weit = smoothstep(36., 58., length(eye - vec3(-4., 3., -90.))); f = mix(f, 1., (1. - uSchlag) * smoothstep(52., 24., lo) * weit * .85); loch *= 1. - weit; n = mix(n, mix(vec3(.0085, .0042, .0026), vec3(.0060, .0100, .0190), smoothstep(-94., -122., p.z)) * (.7 + .8 * uZug), loch * .96); tief *= 1. - loch * .85; vec3 w = n * 1.1 + vec3(.030, .016, .008) * (1. - uSchlag * .5) + vec3(.120, .060, .020) * uGlut * (.15 + q * q * 2.); return mix(mix(c, w, clamp(tief, 0., .8)), n, f); }
 /** Mist: thin far away, thicker near the ground, with veils of snow driven by the wind. */
 vec3 nebel(vec3 c, vec3 p, vec3 eye) {
+  if (abs(uOrt - 2.) < .5) return nebel2(c, p, eye);
   if (abs(uOrt - 3.) < .5) return ohrNebel(c, p, p - eye);
   vec3 v = p - eye; float d = length(v); vec3 r = v / max(d, .001); if (abs(uOrt - 5.) < .5) { vec3 h = vec3(0., 20., 0.) - eye; float t = clamp(dot(h, r), 0., d), a = length(h - r * t), b = length(vec3(0., 3., 0.) - eye - r * clamp(dot(vec3(0., 3., 0.) - eye, r), 0., d)); vec3 g = vec3(1., .33, .085) * ((.010 * uSchlag + uGlut * (.050 + .040 * uSchlag)) * exp(-a * .085) + uGlut * .050 * exp(-b * .20)) * smoothstep(0., 30., d); return mix(c, himmelWeich(r) * 1.15, 1. - exp(-d * .0052 - exp(-max(p.y, 0.) * .10) * d * .0030)) + g; }
   if (abs(uOrt - 6.) < .5 && uAkt > .5) { float t = (1. - exp(-d * uDunst.y)) * exp(-max(p.y, 0.) * uDunst.z); return mix(c, himmelWeich(normalize(vec3(r.x, abs(r.y) * .5 + .02, r.z))) * 1.08, clamp(1. - exp(-d * uDunst.x) * (1. - t), 0., 1.)); }
