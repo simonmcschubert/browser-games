@@ -45,3 +45,9 @@ export function halme(leicht = false): Halm[] {
 }
 /** Where a point on a resting hair is; the same curve as in the shader. */
 export function halmPunkt(h: Halm, s: number) { const t = (u: number) => { const k = h.art >= 4 ? 1 + 0.35 * u : 0.12 + 0.88 * u * (0.45 + 0.55 * u), x = h.nx * k, z = h.nz * k, w = Math.hypot(x, z) || 1e-6, m = Math.sin(w) / w; return [x * m, Math.cos(w), z * m]; }, a = t(s * 0.1127), b = t(s * 0.5), c = t(s * 0.8873), f = h.l * s, q = (i: number) => (a[i] * 5 + b[i] * 8 + c[i] * 5) / 18; return { x: h.x + q(0) * f, y: h.y + q(1) * f, z: h.z + q(2) * f }; }
+/** The group never falls back behind what it has already done: the first point of the way that counts for each part of the story. */
+export const abS = (nr: number) => [0, S.schlaf, S.glocke, S.mulde, S.lichtung][nr] - (nr ? 12 : 0);
+/** Keeps a person near the way. The middle of the forest is free, so one can also cut straight across. */
+export function bleibe(p: { x: number; z: number }, s: number, nr: number, weit: number) {
+  const q = zumWeg(p.x, p.z, Math.max(abS(nr) - 8, s - 45), s + 45), eng = (p.z < TOR.z + 12 ? 15 - 9.5 * stufe(TOR.z + 12, TOR.z, p.z) : weit) + 34 * stufe(62, 38, Math.hypot(p.x, p.z)); if (q.d > eng) { const m = WEG[q.s], k = 1 - (q.d - eng) / q.d; p.x = m.x + (p.x - m.x) * k; p.z = m.z + (p.z - m.z) * k; }
+}

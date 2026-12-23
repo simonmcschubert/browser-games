@@ -3,7 +3,7 @@ import { stufe, zug } from '../regeln.ts';
 import { G, GLSL, stoff } from './glsl.ts';
 import { F, Haare } from './haare.ts';
 import { Blueten, Dunst, Falter, Flaum, boden, landBild, schneeAn, stapfe, tor } from './felldinge.ts';
-import { BLUETEN, GLOCKE, LICHTUNG, MULDE, S, SCHLAF, TOR, WEG, amWeg, halme, halmPunkt, hoeheF, zumWeg, type Halm } from './fellland.ts';
+import { BLUETEN, GLOCKE, LICHTUNG, MULDE, S, SCHLAF, TOR, WEG, abS, amWeg, bleibe, halme, halmPunkt, hoeheF, zumWeg, type Halm } from './fellland.ts';
 import { GOLD, V, WARM, misch, type Ort, type Person, type Schein, type Setz, type Welt } from './welt.ts';
 const EIS = new T.Color('#a9c8ee'), PERLE = new T.Color('#ffe6bd'), STOSS = 10, DAUER = 70, BLUETE_R = 6.4;
 /** Forgotten glass: metres along the way, side, height, size, form. Height 0 lies on the ground. */
@@ -53,7 +53,7 @@ export class Fellwald implements Ort {
   y(x: number, z: number) { return hoeheF(x, z) + atem(x, z) - (1 - schneeAn(x, z)) * 0.05; }
   frei() { return this.w.phase !== 'lobby' && this.w.phase !== 'ende'; }
   /** Nobody gets lost: the forest gently leads back to the way. */
-  begrenze(p: Person) { const q = zumWeg(p.x, p.z, this.s - 45, this.s + 45), eng = p.z < TOR.z + 12 ? misch(15, 5.5, stufe(TOR.z + 12, TOR.z, p.z)) : this.flug >= 0 ? 17 : 25; if (q.d > eng) { const m = WEG[q.s], k = 1 - (q.d - eng) / q.d; p.x = m.x + (p.x - m.x) * k; p.z = m.z + (p.z - m.z) * k; } }
+  begrenze(p: Person) { bleibe(p, this.s, this.w.nr, this.flug >= 0 ? 17 : 25); }
   tritt(p: Person, x: number, z: number, r: number) { stapfe(x, z, r); this.w.on('schrittF', 0, p, x); }
   schlaeft() { /* nothing is carried here */ }
   vorher() { /* nothing to prepare */ }
@@ -75,7 +75,7 @@ export class Fellwald implements Ort {
 
   schritt(dt: number, wach: Person[]) {
     const w = this.w, M = w.mitte, alle = [...w.leute.values()]; G.uZug.value = zug(w.t) * w.tiefe; for (const s of this.spaeter.filter((q) => q.t <= w.t)) s.f(); this.spaeter = this.spaeter.filter((q) => q.t > w.t); this.anfang += dt;
-    const z = zumWeg(M.x, M.z, this.s - 30, this.s + 30); this.s += (z.s - this.s) * Math.min(1, dt * 4); this.hart = this.alleHart.filter((h) => Math.abs(h.x - M.x) < 32 && Math.abs(h.z - M.z) < 32); if (w.phase !== 'lobby') this.geschichte(dt, wach);
+    const z = zumWeg(M.x, M.z, Math.max(abS(w.nr), this.s - 30), this.s + 30); this.s += (z.s - this.s) * Math.min(1, dt * 4); this.hart = this.alleHart.filter((h) => Math.abs(h.x - M.x) < 32 && Math.abs(h.z - M.z) < 32); if (w.phase !== 'lobby') this.geschichte(dt, wach);
     const W = this.falter.weck.value; for (let i = 0; i < 4; i++) { const v = W.getComponent(i); if (v >= 0) W.setComponent(i, v + dt); } const f = this.falter.fluss.value, sz = [S.schlaf, S.glocke, S.mulde, S.lichtung, S.tor + 14][w.nr]; f.x = this.s; const teil = [1, 0.5, 0.36, 0.22, 0.24][w.nr]; f.w += ((this.flug >= 0 && this.flug < DAUER ? 0.13 : teil) - f.w) * Math.min(1, dt * 0.4); f.y += (sz - f.y) * Math.min(1, dt * 0.8);
     const fw = V(Math.sin(w.gier), 0, -Math.cos(w.gier)), hoch = stufe(10, 20, this.flug) * (1 - stufe(56, 64, this.flug)); this.haare.schritt(dt, w.phase === 'lobby' ? [] : alle, w.cam, M, fw, w.phase === 'lobby' ? 0.4 : hoch > 0.1 ? 0 : 1); this.flaum.schritt(misch(M.x - fw.x * 1.5, LICHTUNG.x, hoch), misch(M.z - fw.z * 1.5, LICHTUNG.z, hoch), alle); this.dunst.schritt(V(w.cam.position.x + fw.x * 18, M.y, w.cam.position.z + fw.z * 18)); this.dunst.staerke.value = (w.nr === 4 ? stufe(TOR.z + 4, TOR.z + 40, M.z) : 1) * (1 - stufe(8, 20, this.flug) * 0.85 * (1 - stufe(54, 68, this.flug)));
     for (const r of this.ringe) { r.r += dt * 17; while (r.l.length && r.l[r.l.length - 1].d < r.r) { const q = r.l.pop()!; this.haare.leuchte(q.i, r.c, 0.95 * (1 - q.d / 70)); this.haare.schuettle(q.i); if (Math.random() < 0.16) { const p = halmPunkt(this.haare.l[q.i], 0.4 + Math.random() * 0.4); for (let k = 0; k < 4; k++) w.funke(V(p.x, p.y - k, p.z), V(Math.random() - 0.5, -1.6 - Math.random() * 2, Math.random() - 0.5), EIS, 3 + Math.random() * 2, 0.16, 0.4); } } } this.ringe = this.ringe.filter((r) => r.l.length);
