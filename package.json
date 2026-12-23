@@ -4,16 +4,25 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "build": "node build.mjs",
     "dev": "wrangler dev",
-    "test": "node test.mjs",
-    "deploy": "npm run build && wrangler deploy"
+    "build": "tsc && node build.mjs",
+    "test": "tsc && node --test games/*/test/*.test.*",
+    "test:site": "node test/site.mjs",
+    "deploy": "wrangler deploy"
   },
   "devDependencies": {
+    "@fontsource/bricolage-grotesque": "^5.3.2",
+    "@fontsource/chango": "^5.3.1",
+    "@fontsource/dejavu-serif": "^5.3.1",
     "@fontsource/figtree": "^5.3.1",
+    "@fontsource/open-sans": "^5.3.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "esbuild": "^0.28.2",
     "playwright": "^1.62.1",
-    "sharp": "^0.35.6",
     "subset-font": "^2.10.0",
+    "three": "^0.188.0",
+    "typescript": "^7.1.2",
     "wrangler": "^4.177.0"
   }
 }

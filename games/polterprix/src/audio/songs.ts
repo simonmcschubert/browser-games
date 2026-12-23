@@ -1,0 +1,23 @@
+export interface Song { bpm: number; root: number; scale: number[]; chords: number[]; a: string; b: string; lead: 'bones' | 'theremin' | 'organ' | 'pluck' | 'brass' | 'bell'; bass: 'oompah' | 'drive' | 'walk' | 'bounce'; drums: 'swing' | 'rock' | 'disco' | 'march' | 'break' | 'waltzy'; swing: number; stab: 'off' | 'long' | 'arp' }
+const HARM = [0, 2, 3, 5, 7, 8, 11], HUNG = [0, 2, 3, 6, 7, 8, 11], DOR = [0, 2, 3, 5, 7, 9, 10], PHR = [0, 1, 4, 5, 7, 8, 10], LYD = [0, 2, 4, 6, 7, 9, 11], MIX = [0, 2, 4, 5, 7, 9, 10], MIN = [0, 2, 3, 5, 7, 8, 10];
+/** Melodies count scale steps from the root: 7 is one octave up. "." rests, "-" holds. One token is an eighth note, eight bars each. */
+export const SONGS: Record<string, Song> = {
+  menu: { bpm: 112, root: 45, scale: HARM, chords: [0, 0, 3, 3, 4, 4, 0, 4], lead: 'theremin', bass: 'oompah', drums: 'swing', swing: 0.28, stab: 'off',
+    a: '4 - - 7 - - 6 - 7 - 4 - 2 - - . 5 - - 7 - - 6 - 5 - 3 - 5 - - . 4 - - 6 - - 8 - 6 - 4 - 3 - 1 - 2 - - - 0 - - - 1 - 4 - 6 - . .', b: '7 - 9 - 8 7 6 - 7 - - - 4 - - . 10 - 9 - 8 - 7 - 8 - - - 5 - - . 6 - 8 - 6 - 4 - 5 - 4 - 3 - 1 - 2 - - - 4 - - - 6 - - - . . . .' },
+  manor: { bpm: 138, root: 45, scale: HARM, chords: [0, 0, 3, 0, 5, 3, 4, 4], lead: 'bones', bass: 'oompah', drums: 'swing', swing: 0.3, stab: 'off',
+    a: '7 . 4 . 2 . 4 . 7 . 4 7 9 - . . 10 . 7 . 5 . 7 . 9 8 7 4 7 - . . 5 . 7 . 9 . 7 . 10 . 9 . 7 - . . 8 . 6 . 4 . 6 . 8 9 8 6 4 - . .', b: '7 7 . 7 9 . 7 . 4 4 . 4 7 . 4 . 5 5 . 5 7 . 10 . 9 . 8 . 7 - . . 9 . 9 8 7 . 5 . 7 . 7 5 3 . 5 . 4 . 6 . 8 . 11 . 10 . 8 . 6 - . .' },
+  kitchen: { bpm: 146, root: 48, scale: MIX, chords: [0, 0, 3, 3, 4, 3, 0, 4], lead: 'pluck', bass: 'bounce', drums: 'disco', swing: 0.12, stab: 'off',
+    a: '4 . 4 5 . 4 2 . 0 . 2 4 . . . . 5 . 5 7 . 5 3 . 5 . 7 9 . . . . 8 . 8 9 . 8 6 . 5 . 5 7 . 5 3 . 4 . 2 . 0 . 2 . 4 . 6 . 8 . . .', b: '7 9 . 7 . 4 . 7 9 . 11 . 9 . 7 . 10 . . 9 . 7 . 5 7 - . . . . . . 8 9 . 8 . 6 . 4 7 . 9 . 7 . 5 . 7 - - . 4 - - . 8 - - . 6 - . .' },
+  library: { bpm: 128, root: 43, scale: DOR, chords: [0, 3, 0, 3, 5, 6, 0, 4], lead: 'organ', bass: 'walk', drums: 'break', swing: 0.22, stab: 'long',
+    a: '0 2 4 . 7 . 6 . 5 . 3 . 5 - . . 0 2 4 . 7 . 9 . 10 . 9 . 7 - . . 9 . 7 . 5 . 4 . 6 . 8 . 6 - . . 7 . 4 . 2 . 4 . 1 . 4 . 6 - . .', b: '9 - - 7 - - 9 - 10 - - 9 - - 7 - 9 - - 7 - - 4 - 5 - - - . . . . 12 - - 11 - - 9 - 10 - - 8 - - 6 - 7 - - - 4 - - - 8 - - - . . . .' },
+  carnival: { bpm: 156, root: 46, scale: HUNG, chords: [0, 0, 4, 4, 3, 0, 4, 0], lead: 'organ', bass: 'oompah', drums: 'march', swing: 0, stab: 'off',
+    a: '7 6 7 6 7 4 2 . 4 3 4 3 4 2 0 . 8 7 8 7 8 6 4 . 6 5 6 5 6 4 1 . 10 9 10 9 10 7 5 . 9 8 9 8 9 7 4 . 8 . 6 . 4 . 6 . 7 . 7 . 7 - . .', b: '4 . 7 . 9 . 7 . 4 . 7 . 9 - . . 4 . 6 . 8 . 6 . 4 . 6 . 8 - . . 5 . 7 . 10 . 9 . 7 . 4 . 7 . 9 . 11 10 9 8 7 6 5 4 7 - - - 7 . . .' },
+  clockwork: { bpm: 140, root: 40, scale: PHR, chords: [0, 0, 1, 0, 3, 1, 6, 0], lead: 'brass', bass: 'drive', drums: 'rock', swing: 0, stab: 'arp',
+    a: '7 . . 7 . . 8 . 7 . 5 . 4 - . . 8 . . 8 . . 9 . 8 . 7 . 5 - . . 10 . . 10 . . 9 . 8 . 9 . 8 - . . 6 . 8 . 10 . 8 . 7 - - - . . . .', b: '7 8 7 5 4 5 4 1 0 - . . 4 - . . 8 9 8 7 5 7 5 4 1 - . . 5 - . . 10 - 9 - 8 - 7 - 8 - 7 - 5 - 4 - 6 - 8 - 10 - 13 - 14 - - - . . . .' },
+  ballroom: { bpm: 122, root: 41, scale: LYD, chords: [0, 1, 0, 1, 5, 4, 1, 4], lead: 'bell', bass: 'bounce', drums: 'disco', swing: 0.16, stab: 'arp',
+    a: '4 - - 6 - - 7 - 8 - - - 6 - - - 9 - - 8 - - 6 - 7 - - - 4 - - - 9 - - 11 - - 9 - 8 - - - 6 - - - 5 - 8 - 7 - 5 - 6 - - - . . . .', b: '11 . 9 . 7 . 4 . 8 . 10 . 12 - . . 11 . 9 . 7 . 9 . 8 - - - . . . . 9 . 7 . 5 . 9 . 11 . 8 . 6 . 4 . 5 . 7 . 8 . 10 . 11 - - - . . . .' },
+  freezer: { bpm: 150, root: 47, scale: MIN, chords: [0, 5, 2, 6, 0, 5, 3, 4], lead: 'bell', bass: 'drive', drums: 'rock', swing: 0, stab: 'arp',
+    a: '7 . 8 . 9 - . 7 5 . 7 . 9 - . . 9 . 11 . 9 . 6 . 8 - - . 6 - . . 7 . 8 . 9 - . 11 12 . 11 . 9 - . . 10 . 9 . 7 . 5 . 6 . 8 . 11 - . .', b: '11 - . 11 9 . 7 . 9 - . 9 7 . 5 . 6 - . 6 9 . 11 . 10 - 8 - 6 - . . 11 - . 11 14 . 11 . 12 - . 11 9 . 7 . 7 9 10 9 7 5 3 5 6 - - - . . . .' },
+  attic: { bpm: 144, root: 42, scale: HARM, chords: [0, 5, 3, 4, 0, 2, 3, 4], lead: 'theremin', bass: 'drive', drums: 'break', swing: 0.08, stab: 'arp',
+    a: '7 - - - 9 - 8 7 5 - - - 7 - . . 10 - - - 12 - 10 9 8 - - - 6 - . . 7 - - - 11 - 9 7 9 - - - 8 - 7 - 10 - 9 - 7 - 5 - 8 - - - 6 - 4 -', b: '14 . 11 . 9 . 11 . 12 . 9 . 7 . 5 . 10 . 12 . 10 . 7 . 8 . 11 . 13 - . . 14 . 11 . 9 . 7 . 9 . 11 . 13 . 11 . 10 9 7 5 10 9 7 5 8 - 11 - 13 - . .' },
+};

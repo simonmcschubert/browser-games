@@ -1,6 +1,7 @@
-// Opens the site and plays every game with real key presses: node test.mjs [address]
+// Opens the site and plays every game with real key presses: node test/site.mjs [address]
 // Without an address it serves dist the way Cloudflare does.
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 let url = process.argv[2], server, bad = 0;
 if (!url) {
@@ -8,6 +9,7 @@ if (!url) {
   server = spawn('node_modules/.bin/wrangler', ['dev', '--port', '8797'], { stdio: 'ignore', detached: true });
   for (let i = 0; i < 80; i++) { if (await fetch(url).then(r => r.ok, () => false)) break; await new Promise(r => setTimeout(r, 250)); }
 }
+const games = JSON.parse(readFileSync('games.json', 'utf8'));
 const ok = (part, good, what) => { console.log(`${good ? 'ok  ' : 'FAIL'} ${part}: ${what}`); if (!good) bad++; };
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 async function open(part, path, work) {
@@ -21,9 +23,9 @@ async function open(part, path, work) {
 const quit = async (page, ok) => { await page.waitForURL(url, { timeout: 5000 }).catch(() => {}); ok(page.url() === url, 'quitting returns to all games'); };
 await Promise.all([
   open('home', '', async (page, ok) => {
-    ok(await page.locator('main a').count() === 3, 'three games'); const ids = [];
-    for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowRight'); ids.push(await page.evaluate(() => document.activeElement.id)); }
-    ok(new Set(ids).size === 3 && !ids.includes(''), 'arrow keys choose: ' + ids);
+    ok(await page.locator('main a').count() === games.length, 'all games are there'); const ids = [];
+    for (let i = 0; i < games.length; i++) { await page.keyboard.press('ArrowRight'); ids.push(await page.evaluate(() => document.activeElement.id)); }
+    ok(new Set(ids).size === games.length && !ids.includes(''), 'arrow keys choose: ' + ids);
     await page.evaluate(() => Promise.all([...document.images].map(i => i.decode()))); ok(true, 'all pictures load');
     await page.setViewportSize({ width: 390, height: 780 }); ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a phone');
     await page.setViewportSize({ width: 1280, height: 760 }); await page.locator('#thornkeep').hover(); await page.waitForTimeout(1500); await page.locator('#thornkeep').click();
@@ -32,7 +34,7 @@ await Promise.all([
   open('headers', '', async (page, ok) => {
     const html = await (await fetch(url)).text(), head = async p => (await fetch(url + p)).headers;
     ok(/immutable/.test((await head(/assets\/[^"]+\.avif/.exec(html)[0])).get('cache-control')), 'files with a hash stay cached');
-    const script = /assets\/game-\w+\.js/.exec(await (await fetch(url + 'overcommit/')).text())[0]; ok(/immutable/.test((await head('overcommit/' + script)).get('cache-control')), 'also inside the games');
+    const script = /assets\/page-\w+\.js/.exec(await (await fetch(url + 'overcommit/')).text())[0]; ok(/immutable/.test((await head('overcommit/' + script)).get('cache-control')), 'also inside the games');
     ok((await fetch(url + 'overcommit')).url === url + 'overcommit/', 'an address without the slash works'); ok((await fetch(url + 'nothing')).status === 404, 'unknown pages say so');
   }),
   open('polterprix', 'polterprix/', async (page, ok) => {

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#081715" />
+    <title>Thornkeep · The Last Moth</title>
+    <meta name="description" content="Protect the last moon moth. A tower defense game about long paths." />
+    <link rel="icon" href="assets/icon.webp" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="src/play.js"></script>
+  </head>
+  <body>
+    <svg width="0" height="0" aria-hidden="true" style="position: absolute">
+      <defs>
+        <symbol id="menu-icon" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18" /></symbol>
+        <symbol id="fast" viewBox="0 0 24 24"><path d="m3 6 6 6-6 6m10-12 6 6-6 6" /></symbol>
+        <symbol id="hp-icon" viewBox="0 0 24 24">
+          <path
+            d="M12 21C7 17 2 13 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5-5 9-10 13Z"
+            fill="currentColor"
+            fill-opacity=".3"
+          />
+        </symbol>
+        <symbol id="coin" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".17" />
+          <path d="m12 6 4 6-4 6-4-6Z" fill="currentColor" />
+        </symbol>
+        <symbol id="undo-icon" viewBox="0 0 24 24"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 1 1 0 12h-4" /></symbol>
+        <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></symbol>
+        <symbol id="go" viewBox="0 0 24 24"><path d="M6 4v16l14-8Z" fill="currentColor" /></symbol>
+        <symbol id="stop" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></symbol>
+      </defs>
+    </svg>
+    <img id="mutations" src="assets/mutations.webp" hidden alt="" />
+    <img id="spirits" src="assets/spirits.webp" hidden alt="" />
+    <img id="territories" src="assets/territories.webp" hidden alt="" />
+    <img id="habitats" src="assets/habitats.webp" hidden alt="" />
+    <img id="apparitions" src="assets/apparitions.avif" hidden alt="" />
+    <img id="bosses" src="assets/boss-levels.webp" hidden alt="" />
+    <img id="botany" src="assets/botany.avif" hidden alt="" />
+    <img id="magic" src="assets/magic.avif" hidden alt="" />
+    <img id="motion" src="assets/motion.avif" hidden alt="" />
+    <img id="turns" src="assets/turns.avif" hidden alt="" />
+    <img id="court-art" src="assets/terrain.avif" hidden alt="" />
+    <img id="frieze-art" src="assets/frieze.avif" hidden alt="" />
+    <img id="treasury-art" src="assets/treasury.avif" hidden alt="" />
+    <img id="hint-art" src="assets/hint.avif" hidden alt="" />
+    <img id="wings-art" src="assets/wings.avif" hidden alt="" />
+    <img id="action-art" src="assets/action.avif" hidden alt="" />
+    <img id="jade-art" src="assets/jade.avif" hidden alt="" />
+    <img id="flourish-art" src="assets/flourish.avif" hidden alt="" />
+    <img id="corner-art" src="assets/corner.avif" hidden alt="" />
+    <img id="ruins" src="assets/relics.avif" hidden alt="" />
+    <img id="nest" src="assets/nest.avif" hidden alt="" />
+    <main class="home">
+      <div id="clearing">
+        <img id="terrace" loading="lazy" src="assets/terrace.webp" alt="" draggable="false" hidden />
+        <img id="moonveil" loading="lazy" src="assets/moonveil-garden.avif" alt="" draggable="false" />
+        <img id="eclipse" loading="lazy" src="assets/eclipse.avif" alt="" draggable="false" hidden />
+        <canvas
+          id="ground"
+          width="1672"
+          height="941"
+          aria-label="Thornkeep map. Select an empty tile to build a tower or an existing tower to upgrade it."
+        ></canvas>
+        <canvas id="air" width="1254" height="706" aria-hidden="true"></canvas>
+        <canvas id="action" width="1672" height="941" aria-hidden="true"></canvas>
+      </div>
+      <nav id="menu" aria-label="Main menu">
+        <h1><img src="assets/wordmark.avif" alt="Thornkeep" /></h1>
+        <small id="subtitle">The Last Moth</small>
+        <button id="return" hidden>Back to game</button>
+        <button id="again" hidden>Restart</button>
+        <button id="campaign">Campaign</button>
+        <button id="custom">Custom Game</button>
+        <button id="preferences-menu">Settings</button>
+        <button id="guide">Help</button>
+        <button id="quit">Quit game</button>
+      </nav>
+      <header id="hint" hidden>
+        <span id="recap" class="recap" hidden></span>
+        <span id="build-hint">
+          <strong>Bud · 10 gold</strong>
+          <kbd>E</kbd> Build / pin <kbd>R</kbd> Upgrade <kbd>?</kbd> Help
+        </span>
+        <span id="map-tools">
+          <button id="blueprint" title="Draw a blueprint (P)">Blueprint</button>
+          <button id="heat" title="Placement heatmap (H)">Heatmap</button>
+        </span>
+        <span id="draft" hidden></span>
+        <button id="clear-plan" hidden>Clear</button>
+        <button id="build-plan" hidden>Build</button>
+        <button id="previous-form" hidden aria-label="Previous tower">←</button>
+        <span id="heat-form" hidden></span>
+        <button id="next-form" hidden aria-label="Next tower">→</button>
+        <span id="heat-key" hidden>Low <i></i> High</span>
+        <button id="done" hidden>Done</button>
+      </header>
+      <div id="pinned-recap" class="recap" hidden></div>
+      <div id="notice" role="status" hidden></div>
+      <div id="tooltip" hidden></div>
+      <section id="inspector" hidden aria-label="Tower details"></section>
+      <footer>
+        <button id="home" title="Menu (Esc)" aria-label="Menu">
+          <svg><use href="#menu-icon" /></svg><span>Menu</span><kbd>Esc</kbd>
+        </button>
+        <button id="forecast" title="Inspect waves (W)">
+          <span class="wave">Wave <b id="wave">01</b><em id="wave-total"></em></span>
+          <kbd>W</kbd>
+        </button>
+        <div class="wave-tools">
+          <div id="planning" hidden>
+            <span id="incoming"></span>
+            <button id="undo" title="Undo (Z)" hidden>
+              <svg><use href="#undo-icon" /></svg><span>Undo Z</span>
+            </button>
+          </div>
+          <span id="wave-track" hidden aria-hidden="true"></span>
+          <small id="paused" hidden>Paused</small>
+          <button id="garden" hidden>Garden V</button>
+        </div>
+        <button id="statistics" title="Tower statistics (T)">Stats <kbd>T</kbd></button>
+        <div class="wallet">
+          <div class="nest" title="Lives">
+            <span id="health"></span>
+          </div>
+          <div class="money" title="Gold">
+            <span id="gold"></span>
+          </div>
+        </div>
+        <button id="speed" title="Cycle speed (Shift+, slower · Shift+. faster)">
+          <svg><use href="#fast" /></svg><span id="rate">1×</span>
+        </button>
+        <button id="auto" title="Start the next wave after five seconds" aria-pressed="false">Auto off</button>
+        <button id="start" class="primary" title="Start or pause (Space)"></button>
+      </footer>
+    </main>
+    <dialog id="panel" aria-labelledby="heading"></dialog>
+    <noscript>Enable JavaScript to play Thornkeep.</noscript>
+  </body>
+</html>
