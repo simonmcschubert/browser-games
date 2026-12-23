@@ -25,11 +25,27 @@ export class Herz implements Ort {
     const rand = 'vec3 V = richtung(cameraPosition - vW); float rim = pow(1. - clamp(dot(nW, V), 0., 1.), 3.); outgoingLight += himmelWeich(reflect(-V, nW)) * rim * 1.6 * vColor.r;';
     const eisen = st({ map: x.eisen, normalMap: x['eisen-normal'], metalness: 0.35, roughness: 0.5 }, { farbe: 'diffuseColor.rgb = diffuseColor.rgb * .9 + .012 * vColor.r;', licht: `{ ${rand} vec3 L = richtung(vec3(0., 3., 0.) - vW), H = richtung(L + V); outgoingLight += vec3(1., .36, .09) * uGlut * exp(-max(vW.y - 6., 0.) * .10) * (.10 + pow(max(dot(nW, H), 0.), 14.)) * .55 * vColor.r; ${frost('nW.y')} }` });
     const knochen = st({ map: x.knochen, normalMap: x['knochen-normal'] }, { farbe: 'diffuseColor.rgb *= vec3(.80, .78, .80);', licht: `{ ${rand} ${frost('(nW.y + .3)')} float g = vColor.g, ader = pow(max(1. - abs(sin(vMapUv.x * 9. + fbm(vMapUv * vec2(2., 3.)) * 5.)), 0.), 22.); outgoingLight += vec3(1., .46, .12) * ader * smoothstep(g - .05, g + .05, uStr - 1.) * (.35 + .65 * pow(.5 + .5 * sin(g * 22. - uT * 5.), 4.)) * 1.3; }` });
-    const stein = st({ map: x.hallenstein, normalMap: x['hallenstein-normal'] }, { farbe: 'diffuseColor.rgb *= vec3(.62, .64, .70);', licht: `{ ${rand} ${frost('nW.y')} for (int i = 0; i < 9; i++) { float an = uFw[i].z; if (an < .01) continue; vec2 q = vW.xz - uFw[i].xy * 60.; float d = length(vec3(q, max(0., abs(vW.y - 21.) - 13.))); if (d > 14.) continue; outgoingLight += diffuseColor.rgb * textureLod(uBunt, vec2((uFw[i].w + .5) / 6., clamp((vW.y - 6.) / 30., .05, .95)), 7.).rgb * an * exp(-d * .28) * 1.5; } }` });
+    const stein = st({ map: x.hallenstein, normalMap: x['hallenstein-normal'] }, { farbe: `float hoch = smoothstep(0., 14., vW.y);
+      diffuseColor.rgb *= mix(vec3(.38, .41, .51), vec3(.72, .79, .93), hoch);
+      diffuseColor.rgb *= .81 + .31 * vColor.r;`, licht: `{ ${rand} ${frost('nW.y')} for (int i = 0; i < 9; i++) { float an = uFw[i].z; if (an < .01) continue; vec2 q = vW.xz - uFw[i].xy * 60.; float d = length(vec3(q, max(0., abs(vW.y - 21.) - 13.))); if (d > 14.) continue; outgoingLight += diffuseColor.rgb * textureLod(uBunt, vec2((uFw[i].w + .5) / 6., clamp((vW.y - 6.) / 30., .05, .95)), 7.).rgb * an * exp(-d * .22) * 1.5; } }` });
     const kupfer = st({ map: x.eisen, normalMap: x['eisen-normal'], color: '#ffffff', metalness: 0.4, roughness: 0.42 }, { farbe: 'diffuseColor.rgb = (diffuseColor.rgb * 1.3 + .05 * vColor.r) * vec3(1.25, .62, .38);', licht: `{ ${rand} float i = floor(vColor.b * 2.999), p = i < .5 ? uRohr.x : i < 1.5 ? uRohr.y : uRohr.z, g = vColor.g, an = smoothstep(g - .01, g + .04, p), kopf = an * exp(-max(p - g, 0.) * 14.) * step(p, 1.25), welle = pow(.5 + .5 * sin(g * 16. - uT * 5.2 + vColor.b * 30.), 8.) * an; outgoingLight += vec3(1., .40, .10) * (kopf * 1.6 + welle * (.10 + .95 * smoothstep(.7, 1.2, uGlut)) + an * (.02 + uSchlag * .05)) * (.10 + .90 * pow(max(dot(nW, V), 0.), 2.2)) * vColor.r + vec3(1., .55, .25) * pow(max(dot(nW, normalize(richtung(vec3(0., 20., 0.) - vW) + V)), 0.), 10.) * uGlut * .16; ${frost('nW.y')} }` });
     const glas = st({ map: x.herzglas, roughness: 0.2 }, { licht: `{ ${rand} vec3 t = texture2D(uHerzT, vMapUv * .7).rgb, t2 = texture2D(uHerzT, vMapUv * .31 + vec2(uT * .004, -uT * .011)).rgb; float g = vColor.g, voll = smoothstep(g - .22, g + .10, uGlut * 1.75), h = dot(t, vec3(.45, .4, .15)) * .7 + dot(t2, vec3(.4)) * .6; vec3 f = mix(vec3(.85, .06, .012), vec3(1., .52, .13), clamp(h * voll * (.6 + uGlut), 0., 1.)); outgoingLight = diffuseColor.rgb * .05 + himmelWeich(reflect(-V, nW)) * (.25 + rim); outgoingLight += f * (voll * h * (.9 + 1.3 * uSchlag + uGlut * 1.3) + h * exp(-g * 5.5) * (.16 + .9 * uSchlag) * (1. - voll)) * 1.25; }` });
     const glut = st({ map: x.glut }, { licht: 'vec3 g1 = texture2D(uGluT, vW.xz * .16 + uT * .006).rgb, g2 = texture2D(uGluT, vW.zx * .11 - uT * .005).rgb; outgoingLight = diffuseColor.rgb * .04 + g1 * g2 * vec3(1., .8, .6) * (.10 + 1.7 * uGlut) * (1. + uSchlag * .6);' });
-    const platten = st({ map: x.platten, normalMap: x['platten-normal'], roughness: 0.6 }, { farbe: 'diffuseColor.rgb = texture2D(map, vW.xz * .085).rgb * vec3(.62, .64, .74) * vColor.r;', licht: `{ ${rand} float eis = smoothstep(.45, .72, fbm(vW.xz * .35)) * (1. - smoothstep(.05, .6, uGlut + herz(vW, nW).r * .4)); outgoingLight = mix(outgoingLight, vec3(.55, .68, .86) * (vec3(.028, .042, .070) + lampen(vW, nW, .4)), eis * .5);
+    const platten = st({ map: x.platten, normalMap: x['platten-normal'], roughness: 0.6 }, { farbe: 'diffuseColor.rgb = texture2D(map, vW.xz * .085).rgb * vec3(.62, .64, .74) * vColor.r;', licht: `{ ${rand}
+      // The nave is paved in rings. Dark joints and worn gilt bands pick up the
+      // light from the windows. The pattern falls away before it can shimmer.
+      float radius = length(vW.xz);
+      float detail = 1. - smoothstep(13., 39., distance(cameraPosition, vW));
+      float a = winkel(vW.x, vW.z) * 9.54929659;
+      float joint = min(abs(fract(radius * .33333333 + .5) - .5) * 3.,
+                        abs(fract(a + .5) - .5) * radius * .10471976);
+      float ice = smoothstep(.41, .70, fbm(vW.xz * .35)) * (1. - smoothstep(.05, .6, uGlut + herz(vW, nW).r * .4));
+      outgoingLight = mix(outgoingLight, vec3(.55, .68, .86) * (vec3(.028, .042, .070) + lampen(vW, nW, .4)), ice * .52);
+      float cut = 1. - smoothstep(.004, .031, joint);
+      outgoingLight *= 1. - cut * .52 * detail;
+      float band = abs(abs(radius - 13.) - .66);
+      float gold = (1. - smoothstep(.035,.087,band)) * (.24 + vColor.r * .76);
+      outgoingLight += vec3(.28,.136,.04) * gold * (.52 + uGlut + rim) * (.36 + detail * .64);
       for (int i = 0; i < 9; i++) { float an = uFw[i].z; if (an < .01) continue; vec2 d = uFw[i].xy; float l = 60. - dot(vW.xz, d), t = dot(vW.xz, vec2(d.y, -d.x)), v = (l * .62 - 6.) / 30., u = t / 9. + .5; if (u < 0. || u > 1. || v < 0. || v > 1.) continue; float r = smoothstep(0., .06, u) * (1. - smoothstep(.94, 1., u)) * smoothstep(0., .03, v) * (1. - smoothstep(.9, 1., v)); vec3 b = textureLod(uBunt, vec2((uFw[i].w + mix(.02, .98, u)) / 6., v), 2.2).rgb; outgoingLight += b * b * an * r * (.35 + .65 * diffuseColor.g * 6.) * .42; } }` });
     const rinne = st({ map: x.platten, normalMap: x['platten-normal'], roughness: .6 }, {
       farbe: 'diffuseColor.rgb = texture2D(map, vW.xz * .085).rgb * vec3(.62, .64, .74) * vColor.r;',
@@ -37,15 +53,25 @@ export class Herz implements Ort {
       // Follow the model UVs across the channel, including the one crossing +/- pi.
       float r = length(vW.xz), side = abs(vMapUv.x - .5) * 2.;
       float w = vW.z < 0. ? uRinne.z : vW.x > 0. ? uRinne.x : uRinne.y;
+      float warm = smoothstep(w - 1.5, w + 1., r);
       vec2 uv = vec2(vMapUv.x * 1.4, r * .19);
       vec3 g = texture2D(uGluT, uv).rgb, fleck = texture2D(uGluT, vW.xz * .23).rgb;
-      float lip = smoothstep(.63, 1., side + (fleck.r - .5) * .16);
-      float hot = smoothstep(w - 1.5, w + 1., r) * (1. - lip);
-      outgoingLight *= .52 + .48 * lip;
-      outgoingLight += vec3(.11, .018, .003) * smoothstep(w, w + 1., r) * (1. - lip) * smoothstep(.4, .77, side);
-      outgoingLight += (g * fleck * vec3(1., .75, .5) + vec3(.064, .009, .002)) * hot * (.55 + .52 * pow(.5 + .5 * sin(r * .55 + uT * 2.2), 5.) + uSchlag * .6);
+      float lip = smoothstep(.60, .98, side + (fleck.r - .5) * .19);
+      float pulse = .63 + .43 * pow(.5 + .5 * sin(r * .55 + uT * 2.2), 5.) + uSchlag * .6;
+      float floorHeat = warm * pulse * (1. - lip);
+      outgoingLight *= .43 + .57 * lip;
+      outgoingLight += (g * fleck * vec3(1., .81, .58) + vec3(.043, .006, .001)) * floorHeat;
+      outgoingLight += vec3(.37, .070, .009) * floorHeat * smoothstep(.36, .86, side) * (1. + 2. * g.r);
+      // Hammered brass, divided into blocks with a bright chamfer facing the fire.
+      float edge = side + (fleck.r - .5) * .015;
+      float brass = smoothstep(.74,.82,edge) * (1. - smoothstep(.97,1.,edge));
+      float joint = smoothstep(.018, .05, abs(fract(r * .67) - .5));
+      float bevel = exp(-quadrat((edge - .93) * 61.));
+      vec3 cold = vec3(.047, .035, .034) + vec3(.15, .12, .09) * bevel;
+      vec3 hot = vec3(.28, .075, .018) + vec3(1., .53, .15) * (.8 * bevel + .19 * g.r);
+      outgoingLight = mix(outgoingLight, (cold + hot * warm) * (.70 + .55 * fleck.r) * (.22 + .78 * joint), brass);
       float ground = quadrat(r - min(w, 54.5)) + quadrat(2.6 * side);
-      outgoingLight *= .16 + .84 * smoothstep(.16, 5., ground);
+      outgoingLight *= .12 + .88 * smoothstep(.16, 5., ground);
     }` });
     const mats: Record<string, T.Material> = { eisen, knochen, stein, kupfer, glas, glut, platten, rinne };
     const lege = (o: T.Object3D, winkel: number[]) => o.traverse((q) => { const e = q as T.Mesh; if (!e.isMesh || (e.material as T.Material).name === 'buntglas') return; const im = new T.InstancedMesh(e.geometry, mats[(e.material as T.Material).name] ?? stein, winkel.length); winkel.forEach((a, i) => im.setMatrixAt(i, new T.Matrix4().makeRotationY(a))); im.frustumCulled = false; alles.add(im); });
@@ -56,19 +82,27 @@ export class Herz implements Ort {
     KAPELLEN.forEach((a, i) => { const k = { value: 0 }, g = (m.kohle.getObjectByName('kohle_' + (i + 1)) as T.Mesh).geometry, o = new T.Mesh(g, st({ map: x.kohle, normalMap: x['kohle-normal'], roughness: 0.55 }, { uni: { ...uni, uK: k }, vorn: 'varying vec3 vRad;', vertex: 'vRad = mat3(modelMatrix) * position;', kopf: 'uniform float uK; uniform sampler2D uGluT; varying vec3 vRad;', farbe: 'diffuseColor.rgb *= .85;', licht: `{
       ${rand}
       vec3 radial = richtung(vRad);
-      float tief = smoothstep(.05, .85, vColor.g), eis = smoothstep(.36, .66, fbm(vW.xz * 1.1 + vW.y) + nW.y * .16) * (1. - smoothstep(.0, .6, uK));
-      outgoingLight = mix(outgoingLight, vec3(.55, .70, .90) * (vec3(.05, .07, .11) + lampen(vW, nW, .5)), eis * .7);
       vec3 g = texture2D(uGluT, vMapUv * 1.7).rgb;
+      float tief = smoothstep(.07, .97, vColor.g + (g.r - .5) * .11);
+      float eis = smoothstep(.37, .64, fbm(vMapUv * 4.1) + nW.y * .16) * (1. - smoothstep(.0, .6, uK));
+      outgoingLight = mix(outgoingLight, vec3(.59, .73, .94) * (vec3(.05, .07, .11) + lampen(vW, nW, .5)), eis * .72);
       float fl = .87 + .13 * sin(uT * 4. + vMapUv.x * 20.);
       float facing = smoothstep(0., .95, dot(radial, V)), base = smoothstep(-1.9, .8, vRad.y);
-      float crust = (.13 + .87 * facing) * (.28 + .72 * base);
-      outgoingLight = outgoingLight * (.38 + .62 * base) + vec3(.14, .045, .014) * uK * crust;
-      outgoingLight += vec3(1., .17, .03) * tief * (.05 + .16 * uSchlag + .10 * quadrat(sin(uT * .7))) +
-        (vec3(1., .32, .055) * tief * (1.2 + 2.1 * crust) + g * g * vec3(1., .51, .28) * .78 * crust) * uK * uK * fl; }` })); o.frustumCulled = false; alles.add(o); this.kohlen.push({ o, a, s: ANFANG, k, z: 'kalt', t: 0, v: 0, q: new T.Quaternion(), klang: false }); });
+      float facet = clamp(dot(nW, vec3(-.6,.72,.35)) * .55 + .45, 0., 1.);
+      float crust = (.16 + .84 * facing) * (.25 + .75 * base) * (.5 + .7 * facet);
+      vec3 split = mix(vec3(1.,.112,.014), vec3(1.,.61,.14), tief * tief * (.25 + .75 * g.r));
+      outgoingLight = outgoingLight * (.32 + .68 * base) * (1. - .43 * uK) + vec3(.045, .011, .004) * uK * crust;
+      outgoingLight += vec3(.082,.106,.166) * facet * (1. - facing) * base * vColor.r;
+      outgoingLight += vec3(1.,.13,.027) * tief * (.06 + .15 * uSchlag + .10 * quadrat(sin(uT * .7)));
+      outgoingLight += (split * tief * (1.4 + 2.5 * crust) * (.58 + .84 * g.r)
+        + vec3(1.,.48,.21) * g * g * (.64 * crust + .018)
+        + vec3(.34,.046,.006) * smoothstep(.018,.28,vColor.g) * (.3 + g.r)) * uK * uK * fl;
+    }` })); o.frustumCulled = false; alles.add(o); this.kohlen.push({ o, a, s: ANFANG, k, z: 'kalt', t: 0, v: 0, q: new T.Quaternion(), klang: false }); });
     this.bild = new FensterBild(x.buntglas); this.szene.add(this.bild.o); this.baueSpiegel(alles, uni); this.baueStrahlen(alles, x.buntglas); this.baueFlammen(alles);
     const kuppel = new T.Mesh(new T.SphereGeometry(900, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { ...G }, vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); gl_Position = vec4(p.xy, 0., p.w); }', fragmentShader: `varying vec3 vD; ${GLSL} void main() { vec3 d = normalize(vD); gl_FragColor = vec4(nebel(himmelWeich(d) * .7, cameraPosition + d * 160., cameraPosition), 1.); }` })); kuppel.frustumCulled = false; kuppel.renderOrder = -10; this.szene.add(kuppel);
   }
   /** The floor is polished by age: a soft mirror lies over the slabs, and in it the circles of light. */
+  private spiegel!: T.WebGLRenderTarget;
   private baueSpiegel(o: T.Object3D, uni: Record<string, { value: any }>) {
     const gr = this.w.leicht ? 256 : 1024, g = new T.CircleGeometry(57.5, 96), r = new Reflector(g, { textureWidth: Math.round(gr * 1.78), textureHeight: gr, multisample: this.w.leicht ? 0 : 4, clipBias: 0.0001, shader: { name: 'halle', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } }, vertexShader: 'uniform mat4 textureMatrix; varying vec4 vU; varying vec3 vW; void main() { vU = textureMatrix * vec4(position, 1.); vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: `varying vec4 vU; varying vec3 vW; uniform sampler2D tDiffuse, uPl, uPn; uniform vec4 uStat[8]; uniform vec3 uStatF[8]; ${GLSL}
@@ -79,7 +113,7 @@ export class Herz implements Ort {
           vec2 z = -normalize(uStat[i].xy); float l = dot(q, z), s = abs(dot(q, vec2(z.y, -z.x))); if (l > 0. && l < 8.) c += f * an * exp(-s * s * 9.) * (.35 + .65 * pow(.5 + .5 * sin(l * 2.2 - uT * 7.), 3.)); }
         gl_FragColor = vec4(c * exp(-e * .006), 1.); }` } as any });
     const m = r.material as T.ShaderMaterial; Object.assign(m.uniforms, G, { uPl: { value: this.w.tex.platten }, uPn: { value: this.w.tex['platten-normal'] }, uStat: this.stat, uStatF: this.statF }); m.transparent = true; m.blending = T.AdditiveBlending; m.depthWrite = false; r.rotation.x = -Math.PI / 2; r.position.y = 0.082; // The raised stones reach 0.055.
-    r.renderOrder = 1; o.add(r); void uni;
+    r.renderOrder = 1; o.add(r); this.spiegel = r.getRenderTarget(); void uni;
   }
   /** Coloured light falling from the windows through the misty air. */
   private baueStrahlen(o: T.Object3D, tex: T.Texture) {
@@ -98,7 +132,14 @@ export class Herz implements Ort {
   begrenze(p: Person) { const r = Math.hypot(p.x, p.z), max = this.hoch > 0 ? 17 : 55.5; if (r > max) { const k = this.hoch > 0 ? misch(r, max, 0.06) / r : max / r; p.x *= k; p.z *= k; } }
   tritt(p: Person, x: number) { if (this.hoch <= 0) this.w.on('tritt', 0, p, x); }
   schlaeft() { /* nothing is carried here */ }
-  vorher() { /* the mirror renders itself */ }
+  vorher() {
+    // Limit the reflection to the working resolution. Leave room between
+    // levels so a small fluctuation in frame time cannot reallocate it.
+    if (this.w.leicht) return;
+    const h = this.spiegel.height, q = this.w.q;
+    const ziel = q < .59 ? 384 : q > .88 ? 1024 : q < .79 && q > .65 ? 640 : h;
+    if (ziel !== h) this.spiegel.setSize(Math.round(ziel * 1.78), ziel);
+  }
   private ort(k: Kohle) { return V(Math.sin(k.a) * k.s, 0, Math.cos(k.a) * k.s); }
   /** The coal the group should care for now. */
   aktiv() { return this.kohlen.find((k) => k.z === 'taut' || k.z === 'rollt') ?? this.kohlen.find((k) => k.z === 'kalt') ?? null; }
