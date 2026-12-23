@@ -24,7 +24,7 @@ vec2 rund(vec3 d) { return vec2(atan(d.z, d.x) * .15915494 + .5, acos(clamp(d.y,
 vec4 ohneNaht(sampler2D t, vec2 u) { vec2 a = dFdx(u), b = dFdy(u); a.x -= floor(a.x + .5); b.x -= floor(b.x + .5); return textureGrad(t, u, a, b); }
 /** Place 3, uOhr: colour of the passage (0 cold, 1 honey, 2 violet), breath, thickness of the mist, how far inside the hall. */
 uniform vec4 uOhr; vec3 ohrWeich(vec3 d) { vec3 c = mix(vec3(.012, .021, .044), vec3(.030, .017, .020), min(uOhr.x, 1.)); c = mix(c, vec3(.024, .014, .066), clamp(uOhr.x - 1., 0., 1.)); return c * (.62 + .45 * uOhr.y) * (1. - .35 * d.y); }
-vec3 ohrNebel(vec3 c, vec3 p, vec3 v) { float d = length(v), f = 1. - exp(-d * .0125 * uOhr.z - max(0., -5. - p.y) * .075 * step(.5, uOhr.x)); return mix(c, ohrWeich(v / max(d, .001)) * 1.25, f); }
+vec3 ohrNebel(vec3 c, vec3 p, vec3 v) { float d = length(v), f = 1. - exp(-d * .0092 * uOhr.z - max(0., -5. - p.y) * .075 * step(.5, uOhr.x)); return mix(c, ohrWeich(v / max(d, .001)) * 1.25, f); }
 /** The soft colour of the sky in one direction: mist, ambient light. */
 vec3 himmelWeich(vec3 d) {
   if (abs(uOrt - 3.) < .5) return ohrWeich(d);

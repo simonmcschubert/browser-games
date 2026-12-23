@@ -20,6 +20,8 @@ Places 1 (snowfield), 3 (the ear), 4 (the dreams) and 5 (the heart) of 6 are pla
 - A sleeping sound is a knot of light. Touching the wind wakes it, and it flies ahead of the group. Five small bells hide in the meadow of fibres; together they become the second sound and open the iris.
 - Three sculptures of ivory hang over an abyss. Each one tips when everybody has walked past its middle (after 26 seconds, 60 % of the group is enough), and then its far end touches the next one. The owl waits on the other side.
 - The spiral hall: a path winds up around a moon in which whales swim. When 60 % of the group stands at the moon, waves climb the shell, at second 22 all of it shines, and everybody sinks through the skin of the moon into the dreams.
+- Christmas grows here too: old golden bells, glass baubles with frost, garlands of sleigh bells, lights in cups of ice that the passing sound lights up (`bauFest` in [ohr.ts](src/welt/ohr.ts)). A sleigh passes far away now and then.
+- On a slow computer `sparen` takes away hairs, threads, crystals and layers of mist, and renews the reflections less often.
 - The place is one line: `S` in [ohrweg.ts](src/welt/ohrweg.ts) holds the stations, `s` is the distance on that line and `d` the distance to its side. Walls, floor, light, camera and the limits for walking all use it.
 
 ## Place 4, the dreams
