@@ -55,8 +55,14 @@ bool imWeg(vec3 p, vec2 px) { if (uFrei.w <= 0.) return false; vec3 a = uFrei.xy
 /** Light of the great heart and its hearth, only in place 5. */
 vec3 herz(vec3 p, vec3 n) { if (abs(uOrt - 5.) > .5) return vec3(0.); vec3 v = vec3(0., 21., 0.) - p, h = vec3(0., 3.5, 0.) - p; float d = max(length(v), .001), e = max(length(h), .001); return vec3(1., .40, .13) * ((dot(n, v / d) * .7 + .3 > 0. ? dot(n, v / d) * .7 + .3 : 0.) * (.035 * uSchlag + uGlut * (.85 + .60 * uSchlag)) / (1. + d * d * .0024) + max(0., dot(n, h / e) * .8 + .2) * uGlut * 1.7 / (1. + e * e * .022)); }
 /** Lanterns and stars: wrapped light that also shines a little into snow and cloth. Every lantern throws the soft shadow of the person who carries it. */
+// Soften the pool of light immediately under each coat. The calculation
+// uses the existing lantern loop and follows slopes, water and moving floors.
+float kontakt = 1.;
 vec3 lampen(vec3 p, vec3 n, float weich) { vec3 s = vec3(0.); for (int i = 0; i < ${LAMPEN}; i++) { if (uL[i].w <= 0.) continue; vec3 v = uL[i].xyz - p; float d2 = dot(v, v), d = sqrt(max(d2, 1e-8)); if (d > 26.) continue; vec3 l = v / d; float w = max(0., (dot(n, l) + weich) / (1. + weich)), a = uL[i].w / (1. + d2 * .34) * (1. - smoothstep(16., 26., d));
-    if (uKap[i].w > 0.) { vec3 ba = vec3(0., 1.35, 0.), pa = p - uKap[i].xyz, r = v; float baba = dot(ba, ba), bard = dot(ba, r), rr = dot(r, r), baoa = dot(ba, pa), rdoa = dot(r, pa), k = rr * baba - bard * bard, t = clamp((bard * baoa - baba * rdoa) / max(k, 1e-4), 0., 1.), y = clamp((baoa + t * bard) / baba, 0., 1.); float dd = length(pa + r * t - ba * y), weg = length(pa - ba * clamp(baoa / baba, 0., 1.)); a *= mix(1., smoothstep(.10, .55 + .10 * t * d, dd), smoothstep(.25, .8, weg) * .85); }
+    if (uKap[i].w > 0.) { vec3 ba = vec3(0., 1.35, 0.), pa = p - uKap[i].xyz, r = v; vec3 fuss = pa + vec3(0., .22, 0.);
+      fuss.y *= 1.75;
+      kontakt = min(kontakt, .18 + .82 * smoothstep(.015, .40, dot(fuss, fuss)));
+      float baba = dot(ba, ba), bard = dot(ba, r), rr = dot(r, r), baoa = dot(ba, pa), rdoa = dot(r, pa), k = rr * baba - bard * bard, t = clamp((bard * baoa - baba * rdoa) / max(k, 1e-4), 0., 1.), y = clamp((baoa + t * bard) / baba, 0., 1.); float dd = length(pa + r * t - ba * y), weg = length(pa - ba * clamp(baoa / baba, 0., 1.)); a *= mix(1., smoothstep(.10, .55 + .10 * t * d, dd), smoothstep(.25, .8, weg) * .85); }
     s += uLC[i] * w * a; } return s; }
 /** Light of everything that was woken: baubles, stones, the great tree. */
 vec3 karte(vec3 p) { vec2 u = p.xz / ${KARTE_M.toFixed(1)} + .5; if (abs(u.x - .5) > .5 || abs(u.y - .5) > .5) return vec3(0.); return textureLod(uKarte, vec2(u.x, 1. - u.y), 0.).rgb; }
@@ -84,7 +90,7 @@ export function stoff<M extends T.Material>(m: M, o: { atem?: boolean; vorn?: st
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${GLSL}\n${o.kopf ?? ''}`)
       .replace('#include <color_fragment>', `${o.schatten ? 'diffuseColor.rgb *= vColor.r;' : '#include <color_fragment>'}\n${o.farbe ?? ''}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.normale ?? ''}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${o.rauh ?? ''}`)
       .replace('#include <opaque_fragment>', `vec3 nW = inverseTransformDirection(normal, viewMatrix);\n outgoingLight += diffuseColor.rgb * (lampen(vW, nW, ${(o.weich ?? 0.35).toFixed(2)}) + herz(vW, nW) + karte(vW) * (.55 + .45 * nW.y) * exp(-max(vW.y - 14., 0.) * .1));\n ${o.licht ?? ''}\n #include <opaque_fragment>`)
-      .replace('#include <fog_fragment>', '').replace('#include <tonemapping_fragment>', `gl_FragColor.rgb = max(nebel(gl_FragColor.rgb, vW, cameraPosition), 0.);\n${o.leuchten ?? ''}\n#include <tonemapping_fragment>`);
+      .replace('#include <fog_fragment>', '').replace('#include <tonemapping_fragment>', `gl_FragColor.rgb = max(nebel(gl_FragColor.rgb * kontakt, vW, cameraPosition), 0.);\n${o.leuchten ?? ''}\n#include <tonemapping_fragment>`);
   };
   m.customProgramCacheKey = () => JSON.stringify([o.atem, o.vorn, o.lokal, o.vertex, o.kopf, o.farbe, o.normale, o.rauh, o.licht, o.weich, o.leuchten, o.schatten]);
   (m as any).userData.tiefe = () => { const d = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: (m as any).map, alphaTest: m.alphaTest, side: T.DoubleSide }); d.onBeforeCompile = (s) => vs(s); d.customProgramCacheKey = () => 'tiefe' + JSON.stringify([o.atem, o.vorn, o.vertex]); return d; }; return m;
