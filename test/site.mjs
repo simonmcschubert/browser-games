@@ -43,6 +43,10 @@ await Promise.all([
     await page.keyboard.press('Space'); await page.waitForTimeout(2500); ok(!await page.locator('.tracks').count(), 'a race starts');
     await page.reload(); await page.getByRole('button', { name: 'Quit' }).click(); await quit(page, ok);
   }),
+  open('polterprix-phone', 'polterprix/', async (page, ok) => {
+    await page.click('text=Smartphones'); await page.waitForSelector('.qr svg'); const code = await page.locator('.code').innerText(), phone = await page.context().newPage(); await phone.setViewportSize({ width: 390, height: 760 }); await phone.goto(url + 'polterprix/phone#' + code);
+    await phone.waitForSelector('body[data-s=menu]', { timeout: 20000 }); ok(true, 'a phone joins'); await phone.locator('[data-a=ok]').click(); await page.waitForSelector('.setup, .title', { timeout: 20000 }); ok(true, 'the phone presses OK');
+  }),
   open('thornkeep', 'thornkeep/', async (page, ok) => {
     await page.waitForSelector('html[data-ready=yes]'); await page.click('#campaign'); await page.locator('[data-map]').nth(5).click(); await page.click('#begin');
     const box = await page.locator('#ground').boundingBox(), gold = () => page.locator('#gold').innerText(), before = await gold();

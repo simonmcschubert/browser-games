@@ -7,7 +7,7 @@ One website for all browser games: https://games.simonmcschubert.workers.dev
 - [Overcommit](games/overcommit/README.md): real-time strategy
 - [Unterm Schnee](games/unterm-schnee/README.md): exploring together, one TV and up to eight phones (in progress, not on the home page yet)
 
-One Cloudflare Worker named `games` serves everything as plain files, so requests are free and unlimited. Only `/api/*` runs code ([server/index.ts](server/index.ts)): it passes messages between the TV and the phones of Unterm Schnee through a Durable Object.
+One Cloudflare Worker named `games` serves everything as plain files, so requests are free and unlimited. Only `/api/*` runs code ([server/index.ts](server/index.ts)): it passes messages between the big screen and the phones of Unterm Schnee and Polterprix through a Durable Object. The free plan allows 100,000 requests a day for both games together; 20 messages from a phone count as one request.
 
 ## Commands
 

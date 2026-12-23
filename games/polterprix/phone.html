@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a0b2e">
+<meta name="robots" content="noindex">
+<title>Polterprix controller</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="src/ui/phone.css">
+<script type="module" src="src/phone.ts"></script>
+</head>
+<body data-s="note">
+<header><b id="who"></b><span id="name"></span><span id="bad" role="status"></span><button id="pause" type="button">Pause</button></header>
+<main id="race">
+<div id="steer" aria-label="Steer"><i class="arrow l"></i><i class="arrow r"></i><i id="knob"></i></div>
+<div id="cast" class="key" role="button"><span id="runes"></span><b>Cast</b><small id="spell"></small></div>
+<div id="hop" class="key" role="button"><b>Hop</b><small>hold to drift</small></div>
+</main>
+<main id="menu">
+<div class="cross"><div class="key" data-a="up" role="button" aria-label="Up"><i class="arrow u"></i></div><div class="key" data-a="left" role="button" aria-label="Left"><i class="arrow l"></i></div><div class="key" data-a="right" role="button" aria-label="Right"><i class="arrow r"></i></div><div class="key" data-a="down" role="button" aria-label="Down"><i class="arrow d"></i></div></div>
+<div class="acts"><div class="key ok" data-a="ok" role="button"><b>OK</b></div><div class="key back" data-a="back" role="button"><b>Back</b></div></div>
+</main>
+<main id="note">
+<h1>Polterprix</h1>
+<p id="text">Connecting …</p>
+<form id="form" hidden><input id="code" aria-label="Code on the computer" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE"><button type="submit">Join</button></form>
+</main>
+</body>
+</html>

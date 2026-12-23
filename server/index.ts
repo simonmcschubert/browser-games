@@ -1,17 +1,17 @@
 import { DurableObject } from 'cloudflare:workers';
-/** Only /api/schnee/* runs this code; every other address is a plain file. Passes messages between one TV and up to eight phones. */
+/** Only /api/* runs this code; every other address is a plain file. A room passes messages between one big screen and up to eight phones: /api/schnee/* for Unterm Schnee, /api/pads/* for Polterprix. */
 interface Env { SCHNEE: DurableObjectNamespace<Schnee>; ASSETS: Fetcher }
 const LETTERS = 'BCDFGHJKLMNPRSTVWXZ', KEEP_MS = 24 * 60 * 60 * 1000;
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url), path = url.pathname;
-    if (path === '/api/schnee/raum' && req.method === 'POST') {
-      for (let i = 0; i < 5; i++) { const code = [...crypto.getRandomValues(new Uint8Array(4))].map((b) => LETTERS[b % LETTERS.length]).join(''); if (await env.SCHNEE.getByName(code).create()) return Response.json({ code }); }
+    const [, game, rest] = path.match(/^\/api\/(schnee|pads)\/(.+)$/) ?? [], room = (code: string) => env.SCHNEE.getByName(game === 'pads' ? 'pads-' + code : code);
+    if (rest === 'raum' && req.method === 'POST') {
+      for (let i = 0; i < 5; i++) { const code = [...crypto.getRandomValues(new Uint8Array(4))].map((b) => LETTERS[b % LETTERS.length]).join(''); if (await room(code).create()) return Response.json({ code }); }
       return new Response('Kein Raum frei', { status: 503 });
     }
     if (path === '/api/schnee/fehler' && req.method === 'POST') { if (Number(req.headers.get('Content-Length') ?? 9999) <= 2000) console.error('Geraet', JSON.stringify({ text: (await req.text()).slice(0, 500), browser: req.headers.get('User-Agent') })); return new Response(null, { status: 204 }); }
-    const m = path.match(/^\/api\/schnee\/([A-Z]{4})$/);
-    if (m && req.headers.get('Upgrade') === 'websocket') { const o = req.headers.get('Origin'); if (o && new URL(o).host !== url.host) return new Response('Falsche Herkunft', { status: 403 }); return env.SCHNEE.getByName(m[1]).fetch(req); }
+    if (rest && /^[A-Z]{4}$/.test(rest) && req.headers.get('Upgrade') === 'websocket') { const o = req.headers.get('Origin'); if (o && new URL(o).host !== url.host) return new Response('Falsche Herkunft', { status: 403 }); return room(rest).fetch(req); }
     return path.startsWith('/api/') ? new Response('Nicht gefunden', { status: 404 }) : env.ASSETS.fetch(req);
   },
 };

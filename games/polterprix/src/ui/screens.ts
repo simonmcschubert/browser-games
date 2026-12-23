@@ -6,7 +6,8 @@ import { getTrack, TRACKS } from '../sim/tracks.ts';
 import { PALETTES } from '../render/palette.ts';
 import { ACTS, DEFAULT_KEYS, persist, save, type Act } from '../store.ts';
 import { h, kbd, ord, print, time } from './dom.ts';
-import { runeSvg } from './hud.ts';
+import { runeSvg } from './runes.ts';
+import { renderSVG } from 'uqr';
 import { FEATS } from '../feats.ts';
 
 export interface Screen { el: HTMLElement; act(p: number, a: MenuAct): void; update?(dt: number): void }
@@ -44,9 +45,27 @@ export class Title extends Nav {
   constructor(g: Game) {
     super(g); const n = g.plan.players, set = (k: number) => () => { g.plan.players = k; g.input.players = k; [...cnt.children].forEach((c, i) => c.setAttribute('aria-pressed', String(i + 1 === k))); };
     const cnt = h('div', { cls: 'count' }, btn('1 player', set(1)), btn('2 players', set(2))); [...cnt.children].forEach((c, i) => c.setAttribute('aria-pressed', String(i + 1 === n)));
-    const go = (mode: Plan['mode']) => () => { g.plan.mode = mode; g.show(new Setup(g)); };
-    this.mount(h('div', { cls: 'screen title' }, h('div', { cls: 'side' }, h('div', { cls: 'logo', role: 'heading', 'aria-label': 'Polterprix' }, print('Polter'), print('prix')), h('p', { cls: 'tag' }, 'The furniture is possessed. The race is on.'), h('nav', { cls: 'menu' }, cnt, btn('Grand Prix', go('cup'), 'a cup of races'), btn('Quick race', go('race'), 'any track'), btn('Time trial', go('trial'), 'beat your ghost'), h('div', { cls: 'row' }, btn('How to play', () => g.show(new Help(g, () => g.show(new Title(g)))), '', 'slim'), btn('Settings', () => g.show(new Options(g, () => g.show(new Title(g)))), '', 'slim'), btn('Quit', () => g.quit(), '', 'slim'))))), '.menu > .btn');
+    const home = () => g.show(new Title(g)), pick = (c: 'keys' | 'phones') => () => { save.settings.controls = c; persist(); mark(); if (c === 'phones') g.show(new Join(g, home, home)); else g.input.phones.close(); }, how = h('div', { cls: 'count' }, btn('Keyboard', pick('keys')), btn('Smartphones', pick('phones'))), mark = () => [...how.children].forEach((c, i) => c.setAttribute('aria-pressed', String((i === 1) === (save.settings.controls === 'phones')))); mark();
+    const go = (mode: Plan['mode']) => () => { g.plan.mode = mode; const next = () => g.show(new Setup(g)); if (save.settings.controls === 'phones' && g.input.phones.count() < g.plan.players) g.show(new Join(g, next, home)); else next(); };
+    this.mount(h('div', { cls: 'screen title' }, h('div', { cls: 'side' }, h('div', { cls: 'logo', role: 'heading', 'aria-label': 'Polterprix' }, print('Polter'), print('prix')), h('p', { cls: 'tag' }, 'The furniture is possessed. The race is on.'), h('nav', { cls: 'menu' }, cnt, how, btn('Grand Prix', go('cup'), 'a cup of races'), btn('Quick race', go('race'), 'any track'), btn('Time trial', go('trial'), 'beat your ghost'), h('div', { cls: 'row' }, btn('How to play', () => g.show(new Help(g, () => g.show(new Title(g)))), '', 'slim'), btn('Settings', () => g.show(new Options(g, () => g.show(new Title(g)))), '', 'slim'), btn('Quit', () => g.quit(), '', 'slim'))))), '.menu > .btn');
   }
+}
+
+/** Connects the phones: scan the code, and the first phone is player 1. */
+export class Join extends Nav {
+  private seen = -1; private had: number; private wait = 0; private next: () => void; private quit: () => void; private code = h('div', { cls: 'qr' }); private by = h('p', { cls: 'by' }); private who = h('div', { cls: 'who2' }); private go: HTMLElement;
+  constructor(g: Game, next: () => void, quit: () => void) {
+    super(g); this.next = next; this.quit = quit; this.had = g.input.phones.count(); void g.input.phones.open(); this.go = btn('', () => next(), '', 'go');
+    this.mount(h('div', { cls: 'screen sheet' }, h('div', { cls: 'card join' }, h('h1', null, 'Phones are the controllers'), h('div', { cls: 'pair2' }, this.code, h('div', null, h('p', null, g.plan.players === 1 ? 'Scan the code with the camera of your phone.' : 'Each player scans the code with the camera of their phone. The first phone is player 1.'), this.by, this.who)), h('div', { cls: 'row' }, this.go, btn('Back', () => this.back(), '', 'slim')))), '.btn'); this.update(0);
+  }
+  update(dt: number) {
+    const P = this.g.input.phones, n = this.g.plan.players, on = P.count(); if (this.wait > 0 && (this.wait -= dt) <= 0) return this.next(); if (P.version === this.seen) return; this.seen = P.version;
+    if (P.code && !P.failed) { const link = `${P.address}#${P.code}`; if (this.code.dataset.for !== link) { this.code.dataset.for = link; this.code.innerHTML = renderSVG(link, { border: 2 }); } this.by.replaceChildren('Or open ', h('b', null, P.address.replace(/^https?:\/\//, '')), ' and enter ', h('b', { cls: 'code' }, P.code)); }
+    else { this.code.dataset.for = ''; this.code.replaceChildren(h('p', null, P.failed ? 'No connection' : 'One moment …')); this.by.textContent = P.failed ? 'Phones need the internet to connect. Go back and try again, or use the keyboard.' : ''; }
+    this.who.replaceChildren(...Array.from({ length: n }, (_, p) => { const ok = this.g.input.hasPhone(p); return h('div', { cls: ok ? 'on' : '' }, h('b', null, `Player ${p + 1}`), h('span', null, ok ? 'connected' : 'waiting …')); }));
+    this.go.firstElementChild!.textContent = on >= n ? 'Go on' : on ? 'Go on, the other uses the keyboard' : 'Go on with the keyboard'; if (on > this.had && on >= n) { this.g.sound.play('ok'); this.wait = 1.2; } else if (on < n) this.wait = 0; this.had = on;
+  }
+  back() { this.quit(); }
 }
 
 export class Setup implements Screen {
@@ -56,7 +75,7 @@ export class Setup implements Screen {
     for (let p = 0; p < n; p++) {
       const mk = (i: number) => { const s = h('div', { cls: 'sel' }, h('button', { type: 'button', tabindex: -1, 'aria-label': 'Previous' }, '‹'), h('div', null, h('b'), h('small')), h('button', { type: 'button', tabindex: -1, 'aria-label': 'Next' }, '›')); s.children[0].addEventListener('click', () => { this.row[p] = i; this.turn(p, -1); }); s.children[2].addEventListener('click', () => { this.row[p] = i; this.turn(p, 1); }); return s; };
       const sel = [mk(0), mk(1)], stats = h('div', { cls: 'stats' }), rdy = h('button', { cls: 'btn ready', type: 'button', tabindex: -1 }); rdy.addEventListener('click', () => { this.row[p] = 2; this.act(p, 'ok'); });
-      this.cols.push({ sel, stats, rdy }); const k = save.settings.keys[p]; this.el.append(h('div', { cls: 'pick' }, h('div', { cls: 'who' }, print(n === 1 ? 'Pick your ghost' : `Player ${p + 1}`)), h('div', { cls: 'picker' }, sel[0], sel[1], stats, rdy, h('div', { cls: 'row', style: { 'justify-content': 'center' } }, h('span', { cls: 'hint' }, kbd(k.gas), ' ', kbd(k.left), ' ', kbd(k.down), ' ', kbd(k.right), ' choose   ', kbd(p ? 'Enter' : k.drift), ' confirm')))));
+      this.cols.push({ sel, stats, rdy }); const k = save.settings.keys[p]; this.el.append(h('div', { cls: 'pick' }, h('div', { cls: 'who' }, print(n === 1 ? 'Pick your ghost' : `Player ${p + 1}`)), h('div', { cls: 'picker' }, sel[0], sel[1], stats, rdy, h('div', { cls: 'row', style: { 'justify-content': 'center' } }, h('span', { cls: 'hint' }, g.input.hasPhone(p) ? 'Choose with your phone' : [kbd(k.gas), ' ', kbd(k.left), ' ', kbd(k.down), ' ', kbd(k.right), ' choose   ', kbd(p ? 'Enter' : k.drift), ' confirm'])))));
       this.draw(p);
     }
   }
@@ -101,7 +120,10 @@ export class Tracks extends Nav {
 }
 
 export class Pause extends Nav {
-  constructor(g: Game) { super(g); this.mount(h('div', { cls: 'screen sheet' }, h('div', { cls: 'card' }, h('h1', null, 'Paused'), h('div', { cls: 'menu', style: { 'margin-top': 'calc(var(--u) * 2)' } }, btn('Keep racing', () => g.resume()), btn('Start over', () => g.restart()), btn('How to play', () => g.show(new Help(g, () => g.show(new Pause(g))))), btn('Settings', () => g.show(new Options(g, () => g.show(new Pause(g))))), btn('Leave race', () => g.home()))))); }
+  private note = h('p', { cls: 'gone' }); private seen = -1;
+  constructor(g: Game) { super(g); const again = () => g.show(new Pause(g)); this.mount(h('div', { cls: 'screen sheet' }, h('div', { cls: 'card' }, h('h1', null, 'Paused'), this.note, h('div', { cls: 'menu', style: { 'margin-top': 'calc(var(--u) * 2)' } }, btn('Keep racing', () => g.resume()), btn('Start over', () => g.restart()), save.settings.controls === 'phones' ? btn('Connect phones', () => g.show(new Join(g, again, again))) : null, btn('How to play', () => g.show(new Help(g, () => g.show(new Pause(g))))), btn('Settings', () => g.show(new Options(g, () => g.show(new Pause(g))))), btn('Leave race', () => g.home()))))); this.update(); }
+  /** Says whose phone is missing, as long as it is missing. */
+  update() { const I = this.g.input; if (I.phones.version === this.seen) return; this.seen = I.phones.version; const n = this.g.plan.players, lost = save.settings.controls === 'phones' ? Array.from({ length: n }, (_, p) => p).filter(p => I.by[p] === 'phone' && !I.hasPhone(p)) : []; this.note.textContent = lost.length ? `${n === 1 ? 'The phone' : lost.length === 2 ? 'Both phones are' : `The phone of player ${lost[0] + 1}`}${lost.length === 2 ? '' : ' is'} not connected. Unlock it and open its page again.` : ''; }
   back() { this.g.resume(); }
 }
 
@@ -128,8 +150,8 @@ export class Podium extends Nav {
 export class Help extends Nav {
   private done: () => void; constructor(g: Game, done: () => void) {
     super(g); this.done = done; const S = save.settings, both = S.auto[0] && S.auto[1], cell = (p: number, ...a: Act[]) => { const k = a.flatMap(x => keysFor(p, x)); return h('td', null, k.length ? k.map(c => [kbd(c), ' ']).flat() : 'by itself'); }, key = (a: Act) => kbd(keysFor(0, a)[0]), key2 = (a: Act) => kbd(keysFor(1, a)[0]);
-    const line = (t: string, pad: string, ...a: Act[]) => h('tr', null, h('td', null, t), cell(0, ...a), cell(1, ...a), h('td', null, pad)); const pair = (t: number[], s: SpellId) => h('div', null, h('span', { cls: 'pair', html: t.map(runeSvg).join('') }), h('span', null, h('b', null, SPELLS[s].name), ' – ', SPELLS[s].text));
-    this.mount(h('div', { cls: 'screen sheet' }, h('div', { cls: 'card' }, h('h1', null, 'How to play'), h('div', { cls: 'how' }, h('table', { cls: 'keys' }, h('tr', null, h('th', null, 'Keys'), h('th', null, 'Player 1'), h('th', null, 'Player 2'), h('th', null, 'Gamepad')), line('Steer', 'Stick', 'left', 'right'), line('Hop, hold to drift', 'Shoulder buttons', 'drift'), line('Cast a spell', 'B, X or Y', 'cast'), both ? null : line('Gallop', 'A or right trigger', 'gas')),
+    const line = (t: string, pad: string, phone: string, ...a: Act[]) => h('tr', null, h('td', null, t), cell(0, ...a), cell(1, ...a), h('td', null, pad), h('td', null, phone)); const pair = (t: number[], s: SpellId) => h('div', null, h('span', { cls: 'pair', html: t.map(runeSvg).join('') }), h('span', null, h('b', null, SPELLS[s].name), ' – ', SPELLS[s].text));
+    this.mount(h('div', { cls: 'screen sheet' }, h('div', { cls: 'card' }, h('h1', null, 'How to play'), h('div', { cls: 'how' }, h('table', { cls: 'keys' }, h('tr', null, h('th', null, 'Keys'), h('th', null, 'Player 1'), h('th', null, 'Player 2'), h('th', null, 'Gamepad'), h('th', null, 'Phone')), line('Steer', 'Stick', 'Left thumb', 'left', 'right'), line('Hop, hold to drift', 'Shoulder buttons', 'Hop', 'drift'), line('Cast a spell', 'B, X or Y', 'Cast', 'cast'), both ? null : line('Gallop', 'A or right trigger', 'by itself', 'gas')),
       h('div', null, h('p', null, both ? 'You gallop on your own, and one hand is enough. ' : '', 'Hold ', key('drift'), ' or ', key2('drift'), ' while steering to drift around a bend: the longer the drift, the bigger the boost when you let go. In the air after a ramp, press it again for a trick boost. When the countdown says 1, hold it for a flying start.'), h('p', { style: { 'margin-top': '.8em' } }, 'Collect up to two runes and cast with ', key('cast'), ' or ', key2('cast'), '. One rune is a small spell, two make a big one. Mix them on purpose. After every lap a wild hex changes the rules for everybody.')),
       h('div', { cls: 'spells' }, pair([0], 'hotseat'), pair([0, 0], 'comet'), pair([1], 'tea'), pair([1, 1], 'wave'), pair([2], 'jar'), pair([2, 2], 'giant'), pair([0, 1], 'cloud'), pair([0, 2], 'moths'), pair([1, 2], 'quack'), pair([3], 'switch'))), btn('Got it', () => done(), '', 'go slim'))), '.btn'); save.seen = true; persist();
   }
