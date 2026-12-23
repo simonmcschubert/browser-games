@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { Wesen, type Ding } from './wesen.ts';
 import { stufe, zug, FARBEN, type VomHandy } from '../regeln.ts';
 import { Gleichklang } from '../raetsel.ts';
 import { G, GLSL, GLSLV, stoff } from './glsl.ts';
@@ -65,11 +66,14 @@ interface Glocke { p: T.Vector3; s: number; z: 'still' | 'fliegt' | 'da'; t: num
 export const OHR_TON: [string, number, { echo?: number; rate?: number }?][] = [['3-wind', 0.9], ['3-glocke-1', 0.7, { echo: 0.8 }], ['3-glocke-2', 0.7, { echo: 0.8 }], ['3-glocke-3', 0.7, { echo: 0.8 }], ['3-glocke-4', 0.7, { echo: 0.8 }], ['3-glocke-5', 0.7, { echo: 0.8 }], ['3-glocken', 0.9], ['3-eule', 0.6, { echo: 0.8 }], ['3-eule-licht', 0.9], ['3-welle', 0.45], ['3-kippt-1', 0.95], ['3-kippt-2', 0.95], ['3-kippt-3', 0.95], ['3-ruht', 0.8], ['3-faden', 0.6], ['3-haut', 0.9], ['3-hindurch', 1], ['m3-finale', 1, { echo: 0 }], ['3-wind', 0.25, { rate: 0.8, echo: 0.8 }], ['3-glocken', 0.2, { rate: 0.85, echo: 0.9 }], ['3-eule', 0.3, { echo: 0.9 }], ['3-schellen-1', 0.6], ['3-schellen-2', 0.6], ['3-schellen-3', 0.6], ['3-weihnacht', 0.7]];
 const TON = { wind: 0, glocke: 1, glocken: 6, eule: 7, eulenlicht: 8, welle: 9, kippt: 10, ruht: 13, faden: 14, haut: 15, hindurch: 16, finale: 17, fern: 18, schellen: 21, weihnacht: 24 };
 
+const xz = (p: T.Vector3) => ({ x: p.x, z: p.z });
+/** Things that got lost in an ear. */
+const ohrKram = (punkt: (s: number, d: number) => T.Vector3): Ding[] => ([['geschenk_1', S.start + 8, 1, 1, 0.25], ['stange_2', S.start + 34, -1, 0.8, 0.2], ['geschenk_3', S.wind + 6, 1, 1.3, 0.3], ['keks_2', S.wind + 12, -1, 1.6, 0.6], ['kerze', S.glocken - 9, -1, 1.5, 0], ['kerze', S.glocken + 9, 1, 1.8, 0], ['stange_1', S.iris - 12, -1, 1.8, 0.2], ['orange', S.drueben + 9, 1, 1.4, 0], ['geschenk_4', S.drueben + 20, 1, 1.4, 0.2]] as [string, number, number, number, number][]).map(([art, s, d, g, schief], i) => { const p = punkt(s, d * (breite(s) + 0.9)); return [art, p.x, p.z, g, i * 1.7, schief, 0.08]; });
 /** Place 3: a passage grown like a shell, in which every sound becomes light. */
 export class Ohr implements Ort {
   schwenkt = true;
-  static bilder = ['3-perlmutt', '3-perlmutt-normal', '3-schicht-licht', '3-elfenbein', '3-elfenbein-normal', '3-schleier-licht', 'traum-himmel']; static modelle = ['3-knochen', '3-schmuck', 'wal'];
-  szene = new T.Scene(); hart: { x: number; z: number; r: number }[] = []; schneefall = 0.3; private w: Welt; private we = { value: Array.from({ length: WELLEN }, () => new T.Vector4(0, 0, 0, 0)) }; private weF = { value: Array.from({ length: WELLEN }, () => new T.Color()) }; private wi = 0; private ri = { value: Array.from({ length: RINGE }, () => new T.Vector4(0, 0, 0, -99)) }; private riF = { value: Array.from({ length: RINGE }, () => new T.Color()) }; private rn = 0; private weV = new Array(WELLEN).fill(18); private weL = new Array(WELLEN).fill(60);
+  static bilder = ['3-perlmutt', '3-perlmutt-normal', '3-schicht-licht', '3-elfenbein', '3-elfenbein-normal', '3-schleier-licht', 'traum-himmel']; static modelle = ['3-knochen', '3-schmuck', 'wal', ...Wesen.modelle];
+  private gast!: Wesen; szene = new T.Scene(); hart: { x: number; z: number; r: number }[] = []; schneefall = 0.3; private w: Welt; private we = { value: Array.from({ length: WELLEN }, () => new T.Vector4(0, 0, 0, 0)) }; private weF = { value: Array.from({ length: WELLEN }, () => new T.Color()) }; private wi = 0; private ri = { value: Array.from({ length: RINGE }, () => new T.Vector4(0, 0, 0, -99)) }; private riF = { value: Array.from({ length: RINGE }, () => new T.Color()) }; private rn = 0; private weV = new Array(WELLEN).fill(18); private weL = new Array(WELLEN).fill(60);
   private front = { value: 0 }; private glanz = { value: 0 }; private umK = { value: 0 }; private um = { value: null as T.CubeTexture | null }; private iris = { value: 0 }; private delle = { value: 0 }; private uni: Record<string, { value: any }>; private ketten: Kette[] = []; private halle = new T.Group(); private abgrund = new T.Group(); private feines: T.Object3D[] = []; private schatten: { o: T.Object3D; a: number; r: number; h: number; v: number }[] = []; private cubes: T.WebGLCubeRenderTarget[] = []; private cc!: T.CubeCamera; private seite6 = -1; private hemi: T.HemisphereLight; private sonne: T.DirectionalLight;
   klaenge: Klang[] = []; glocken: Glocke[] = []; beine: Bein[] = []; private wo = new Map<Person, number>(); sg = S.start; private sMin = S.start; flug = -1; private fernT = 3; private offen = false; private eule = false; private halleT = -1; private wartet = 0; private blick = 0;
   constructor(w: Welt, m: Record<string, T.Object3D>) {
@@ -81,6 +85,7 @@ export class Ohr implements Ort {
     const kn = (s: number, d: number, h: number) => { const p = this.punkt(s, d); p.y += h; return p; }; this.klaenge = [new Klang(kn(S.wind, 2, 1.9), WIND, 0, x['3-schleier-licht']), new Klang(kn(S.glocken + 8, 0, 3), GLOCKE, 1, x['3-schleier-licht']), new Klang(kn(S.drueben + 7, 0, 2), EULE, 2, x['3-schleier-licht'])]; for (const k of this.klaenge) { this.szene.add(k.o); this.feines.push(k.o); }
     this.glocken = [[-13, -5.4], [-8, 6.2], [-1, -7], [4, 5.6], [8, -4.6]].map(([a, d]) => { const s = S.glocken + a, p = this.punkt(s, klemm(-breite(s) + 0.6, breite(s) - 0.6, d)); p.y += 1.25; return { p, s, z: 'still' as const, t: 0, nah: 0 }; });
     this.bauFest(x);
+    this.gast = new Wesen(w, this, m, { dinge: ohrKram((s, d) => this.punkt(s, d)), fest: true, stamm: [[S.start + 26, 1], [S.glocken + 13, -1], [S.iris - 9, 1], [S.drueben + 15, -1]].map(([s, d]) => this.punkt(s, d * (breite(s) + 1.1))), maenner: () => (this.sg < S.wind ? 1 : 2), erster: { ...xz(this.punkt(S.start + 15, -breite(S.start + 15) - 1)), dreh: 2.4 }, erlaubt: (x, z) => { const q = suche(x, z), d = Math.abs(q.d); return d > breite(q.s) + 0.9 && d < weite(q.s) * 0.84 && q.s < S.tor - 4 && (q.s < S.rim - 6 || q.s > S.drueben + 6); } });
   }
   /** A point on the floor. */
   private punkt(s: number, d: number) { const p = bei(s), t = richtung(s); p.x -= t.z * d; p.z += t.x * d; p.y = this.bodenY(s, d, p.x, p.z); return p; }
@@ -257,9 +262,11 @@ export class Ohr implements Ort {
   get zust() { return [...this.klaenge.map((k) => ({ z: k.wach ? 'wach' : 'still' })), ...this.beine.map((b) => ({ z: b.z }))]; }
   /** The next thing to do, as a distance on the way. */
   private ziel(): number { if (!this.klaenge[0].wach) return S.wind; if (!this.klaenge[1].wach) { const g = this.glocken.filter((q) => q.z === 'still').sort((a, b) => Math.abs(a.s - this.sg) - Math.abs(b.s - this.sg))[0]; return g ? g.s : S.glocken + 8; } const b = this.beine.find((q) => q.z !== 'ruht'); if (b) return b.s + 8; if (!this.klaenge[2].wach) return S.drueben + 7; return S.ende; }
+  verlasse() { this.gast.ende(); }
   zielOrt() { const z = this.ziel(), vorn = Math.max(this.sg, ...this.w.wach().map((p) => this.wo.get(p) ?? 0)); if (Math.abs(z - vorn) > 9) return this.punkt(klemm(0, S.ende, vorn + Math.sign(z - vorn) * 8), 0); if (!this.klaenge[0].wach) return this.punkt(S.wind, 2); if (!this.klaenge[1].wach) { const g = this.glocken.find((q) => q.z === 'still' && q.s === z); if (g) return g.p.clone(); } return this.punkt(z, 0); }
 
   schritt(dt: number, wach: Person[]) {
+    this.gast.schritt(dt, wach);
     const w = this.w, puls = zug(w.t); this.blick = Math.max(0, this.blick - dt); if (wach.length) { let s = 0; for (const p of wach) s += this.wo.get(p) ?? suche(p.x, p.z).s; s /= wach.length; this.sg += (s - this.sg) * Math.min(1, dt * 2.2); } else this.sg = klemm(this.sMin, this.sMax, this.sg);
     const sg = this.sg, inH = stufe(S.tor - 10, S.spiral + 14, sg), ab = stufe(S.rim - 14, S.rim, sg) * (1 - stufe(S.drueben, S.drueben + 12, sg)), warm = stufe(28, 72, sg), kuehl = stufe(S.iris, S.rim, sg); G.uOhr.value.set(warm + kuehl, puls, 1 - 0.45 * inH - 0.35 * ab, inH); G.uZug.value = puls; w.schnee.dichte.value = 1 - 0.40 * stufe(24, 60, sg); this.schneefall = misch(0.55, 0.16, stufe(30, 64, sg)); this.festlich(dt);
     this.hemi.color.set('#7f9ed6').lerp(new T.Color('#b9a6d6'), warm).lerp(new T.Color('#8f86ff'), kuehl); this.hemi.groundColor.set('#39405a').lerp(new T.Color('#3a3050'), warm).lerp(new T.Color('#3a2a78'), kuehl); this.hemi.intensity = 0.20 + 0.06 * puls + this.glanz.value * 0.7; const tg = richtung(sg); this.sonne.position.set(tg.x * 1, 0.7, tg.z * 1); this.sonne.color.set('#a9c4f0').lerp(new T.Color('#ffbf80'), warm).lerp(new T.Color('#9a8cff'), kuehl); this.sonne.intensity = 0.24 + 0.14 * puls + this.glanz.value * 0.6;
@@ -320,6 +327,7 @@ export class Ohr implements Ort {
     this.delle.value = misch(0.25, 1, stufe(24, 40, t)); if (bei0(36)) this.ton(TON.haut); if (bei0(42)) this.ton(TON.hindurch); if (t > 51.5) w.schwarz = 1; if (t > 54.5 && !w.fertig) { w.fertig = true; w.phase = 'ende'; w.schnee.dichte.value = 1; G.uFrei.value.w = 0; w.on('ende'); }
   }
   lichter(setz: Setz, schein: Schein) {
+    this.gast.lichter(schein);
     const an = (p: T.Vector3, c: T.Color, k: number, l: number, r: number) => { if (l > 0) setz(p.clone(), c, l, null); schein(p, c, k, r); }; this.klaenge.forEach((k) => { if (k.hell < 0.02) return; an(k.p, k.farbe, k.hell * (k.wach ? 0.22 : 0.26), k.hell * (k.wach ? 2.6 : 2), k.wach ? 4 : 3); });
     for (const g of this.glocken) if (g.z !== 'da' && this.sg > S.glocken - 40) { const still = g.z === 'still', f = still ? 0.05 + 0.10 * (0.5 + 0.5 * Math.sin(this.w.t * 2 + g.s)) + g.nah * 0.5 : 1; schein(g.p, GLOCKE, f, still ? 0.9 + g.nah : 2); if (still) schein(g.p, PERLE, 0.10 + g.nah * 0.3, 0.35); }
     if (this.halle.visible) schein(MOND, EULE, 0.03 + 0.02 * G.uOhr.value.y + this.glanz.value * 0.03, 44);

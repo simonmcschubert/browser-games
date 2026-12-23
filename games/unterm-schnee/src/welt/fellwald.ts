@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { Wesen, type Ding } from './wesen.ts';
 import { stufe, zug } from '../regeln.ts';
 import { G, GLSL, stoff } from './glsl.ts';
 import { F, Haare } from './haare.ts';
@@ -10,10 +11,14 @@ const EIS = new T.Color('#a9c8ee'), PERLE = new T.Color('#ffe6bd'), KUEHL = new 
 const GLAS = [[22, 6, 3.4, 1.3, 0], [33, -5.5, 5.6, 0.9, 2], [58, 6.5, 4.2, 1.5, 1], [69, -5, 2.6, 0.7, 3], [80, 6, 6.6, 1.2, 2], [108, 6.5, 0, 2.7, 0], [118, -6, 4.8, 1.2, 3], [128, 5.5, 3.2, 0.8, 1], [139, -6.5, 6.2, 1.6, 0], [168, 6, 3.8, 1.1, 2], [176, -6, 5.6, 1.5, 1], [193, 5.5, 3.0, 0.9, 3], [233, -6, 4.4, 1.2, 0], [241, 5.5, 3.1, 0.8, 2]];
 interface Glas { o: T.Object3D; h: T.Vector3; p: T.Vector3; r: number; an: number; ziel: number; k: { value: number }; f: { value: T.Color }; nr: number; hart: boolean }
 const atem = (x: number, z: number) => G.uZug.value * (0.62 + 0.34 * Math.sin(x * 0.021 + 1) * Math.cos(z * 0.017));
+const neben = (s: number, d: number) => { const p = amWeg(s), v = amWeg(s + 1); return { x: p.x - (v.z - p.z) * d, z: p.z + (v.x - p.x) * d }; };
+/** Where the gingerbread people hide, and what they have hoarded. */
+const LUGT = [[14, 4.6], [40, -4.4], [66, 4.8], [96, -4.6], [126, 4.5], [150, -4.8], [175, 4.6]].map(([s, d]) => neben(s, d));
+const FELLKRAM = ([['keks_1', 9, -2.6, 1.1, 0.3], ['stange_2', 27, 3.6, 0.7, 0.1], ['geschenk_2', 38, 3, 0.9, 0.2], ['keks_3', 55, -3, 1.5, 0.5], ['kerze', 72, 3.4, 1.2, 0], ['orange', 88, 2.8, 1.2, 0], ['zimt', 90, 3.6, 1.4, 0.1], ['stange_1', 104, -3.2, 1.5, 0.15], ['brezel', 118, 3, 1.6, 0.6], ['nuss', 133, -2.8, 1.4, 0], ['geschenk_4', 146, 3.2, 1.2, 0.2], ['kerze', 160, -3.4, 1.4, 0], ['keks_2', 182, 3, 1.5, 0.5]] as [string, number, number, number, number][]).map(([art, s, d, g, schief], i): Ding => { const p = neben(s, d); return [art, p.x, p.z, g, i * 1.9, schief, 0.06]; });
 /** Place 2: a forest without branches. Lanterns wake moths, a bell and three crystal flowers; in the clearing the whole forest shivers. */
 export class Fellwald implements Ort {
-  static bilder = ['2-boden', '2-boden-normal', '2-bronze', '2-bronze-normal', '2-dunst', '2-falter', '2-haar', '2-haar-normal', '2-papier', '2-samen', 'milchstrasse', 'schnee-normal', 'schnee-hoehe']; static modelle = ['2-glocke', '2-kugeln', '2-stern'];
-  szene = new T.Scene(); hart: { x: number; z: number; r: number }[] = []; schneefall = 0.55; haare: Haare; falter: Falter; blueten: Blueten; stationen: { x: number; z: number; wer: Person }[] = []; private w: Welt; private flaum: Flaum; private dunst: Dunst; private mond = new T.DirectionalLight('#a4bfff', 0.62); private land: T.Texture; private alleHart: { x: number; z: number; r: number }[] = []; private glas: Glas[] = [];
+  static bilder = ['2-boden', '2-boden-normal', '2-bronze', '2-bronze-normal', '2-dunst', '2-falter', '2-haar', '2-haar-normal', '2-papier', '2-samen', 'milchstrasse', 'schnee-normal', 'schnee-hoehe']; static modelle = ['2-glocke', '2-kugeln', '2-stern', ...Wesen.modelle];
+  private gast!: Wesen; szene = new T.Scene(); hart: { x: number; z: number; r: number }[] = []; schneefall = 0.55; haare: Haare; falter: Falter; blueten: Blueten; stationen: { x: number; z: number; wer: Person }[] = []; private w: Welt; private flaum: Flaum; private dunst: Dunst; private mond = new T.DirectionalLight('#a4bfff', 0.62); private land: T.Texture; private alleHart: { x: number; z: number; r: number }[] = []; private glas: Glas[] = [];
   private glocke = { o: new T.Group(), k: null as T.Object3D | null, eis: null as T.Object3D | null, taut: { value: 0 }, a: 0, v: 0, ka: 0, kv: 0, lauter: false, t: -1, h: V() }; private stern = { o: new T.Group(), k: { value: 0 }, h: V(), an: false, a: 0 };
   private ringe: { x: number; z: number; r: number; c: T.Color; l: { i: number; d: number }[] }[] = []; private s = 0; private blick = 0; private blickZu = V(); flug = -1; private wartet = 0; private an = 0; private spaeter: { t: number; f: () => void }[] = []; private anfang = 0; private hinab = 0;
   constructor(w: Welt, m: Record<string, T.Object3D>) {
@@ -45,6 +50,7 @@ export class Fellwald implements Ort {
     const kuppel = new T.Mesh(new T.SphereGeometry(1900, 48, 24), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { ...G }, vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); gl_Position = vec4(p.xy, 0., p.w); }', fragmentShader: `varying vec3 vD; ${GLSL}
       void main() { vec3 d = normalize(vD), c = himmel(d), st = vec3(0.); float klar = .10 + .90 * uSchlag; for (int k = 0; k < 2; k++) { float s = k == 0 ? 95. : 210.; vec3 q = d * s, i = floor(q), h = hsh3(i + float(k) * 71.), f = fract(q) - .5 - (h - .5) * .7; float g = pow(fract(h.x * 57.3), k == 0 ? 9. : 5.), r = length(f), tw = .7 + .3 * sin(uT * (1.5 + h.y * 4.) + h.z * 40.); st += mix(vec3(.72, .84, 1.), vec3(1., .86, .7), h.y) * (1. - smoothstep(.0, .16 + g * .12, r)) * step(k == 0 ? .80 : .70, h.z) * (.25 + g * 2.8) * tw; }
         c += st * smoothstep(.0, .25, d.y) * klar * 1.1; float m = dot(d, uMond), R = .99955; vec3 a = richtung(cross(uMond, vec3(0., 1., 0.))), b = cross(a, uMond); vec2 mp = vec2(dot(d, a), dot(d, b)) / .03; c = mix(c, vec3(1.5, 1.46, 1.34) * (.72 + .38 * fbm(mp * 2.6 + 3.)), smoothstep(R - .00004, R + .00004, m) * (.45 + .55 * uSchlag)); c += vec3(.55, .62, .74) * (pow(max(m, 0.), 900.) * .20 + pow(max(m, 0.), 90.) * .06); gl_FragColor = vec4(c, 1.); }` })); kuppel.frustumCulled = false; kuppel.renderOrder = -10; this.szene.add(kuppel);
+    this.gast = new Wesen(w, this, m, { dinge: FELLKRAM, stamm: LUGT, heim: LICHTUNG, haus: { x: 35.5, z: 18, dreh: Math.PI, s: 1.2 } }); this.alleHart.push(...this.hart);
   }
   start() {
     const w = this.w, p = amWeg(3); w.gl.setClearColor('#070c16'); w.mitte.set(p.x, 0, p.z); this.haare.start(); F.uLand.value = this.land; F.uWoge.value.set(LICHTUNG.x, LICHTUNG.z, -99, 0); F.uPuls.value = 0; F.uSchneeda.value = 1; F.uBoe.value = 1; F.uSekN.value = 0; G.uOrt.value = 2; G.uDreh.value.identity(); G.uAurK.value = 0; G.uHell.value = 1; G.uWarm.value = 0; G.uGlut.value = 0; G.uSchlag.value = 0; G.uKarte.value = null; G.uMilch.value = w.tex.milchstrasse; G.uFrei.value.set(p.x, hoeheF(p.x, p.z) + 1.1, p.z, 0); w.tiefe = 1;
@@ -63,6 +69,7 @@ export class Fellwald implements Ort {
   /** A ring of light that runs outwards through the stems and shakes the snow off. */
   private ring(x: number, z: number, c: T.Color) { this.ringe.push({ x, z, r: 0, c, l: this.haare.naechste(x, z, 62).map((i) => ({ i, d: Math.hypot(this.haare.l[i].x - x, this.haare.l[i].z - z) })).sort((a, b) => b.d - a.d) }); }
   /** The next thing that waits for the group. */
+  verlasse() { this.gast.ende(); }
   zielOrt(): T.Vector3 {
     const z = ziel(this.w.nr, this.s, this.offen(), this.w.mitte); return V(z.x, 0, z.z);
   }
@@ -77,7 +84,7 @@ export class Fellwald implements Ort {
     // The automatic quality also thins out hairs, down, mist and moths. It never brings them back: that would be seen.
     const gu = Math.max(0, Math.min(1, (this.w.q - 0.45) / 0.45)); if (gu < this.guete - 0.02) { this.guete = gu; this.haare.fein(gu); this.flaum.fein(gu); this.dunst.fein(gu); this.falter.fein(gu); }
     const w = this.w, M = w.mitte, alle = [...w.leute.values()]; G.uZug.value = zug(w.t) * w.tiefe; for (const s of this.spaeter.filter((q) => q.t <= w.t)) s.f(); this.spaeter = this.spaeter.filter((q) => q.t > w.t); this.anfang += dt;
-    const z = wegS(M, this.s, w.nr); this.s += (z.s - this.s) * Math.min(1, dt * 4); this.hart = this.alleHart.filter((h) => Math.abs(h.x - M.x) < 32 && Math.abs(h.z - M.z) < 32); if (w.phase !== 'lobby') this.geschichte(dt, wach);
+    const z = wegS(M, this.s, w.nr); this.s += (z.s - this.s) * Math.min(1, dt * 4); this.hart = this.alleHart.filter((h) => Math.abs(h.x - M.x) < 32 && Math.abs(h.z - M.z) < 32); if (w.phase !== 'lobby') this.geschichte(dt, wach); this.gast.schritt(dt, wach);
     const W = this.falter.weck.value; for (let i = 0; i < 4; i++) { const v = W.getComponent(i); if (v >= 0) W.setComponent(i, v + dt); } const f = this.falter.fluss.value, sz = [S.schlaf, S.glocke, S.mulde, S.lichtung, S.tor + 14][w.nr]; f.x = this.s; const teil = [1, 0.5, 0.36, 0.22, 0.24][w.nr]; f.w += ((this.flug >= 0 && this.flug < DAUER ? 0.13 : teil) - f.w) * Math.min(1, dt * 0.4); f.y += (sz - f.y) * Math.min(1, dt * 0.8);
     const fw = V(Math.sin(w.gier), 0, -Math.cos(w.gier)), hoch = stufe(10, 20, this.flug) * (1 - stufe(56, 64, this.flug)); this.haare.schritt(dt, w.phase === 'lobby' ? [] : alle, w.cam, M, fw, w.phase === 'lobby' ? 0.4 : hoch > 0.1 ? 0 : 1); this.flaum.schritt(misch(M.x - fw.x * 1.5, LICHTUNG.x, hoch), misch(M.z - fw.z * 1.5, LICHTUNG.z, hoch), alle); this.dunst.schritt(V(w.cam.position.x + fw.x * 18, M.y, w.cam.position.z + fw.z * 18)); this.dunst.staerke.value = (w.nr === 4 ? stufe(TOR.z + 4, TOR.z + 40, M.z) : 1) * (1 - stufe(8, 20, this.flug) * 0.85 * (1 - stufe(54, 68, this.flug)));
     for (const r of this.ringe) { r.r += dt * 17; while (r.l.length && r.l[r.l.length - 1].d < r.r) { const q = r.l.pop()!; this.haare.leuchte(q.i, r.c, 0.95 * (1 - q.d / 70)); this.haare.schuettle(q.i); if (Math.random() < 0.16) { const p = halmPunkt(this.haare.l[q.i], 0.4 + Math.random() * 0.4); for (let k = 0; k < 4; k++) w.funke(V(p.x, p.y - k, p.z), V(Math.random() - 0.5, -1.6 - Math.random() * 2, Math.random() - 0.5), EIS, 3 + Math.random() * 2, 0.16, 0.4); } } } this.ringe = this.ringe.filter((r) => r.l.length);
@@ -118,6 +125,7 @@ export class Fellwald implements Ort {
     if (bei(DAUER - 3)) F.uSchneeda.value = 0;
   }
   lichter(setz: Setz, schein: Schein) {
+    this.gast.lichter(schein);
     const w = this.w, M = w.mitte; for (const g of this.glas.filter((q) => q.an > 0.03).sort((a, b) => a.p.distanceToSquared(M) - b.p.distanceToSquared(M)).slice(0, 5).entries()) { const [i, q] = g; if (i < 2) setz(q.p, q.f.value, q.an * 1.2 * (0.6 + q.r), null); schein(q.p, q.f.value, q.an * 0.22, q.r * 7); }
     const q = this.stern; if (q.k.value > 0.05) { const p = V(q.h.x, q.o.position.y - 3.4, q.h.z); if (p.distanceTo(M) < 45) setz(p, WARM, q.k.value * 2.6, null); schein(p, WARM, q.k.value * 0.07, 24); }
     if (w.nr === 0) schein(V(SCHLAF.x - 3, hoeheF(SCHLAF.x, SCHLAF.z) + 6, SCHLAF.z - 2.6), PERLE, 0.05 + 0.035 * G.uZug.value, 26); if (w.nr === 1 && this.glocke.t >= 0) schein(this.glocke.h.clone().add(V(0, -3, 0)), GOLD, this.glocke.taut.value * 0.10, 18);

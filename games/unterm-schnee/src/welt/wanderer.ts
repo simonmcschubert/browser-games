@@ -4,7 +4,7 @@ import { G, stoff } from './glsl.ts';
 export const boden = (x: number, z: number) => Math.max(hoehe(x, z), Math.hypot(x - SEE.x, z - SEE.z) < SEE.r + 5 ? EIS_Y : -99) + hebt(x, z) * G.uZug.value;
 /** A hooded traveller: coat, waving scarf, swinging lantern. */
 export class Wanderer {
-  o = new T.Group(); licht = new T.Vector3(); hell = 0; an = true; dreh = Math.PI; private leib = new T.Group(); private l: T.Object3D; private r: T.Object3D; private stab: T.Object3D; private lampe = new T.Group(); private gang = 0; private tempo = 0; private uSchritt = { value: 0 }; private uW = { value: new T.Vector4() }; private uAn = { value: 0 }; private pend = new T.Vector2(); private pv = new T.Vector2(); private alt = new T.Vector3(); private av = new T.Vector3(); private haken = new T.Vector3(); onSchritt: (x: number, z: number, a: number, seite: number) => void = () => {}; private seite = 1; private lauf = 0;
+  /** A snowman may borrow the scarf. */ schal: T.Object3D; o = new T.Group(); licht = new T.Vector3(); hell = 0; an = true; dreh = Math.PI; private leib = new T.Group(); private l: T.Object3D; private r: T.Object3D; private stab: T.Object3D; private lampe = new T.Group(); private gang = 0; private tempo = 0; private uSchritt = { value: 0 }; private uW = { value: new T.Vector4() }; private uAn = { value: 0 }; private pend = new T.Vector2(); private pv = new T.Vector2(); private alt = new T.Vector3(); private av = new T.Vector3(); private haken = new T.Vector3(); onSchritt: (x: number, z: number, a: number, seite: number) => void = () => {}; private seite = 1; private lauf = 0;
   constructor(vorlage: T.Object3D, tex: Record<string, T.Texture>, farbe: T.Color, nr: number) {
     const v = vorlage.clone(true), w = this.uW, uAn = this.uAn;
     const uni = { uW: w, uAn, uFaden: { value: farbe.clone().lerp(new T.Color('#ded1c3'), .07) }, uDocht: { value: farbe }, uLicht: { value: this.licht }, uSchritt: this.uSchritt };
@@ -82,7 +82,7 @@ export class Wanderer {
     };
     v.traverse((o) => { const m = o as T.Mesh; if (!m.isMesh) return; const n = (m.material as T.Material).name; m.material = stoffe[n]; m.castShadow = !['glas', 'flamme', 'eisen'].includes(n); m.receiveShadow = !['glas', 'flamme'].includes(n); m.frustumCulled = false; if ((m.material as any).userData.tiefe && m.castShadow) m.customDepthMaterial = (m.material as any).userData.tiefe(); if (n === 'glas') m.renderOrder = 4; });
     const f = (n: string) => v.getObjectByName(n)!; this.l = f('stiefel_l'); this.r = f('stiefel_r'); this.stab = f('stab'); this.haken.copy(f('haken').position); const la = f('laterne'); this.lampe.position.copy(la.position); la.position.set(0, 0, 0); this.lampe.add(la); w.value.w = nr * 1.7;
-    this.leib.add(f('koerper'), f('schal'), this.stab, this.lampe); this.o.add(this.leib, this.l, this.r); const s = [1, 0.96, 1.05, 0.93, 1.03, 0.98, 1.07, 0.95][nr % 8]; this.o.scale.set(s * (1 + .055 * Math.sin(nr * 2.3)), s, s);
+    this.schal = f('schal'); this.leib.add(f('koerper'), this.schal, this.stab, this.lampe); this.o.add(this.leib, this.l, this.r); const s = [1, 0.96, 1.05, 0.93, 1.03, 0.98, 1.07, 0.95][nr % 8]; this.o.scale.set(s * (1 + .055 * Math.sin(nr * 2.3)), s, s);
   }
   /** Position, wanted direction and speed in m/s. */
   schritt(dt: number, x: number, y: number, z: number, vx: number, vz: number, grund?: (x: number, z: number) => number) {

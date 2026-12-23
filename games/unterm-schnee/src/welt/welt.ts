@@ -16,7 +16,7 @@ export type Phase = 'lobby' | 'reise' | 'baum' | 'finale' | 'ende';
 export interface Person { id: string; nr: number; x: number; z: number; vx: number; vz: number; ix: number; iz: number; da: boolean; w: Wanderer; ring: Ring; farbe: T.Color; sterne: number; still: number; folgt?: boolean }
 interface Staub { p: T.Vector3; v: T.Vector3; c: T.Color; t: number; l: number; r: number; k: number }
 export type Setz = (p: T.Vector3, c: T.Color, k: number, kap: Person | null) => void; export type Schein = (p: T.Vector3, c: T.Color, k: number, r: number) => void;
-export type Ereignis = 'kugel' | 'stein' | 'schritt' | 'schnee' | 'faellt' | 'gelandet' | 'nimm' | 'schauer' | 'eislicht' | 'puls' | 'baum' | 'finale' | 'ende' | 'wasser' | 'glocke' | 'walSchlaf' | 'walLicht' | 'walRuf' | 'walHandy' | 'walKommt' | 'fenster' | 'taucht' | 'dreht' | 'tritt' | 'finale5' | 'santa' | 'santaTritt' | 'santaRuf' | 'santaKitzel' | 'santaKichern' | 'santaHo' | 'bruch' | 'bruchTritt' | 'bruchPanne' | 'bruchKurbel' | 'bruchStill'
+export type Ereignis = 'wesen' | 'kugel' | 'stein' | 'schritt' | 'schnee' | 'faellt' | 'gelandet' | 'nimm' | 'schauer' | 'eislicht' | 'puls' | 'baum' | 'finale' | 'ende' | 'wasser' | 'glocke' | 'walSchlaf' | 'walLicht' | 'walRuf' | 'walHandy' | 'walKommt' | 'fenster' | 'taucht' | 'dreht' | 'tritt' | 'finale5' | 'santa' | 'santaTritt' | 'santaRuf' | 'santaKitzel' | 'santaKichern' | 'santaHo' | 'bruch' | 'bruchTritt' | 'bruchPanne' | 'bruchKurbel' | 'bruchStill'
   | 'schrittF' | 'streif' | 'schneeF' | 'weckt' | 'eisF' | 'glockeF' | 'samen' | 'glasF' | 'sternF' | 'warmF' | 'finaleF' | 'woge'
   | 'ohr' | 'ohrtritt'
   | 'steinFalsch' | 'liedton' | 'dumpf'
@@ -27,6 +27,7 @@ export interface Ort {
   szene: T.Scene; hart: { x: number; z: number; r: number }[]; schneefall: number;
   start(): void; platz(nr: number): { x: number; z: number }; y(x: number, z: number): number; frei(): boolean; tritt(p: Person, x: number, z: number, r: number): void; schlaeft(p: Person): void; vorher(gl: T.WebGLRenderer): void;
   schritt(dt: number, wach: Person[]): void; lichter(setz: Setz, schein: Schein): void; kamera(dt: number): void; weiter(): void; zielOrt(): T.Vector3; begrenze?(p: Person): void; /** This traveller stands still for a reason. */ harrt?(p: Person): boolean;
+  /** The group leaves this place. */ verlasse?(): void;
   /** The piece of a puzzle this traveller's phone shows right now, and what comes back from there. */
   stueck?(p: Person): Stueck | { z: [number, number] } | null; vom?(p: Person, m: VomHandy): void;
   /** The place turns the camera itself, along its own way. */ schwenkt?: boolean;
@@ -93,7 +94,7 @@ export class Welt {
     this.vorlage = m.wanderer; G.uSchneeN.value = this.tex['schnee-normal']; G.uSchneeH.value = this.tex['schnee-hoehe']; const o = new K(this, m); await this.gl.compileAsync(o.szene, this.cam).catch(() => {}); return o;
   }
   /** Steps into a place, with everybody. */
-  betrete(o: Ort) {
+  betrete(o: Ort) { this.ort?.verlasse?.();
     const alt = this.ort as Ort | undefined; if (alt && (o.constructor as OrtKlasse).schmilzt && this.phase !== 'lobby') this.fange(); this.ort = o; this.pass.scene = o.szene; this.nr = 0; this.tiefe = 1; this.phaseT = this.ruhe = 0; this.fertig = false; this.staub = []; this.camOk = false; this.gier = 0; if (this.phase !== 'lobby') this.phase = 'reise'; o.szene.add(this.schnee.o, this.staubF.o, this.scheinF.o); o.start(); for (const p of this.leute.values()) { Object.assign(p, o.platz(p.nr), { vx: 0, vz: 0, sterne: 0 }); p.w.dreh = Math.PI; o.szene.add(p.w.o); }
     if (alt && alt !== o) this.raeumeAuf(alt, o);
   }

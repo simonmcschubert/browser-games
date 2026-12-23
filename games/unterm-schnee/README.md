@@ -22,6 +22,15 @@ In places 1, 3 and 4 the TV shows a riddle and every phone shows one piece of it
 - Nobody loses and nothing gets stuck. One person alone holds all pieces, one after the other or side by side. Pieces of a sleeping phone move on, a latecomer takes one from somebody who has several, whoever does nothing is no longer waited for, and at last each puzzle solves itself.
 - There is no text. Help comes as light: the next stone glimmers, the next bell glows, the sound beats time.
 
+## Guests and lost presents
+
+[wesen.ts](src/welt/wesen.ts) puts snowmen, gingerbread people and Christmas things into places 1 to 5. A place only hands over a plan: what lies where, how many snowmen may follow, where the tribe hides.
+
+- Snowmen never move while the camera sees them, their mirror image or their shadow. Out of the picture they change place and pose, always beside the way, and there are more of them from star to star. The third one wears the scarf of a traveller, whose own is gone until the next place.
+- Gingerbread people peek from behind the hairs and run away screaming when somebody comes within 7.5 m. The first who runs in the forest loses a leg, which bounces onto the way in front of the group. Whoever walks over it carries it along, and near the clearing its owner comes to fetch it. Nothing waits for this.
+- In the dreams the things float, and two gingerbread people cross the water in a slipper.
+- Nobody can walk through the larger things, and nothing lies on the way.
+
 ## Place 1, the snowfield
 
 - Five stars fall one after the other: near the start, in the fir grove, in the stone circle, on the lake, in the tall grass. Whoever touches a star carries it, on the TV and on the phone.

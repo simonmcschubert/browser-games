@@ -1,11 +1,12 @@
 import * as T from 'three';
+import { Wesen } from './wesen.ts';
 import { FARBEN, stufe, type VomHandy } from '../regeln.ts';
 import { Kitzel } from '../raetsel.ts';
 import { G, GLSL, stoff } from './glsl.ts';
 import { Funken } from './funken.ts';
 import { Bande, type Ast } from './bande.ts';
 import { bunt, form, Schar } from './schar.ts';
-import { bueschel, fundstuecke, hin, K, KITZLIG, LANDUNG, locken, NASE, NASE_M, Relief, WANGE, WIEGE, wiege, type Punkt } from './santaland.ts';
+import { amWeg, bueschel, fundstuecke, hin, K, KITZLIG, LANDUNG, locken, NASE, NASE_M, Relief, WANGE, WIEGE, wiege, type Punkt } from './santaland.ts';
 import { GOLD, V, misch, type Ort, type Person, type Schein, type Setz, type Welt } from './welt.ts';
 /** Sounds of this place: name, loudness, options. */
 export const SANTA_TON: [string, number, { rate?: number; echo?: number; abstand?: number }?][] = [['s-landen', 0.9], ['s-schnarch-ein', 0.6, { echo: 0.3 }], ['s-schnarch-aus', 0.6, { echo: 0.3 }], ['s-funde', 0.8], ['s-beben', 0.9], ['s-einatmen', 1], ['s-nieser', 1, { echo: 0.9 }], ['s-lid', 0.9], ['s-blick', 0.8], ['s-lachen', 0.8], ['s-klein-schrei', 0.5], ['s-hui', 0.8], ['ms-lachen', 1, { echo: 0 }], ['stein-klang', 0.4, { rate: 2, echo: 0.8 }]];
@@ -14,8 +15,8 @@ const ROSA = new T.Color('#ff7a78'), BIRNEN = ['#ff3b30', '#ffb02e', '#3bd16f', 
 interface Treib { p: T.Vector3; v: T.Vector3; d: T.Vector3; w: T.Vector3; art: string; s: number; klein: boolean }
 /** Place 5: Santa is a planet, and he sleeps. The group lands in his beard, finds his three ticklish spots and laughs him awake. */
 export class Santa implements Ort {
-  static bilder = ['s-haut', 's-haut-normal', 's-bart', 's-bart-normal', 's-hut', 's-hut-normal', 's-saum', 's-saum-normal', 's-all', 's-iris']; static modelle = ['santa', 'bart', 'klein', 'kram'];
-  szene = new T.Scene(); hart: { x: number; z: number; r: number }[] = []; schneefall = 0.25; st = 0; z: 'faellt' | 'geht' | 'kitzelt' | 'reagiert' | 'lacht' = 'faellt'; zt = 0; f = -1; kitzel: Kitzel | null = null;
+  static bilder = ['s-haut', 's-haut-normal', 's-bart', 's-bart-normal', 's-hut', 's-hut-normal', 's-saum', 's-saum-normal', 's-all', 's-iris']; static modelle = ['santa', 'bart', 'klein', ...Wesen.modelle];
+  private gast!: Wesen; szene = new T.Scene(); hart: { x: number; z: number; r: number }[] = []; schneefall = 0.25; st = 0; z: 'faellt' | 'geht' | 'kitzelt' | 'reagiert' | 'lacht' = 'faellt'; zt = 0; f = -1; kitzel: Kitzel | null = null;
   private w: Welt; private relief: Relief; private relief1: Relief; private planet = new T.Group(); private teile: Record<string, T.Object3D> = {}; private morph: T.Mesh[] = []; private m = { lachen: 0, schmunzeln: 0, einatmen: 0 }; private lid = 0; private blick = new T.Vector2(); private wieg = { value: new T.Vector4() }; private beul = { value: new T.Vector4(0, 0, 14, 0) }; private kitz = { value: new T.Vector4(0, 0, 9, 0) }; private hub = 40; private beben = 0; private welle = 0; private zug = 0; private atem = 0; private wartet = 0; private vor = new Map<string, { x: number; z: number }>(); private start0 = new Map<string, { x: number; z: number }>(); private mond = new T.DirectionalLight('#d3e2ff', 1.05); private treib: Treib[] = []; private kram!: Schar; private flieger!: Schar; bande: Bande; private ringe: { o: T.Mesh; t: number }[] = []; private kerzen: T.Vector3[] = []; private gesagt = new Set<string>(); private roll = 0;
   constructor(w: Welt, m: Record<string, T.Object3D>) {
     this.w = w; const x = w.tex; for (const n of ['s-bart', 's-bart-normal']) { x[n].repeat.set(2, 1.3); x[n].needsUpdate = true; } for (const n of ['s-haut', 's-haut-normal', 's-saum', 's-saum-normal', 's-hut', 's-hut-normal']) x[n].repeat.set(1.5, 1.5); x['s-all'].wrapT = x['s-iris'].wrapS = x['s-iris'].wrapT = T.ClampToEdgeWrapping; this.szene.add(this.planet);
@@ -46,6 +47,8 @@ export class Santa implements Ort {
       o.visible = false; o.frustumCulled = false; this.szene.add(o); this.ringe.push({ o, t: 9 });
     }
     const kuppel = new T.Mesh(new T.SphereGeometry(900, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { ...G }, vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); gl_Position = vec4(p.xy, 0., p.w); }', fragmentShader: `varying vec3 vD; ${GLSL} void main() { gl_FragColor = vec4(himmel(normalize(vD)), 1.); }` })); kuppel.frustumCulled = false; kuppel.renderOrder = -10; this.szene.add(kuppel);
+    // Old friends have made themselves at home in the beard.
+    this.gast = new Wesen(w, this, m, { stamm: [{ x: 6, z: 73 }, { x: -25, z: 56 }, { x: 9, z: 36 }], maenner: () => (this.f < 0 ? 2 : 0), erlaubt: (x, z) => { const d = amWeg(x, z); return z > 12 && d > -1.5 && d < 5; } });
   }
   /** The jungle: curls like trees, tufts, arches over the way, and hanging hairs. Returns where one can hang on. */
   private pflanze(m: T.Object3D, mat: T.Material): Ast[] {
@@ -81,6 +84,7 @@ export class Santa implements Ort {
   private reif = new T.Group();
   private ton(n: number, x?: number) { this.w.on('santa', n, null, x); }
   private einmal(k: string, f: () => void) { if (this.gesagt.has(k)) return; this.gesagt.add(k); f(); }
+  verlasse() { this.gast.ende(); }
   start() { const w = this.w; w.gl.setClearColor('#04050c'); w.mitte.set(LANDUNG.x, 0, LANDUNG.z); w.schnee.dichte.value = 1; G.uOrt.value = 5; G.uDreh.value.identity(); G.uZug.value = 0; G.uAurK.value = 0; G.uWarm.value = 0; G.uFrei.value.w = 0; G.uKarte.value = null; G.uGlut.value = 0; G.uSchlag.value = 0; G.uHell.value = 1; G.uMorgen.value = 0; G.uPano.value = w.tex['s-all']; G.uDunst.value.set(0.0042, 0, 0.1); G.uMond.value.set(0.34, 0.62, -0.70).normalize(); this.hub = w.phase === 'lobby' ? 0 : 46; if (w.phase === 'lobby') { this.z = 'geht'; this.zt = 9; } }
   platz(nr: number) { const a = [0, -1.6, 1.5, -3, 2.9, -0.8, 0.7, 2.2][nr], b = [0, 0.5, 0.2, 1, 0.9, -1.7, -1.9, -1.3][nr]; return this.w.phaseT < 5 || this.w.phase === 'lobby' ? { x: LANDUNG.x + a, z: LANDUNG.z + b } : { x: this.w.mitte.x + a, z: this.w.mitte.z + b }; }
   /** Height of hair and skin without the people's own flight. */
@@ -105,6 +109,7 @@ export class Santa implements Ort {
   }
 
   schritt(dt: number, wach: Person[]) {
+    this.gast.o.visible = this.f < 14; if (this.f < 14) this.gast.schritt(dt, wach);
     const w = this.w; this.zt += dt; this.atme(dt); this.beben *= Math.exp(-dt * 1.3); const lobby = w.phase === 'lobby';
     if (this.z === 'faellt') { const t = this.zt; this.hub = t < 2.6 ? 46 * (1 - (t / 2.6) ** 2) : t < 4 ? 5.5 * Math.sin(((t - 2.6) / 1.4) * Math.PI) : t < 4.9 ? 1.6 * Math.sin(((t - 4) / 0.9) * Math.PI) : 0; if (t > 2.6) this.einmal('land', () => { this.ton(TON.landen); this.beben = 0.5; w.blitz(V(w.mitte.x, this.boden(w.mitte.x, w.mitte.z) + 0.5, w.mitte.z), 120, new T.Color('#e8f0ff'), 7); this.bande.schuettle(6); }); if (t > 4) this.einmal('land2', () => this.ton(TON.landen)); if (t > 5) { this.hub = 0; this.geh(); } }
     else if (this.z === 'geht' && !lobby) this.suche(dt, wach);
@@ -172,6 +177,7 @@ export class Santa implements Ort {
     for (const [n, s] of [['l', -1], ['r', 1]] as const) { h['lid_' + n].rotation.x = -this.lid * 1.3; h['auge_' + n].rotation.set(0.3 * this.blick.y + 0.12 * this.lid, 0, -this.blick.x * 0.5 + s * 0.42 * this.blick.y); } h.bommel.rotation.z = Math.sin(w.t * 0.7) * 0.05 + this.beben * Math.sin(w.t * 6) * 0.1; h.bommel.rotation.x = Math.cos(w.t * 0.55) * 0.04 + this.beben * Math.cos(w.t * 5) * 0.08; this.roll = t > 36 ? Math.sin(t * Math.PI * 2) * 0.012 : 0; this.planet.rotation.z = this.roll; this.funken.o.visible = this.f < 60; this.draht.visible = this.f < 36; this.reif.rotation.z += dt * 0.02;
   }
   lichter(setz: Setz, schein: Schein) {
+    if (this.f < 14) this.gast.lichter(schein);
     const w = this.w, z = this.ziel(), k = this.kitz.value.w; if (this.f < 0) { const p = V(z.x, this.boden(z.x, z.z) + 1.4, z.z); setz(p, ROSA, k * 2.6, null); schein(p, ROSA, k * 0.10, 13); }
     const nah = this.kerzen.map((p) => ({ p, d: Math.hypot(p.x - w.mitte.x, p.z - w.mitte.z) })).sort((a, b) => a.d - b.d); nah.slice(0, 4).forEach(({ p, d }) => { if (d < 40 && this.f < 36) setz(p, GOLD, 1.7 * (0.9 + 0.1 * Math.sin(w.t * 11 + p.x)), null); }); for (const { p } of nah) { schein(p, GOLD, 0.75, 1.1); schein(p, GOLD, 0.10, 6); }
   }

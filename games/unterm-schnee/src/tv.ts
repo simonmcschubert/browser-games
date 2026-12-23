@@ -8,6 +8,7 @@ import { Fellwald } from './welt/fellwald.ts';
 import { Traum } from './welt/traum.ts';
 import { Santa, SANTA_TON } from './welt/santa.ts';
 import { Bruch, BRUCH_TON } from './welt/bruch.ts';
+import { WESEN_TON } from './welt/wesen.ts';
 import { Ohr, OHR_TON } from './welt/ohr.ts';
 import { S as S3 } from './welt/ohrweg.ts';
 import { Erwachen } from './welt/erwachen.ts';
@@ -21,8 +22,8 @@ const REISE: [string, OrtKlasse, RegExp][] = [['1', Schneefeld, /^(m1|a-(wind|ei
   ['2', Fellwald, /^(m2|a2|2)-/],
   ['3', Ohr, /^(m3|a3|3-|schritt-[1-9]|schritt-stein)/],
   ['4', Traum, /^(m4|a-(traum|glocken)|wal|wasser|fenster-|auftauchen|drehung)/], ['5', Santa, /^m?s-/],
-  ['6', Bruch, /^(b|mb|l|k)-|^s-klein-schrei/],
-  ['7', Erwachen, /^(6-|m6-|a6-|a-(wind|fell)|kugel|schnee|schritt-[1-9])/]], IMMER = /^(laterne-an|stern-nimm|atem|stein-klang)$/; let hier = Math.max(0, REISE.findIndex(([n]) => n === frag.get('ort'))), weiter: Promise<Ort> | null = null;
+  ['6', Bruch, /^m?b-|^s-klein-schrei/],
+  ['7', Erwachen, /^(6-|m6-|a6-|a-(wind|fell)|kugel|schnee|schritt-[1-9])/]], IMMER = /^(laterne-an|stern-nimm|atem|stein-klang)$|^[lk]-/; let hier = Math.max(0, REISE.findIndex(([n]) => n === frag.get('ort'))), weiter: Promise<Ort> | null = null;
 const handys = new Map<string, { id: string; nr: number; da: boolean; p: Person; alt: string; wal?: boolean }>(); let code = '', laden: Promise<void> | null = null, laeuft = false, pausiert = false;
 const lade = () => (laden ??= welt.bereite(REISE[hier][1], (k) => los.style.setProperty('--k', String(k))).then((o) => welt.betrete(o))); lade().catch((e) => { melde('Laden', e); laden = null; $('satz').textContent = 'Loading did not work. Please reload the page.'; });
 
@@ -58,6 +59,7 @@ const seite = (x?: number) => (x === undefined ? 0 : Math.max(-0.7, Math.min(0.7
 welt.on = (e, a = 0, _wer, x) => {
   const s = { seite: seite(x) };
   if (e === 'ohr') { const [n, v, o] = OHR_TON[a]; ton.klang(n, v, { ...s, ...o }); } else if (e === 'ohrtritt') { const n = performance.now(); if (n - letzte < 60) return; letzte = n; ton.klang((a ? 'schritt-stein-' : 'schritt-') + (1 + (kn++ % 6)), a ? 0.15 : 0.24, { ...s, rate: 0.94 + Math.random() * 0.14, echo: a ? 0.55 : 0.2 }); }
+  if (e === 'wesen') { const [n, v, o] = WESEN_TON[a]; ton.klang(n, v, { ...s, ...o }); }
   if (e === 'kugel') ton.klang('kugel-' + (a + 1), 0.34, { ...s, echo: 0.8 }); else if (e === 'schritt') { const n = performance.now(); if (n - letzte < 60) return; letzte = n; if (a) ton.klang('schritt-eis-' + (1 + (kn++ % 3)), 0.35, { ...s, rate: 0.92 + Math.random() * 0.16 }); else ton.klang('schritt-' + (1 + (kn++ % 6)), 0.26, { ...s, rate: 0.9 + Math.random() * 0.2, echo: 0.05 }); }
   else if (e === 'stein') ton.klang('stein-klang', 0.7, { rate: [1, 1.1225, 1.1892, 1.3348, 1.4983, 1.7818, 2][a % 7] * 0.75 }); else if (e === 'steinFalsch') { ton.klang('stein-klang', 0.35, { ...s, rate: 0.3, echo: 0.2 }); ton.klang('schnee-faellt', 0.3, s); } else if (e === 'schnee') ton.klang('schnee-faellt', 0.35, { ...s, abstand: 0.4 }); else if (e === 'faellt') ton.klang('stern-faellt', 0.9, s); else if (e === 'nimm') { ton.klang('stern-nimm', 0.8, s); zeig(); } else if (e === 'puls') ton.klang('stern-baum', 0.32, { rate: 0.6 }); else if (e === 'schauer') ton.klang('schauer', 1, s); else if (e === 'eislicht') { ton.klang('eis-licht', 1); nach(() => ton.klang('eis-licht', 0.7, { rate: 0.8 }), 6500); } else if (e === 'baum') { ton.klang('stern-baum', 0.9); zeig(); }
   else if (e === 'finale') ton.klang('m1-baum', 1, { echo: 0 }); else if (e === 'ende') { zeig(); if (!REISE[hier + 1]?.[1].schmilzt) ton.lautstaerke(0, 1.2); void naechster(); }
