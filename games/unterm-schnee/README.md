@@ -77,6 +77,13 @@ In places 1, 3, 4 and 5 the TV shows a riddle and every phone shows one piece of
 - When the automatic quality goes down, `fein()` also takes away hairs around the eye and on the head, and layers of the giant's coat. They do not come back while the place runs.
 - `augeT` and `finT` in erwachen.ts are the clocks of the music `m6-auge` and `m6-finale`. Move both together.
 
+## Walking together
+
+- Every traveller has a ring of light in their own color under their feet ([ring.ts](src/welt/ring.ts)). It swells once when a thumb moves after a rest, so everybody finds themselves again.
+- While people steer, the camera turns with at most `DREHT` (12 degrees per second) and starts and stops softly. Places set `gier`; `Welt` slows it down. A place that turns the camera along its own way sets `schwenkt` (the ear).
+- The stick follows the direction the picture shows, also while the camera is still turning.
+- Travellers keep `ABSTAND` between them, so they cover each other less.
+
 ## Building a place
 
 - One file in `src/welt/` with a class that implements `Ort` from [welt.ts](src/welt/welt.ts); [herz.ts](src/welt/herz.ts) is the best example. It owns its scene, story and camera (`stelle`), and lists the pictures and models it needs. `start()` sets every shared uniform it depends on, because the place before may have changed it.

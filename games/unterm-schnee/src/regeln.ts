@@ -1,5 +1,5 @@
 /** Rules and landscape of the first place. Pure functions, used by TV, phone and tests. */
-export const FARBEN = ['#ff8a3c', '#4fc3ff', '#ff5f8f', '#9be564', '#c39bff', '#ffd84a', '#3fe0c0', '#ff6a4d'];
+export const FARBEN = ['#ff8a3c', '#4fc3ff', '#ff5f8f', '#9be564', '#c39bff', '#ffd84a', '#3fe0c0', '#f4f7ff'];
 export const TEMPO = 4.3, GRENZE = 104, ATEM_S = 9;
 export interface Ort { x: number; z: number; r: number }
 export const START: Ort = { x: 2, z: 52, r: 8 }, SEE: Ort = { x: -45, z: 8, r: 19 }, KREIS: Ort = { x: 48, z: -14, r: 9 }, FELL: Ort = { x: -37, z: -47, r: 14 }, BAUM: Ort = { x: 0, z: -72, r: 8 }, HAIN: Ort = { x: 30, z: 27, r: 12 };
