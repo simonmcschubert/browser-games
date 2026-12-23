@@ -1,5 +1,5 @@
 // Plays the whole place with simulated phones: node games/unterm-schnee/tools/spielen.mjs <address> <folder> <phones> [speed] [chromium|webkit|firefox]
-// ORT=4 starts in the dream, NURORT=1 stops after one place, KEINWAL=1 lets nobody touch the whale on the phones.
+// ORT=4 starts in the dream, NURORT=1 stops after one place, KEINWAL=1 lets nobody touch the whale on the phones, WEITER=3 presses N three times at the start.
 // The first phone has neither 3D nor sound nor WebAssembly, like an iPhone in lockdown mode.
 import { chromium, webkit, firefox } from 'playwright'; import { mkdir } from 'node:fs/promises';
 const [url, out, N = '3', tempo = '4', motor = 'chromium'] = process.argv.slice(2), n = +N; await mkdir(out, { recursive: true }); const t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0).padStart(4) + 's', ...a), fehler = [], warte = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -7,7 +7,7 @@ const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-un
 const tv = await b.newPage({ viewport: { width: 480, height: 270 } }); hoer(tv, 'TV'); await tv.goto(url + '/unterm-schnee/?leicht&test=' + tempo + '&ort=' + (process.env.ORT || 1)); await tv.click('#los'); await tv.waitForFunction(() => window.spiel?.code && document.getElementById('tor').classList.contains('weg'), null, { timeout: 60000 }); const code = await tv.evaluate(() => window.spiel.code); log('Raum', code);
 const hs = await Promise.all(Array.from({ length: n }, async (_, i) => { const c = await hb.newContext({ viewport: { width: 390, height: 760 }, ...(motor === 'firefox' ? {} : { isMobile: true }), hasTouch: true }), p = await c.newPage(); hoer(p, 'Handy' + i); if (i === 0) await p.addInitScript(() => { for (const k of ['AudioContext', 'webkitAudioContext', 'WebGLRenderingContext', 'WebGL2RenderingContext', 'WebAssembly', 'FontFace']) try { delete window[k]; } catch {} const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : g.call(this, k, ...a); }; }); await p.goto(url + '/unterm-schnee/handy#' + code); await p.click('#rein'); await p.waitForSelector('body.drin', { timeout: 20000 }); return { p, id: await p.evaluate(() => localStorage.getItem('unterm-schnee-id')) }; })); log(n, 'Handys drin');
 const bild = async (name) => { await Promise.all([tv.screenshot({ path: `${out}/${name}-tv.jpg`, type: 'jpeg' }).catch(() => {}), ...hs.slice(0, 2).map((h, i) => h.p.screenshot({ path: `${out}/${name}-h${i}.jpg`, type: 'jpeg' }).catch(() => {}))]); };
-await warte(1500); await bild('0-lobby'); await hs[0].p.click('#rein'); let alt = '', erster, ab = Date.now(); const ende = Date.now() + (+process.env.SEK || 400) * 1000;
+await warte(1500); await bild('0-lobby'); await hs[0].p.click('#rein'); for (let i = 0; i < +(process.env.WEITER || 0); i++) { await warte(1500); await tv.keyboard.press('n'); } let alt = '', erster, ab = Date.now(); const ende = Date.now() + (+process.env.SEK || 400) * 1000;
 try {
   await Promise.all(hs.map((h) => h.p.mouse.move(195, 420).then(() => h.p.mouse.down())));
   for (;;) {

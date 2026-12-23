@@ -16,7 +16,8 @@ export interface Person { id: string; nr: number; x: number; z: number; vx: numb
 interface Staub { p: T.Vector3; v: T.Vector3; c: T.Color; t: number; l: number; r: number; k: number }
 export type Setz = (p: T.Vector3, c: T.Color, k: number, kap: Person | null) => void; export type Schein = (p: T.Vector3, c: T.Color, k: number, r: number) => void;
 export type Ereignis = 'kugel' | 'stein' | 'schritt' | 'schnee' | 'faellt' | 'gelandet' | 'nimm' | 'schauer' | 'eislicht' | 'puls' | 'baum' | 'finale' | 'ende' | 'wasser' | 'glocke' | 'walSchlaf' | 'walLicht' | 'walRuf' | 'walHandy' | 'walKommt' | 'fenster' | 'taucht' | 'dreht' | 'tritt' | 'taut' | 'gluht' | 'faelltRein' | 'rohr' | 'glas' | 'kreise' | 'steht' | 'schlag' | 'finale5' | 'zuendet' | 'hebt'
-  | 'schrittF' | 'streif' | 'schneeF' | 'weckt' | 'eisF' | 'glockeF' | 'samen' | 'glasF' | 'sternF' | 'warm' | 'finaleF' | 'woge';
+  | 'schrittF' | 'streif' | 'schneeF' | 'weckt' | 'eisF' | 'glockeF' | 'samen' | 'glasF' | 'sternF' | 'warmF' | 'finaleF' | 'woge'
+  | 'warm' | 'stille' | 'bebt' | 'auge6' | 'lid' | 'atem6' | 'erhebt' | 'lawine' | 'krone' | 'stege' | 'tritt6' | 'zuend6' | 'stern6' | 'finale6' | 'riese' | 'ruf' | 'bleibt';
 export const GOLD = new T.Color('#ffcf8a'), WARM = new T.Color('#ffa24a'), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), misch = (a: number, b: number, k: number) => a + (b - a) * k;
 /** One place of the journey. It owns its scene, its story and its camera. */
 export interface Ort {
@@ -42,7 +43,7 @@ export class Welt {
   /** Loads a place and builds it; the picture on the TV keeps running meanwhile. */
   async bereite(K: OrtKlasse, fort: (k: number) => void = () => {}): Promise<Ort> {
     const tl = new T.TextureLoader(), gl = new GLTFLoader(), b = [...new Set([...IMMER, ...K.bilder])], mo = [...new Set(['wanderer', ...K.modelle])], alle = b.length + mo.length, m: Record<string, T.Object3D> = {}; let n = 0; const eins = () => fort(++n / alle);
-    await Promise.all([...b.map((n) => (this.bilder[n] ??= tl.loadAsync(BILD[n]).then((t) => { t.anisotropy = this.leicht ? 1 : 8; if (!/normal|hoehe|milch|licht$/.test(n)) t.colorSpace = T.SRGBColorSpace; const klemm = /tanne|wolke|fenster/.test(n); t.wrapS = klemm ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.wrapT = klemm || /berge|himmel/.test(n) ? T.ClampToEdgeWrapping : T.RepeatWrapping; if (/^mantel/.test(n)) t.repeat.set(1.6, 1.6); this.tex[n] = t; })).then(eins)), ...mo.map((k) => (this.modelle[k] ??= gl.loadAsync(MODELL[k]).then((g) => g.scene)).then((o) => { m[k] = o; eins(); }))]);
+    await Promise.all([...b.map((n) => (this.bilder[n] ??= tl.loadAsync(BILD[n]).then((t) => { t.anisotropy = this.leicht ? 1 : 8; if (!/normal|hoehe|milch|licht$/.test(n)) t.colorSpace = T.SRGBColorSpace; const klemm = /tanne|wolke|fenster/.test(n); t.wrapS = klemm ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.wrapT = klemm || /berge|himmel/.test(n) ? T.ClampToEdgeWrapping : T.RepeatWrapping; if (/^mantel/.test(n)) t.repeat.set(1.6, 1.6); this.tex[n] = t; })).then(eins)), ...mo.map((k) => (this.modelle[k] ??= gl.loadAsync(MODELL[k]).then((g) => Object.assign(g.scene, { animations: g.animations }))).then((o) => { m[k] = o; eins(); }))]);
     this.vorlage = m.wanderer; G.uSchneeN.value = this.tex['schnee-normal']; G.uSchneeH.value = this.tex['schnee-hoehe']; const o = new K(this, m); await this.gl.compileAsync(o.szene, this.cam).catch(() => {}); return o;
   }
   /** Steps into a place, with everybody. */

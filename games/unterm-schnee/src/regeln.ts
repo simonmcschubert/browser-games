@@ -46,5 +46,6 @@ export function gehe(p: { x: number; z: number }, ix: number, iz: number, dt: nu
 }
 
 /** What the TV can show on a phone, and what a phone sends. */
-export type Bild = { b: 'laterne'; c: string; los: boolean; an: boolean; stern: number } | { b: 'dunkel' } | { b: 'wal'; hell: boolean } | { b: 'herz' };
+export type Bild = { b: 'laterne'; c: string; los: boolean; an: boolean; stern: number } | { b: 'dunkel' } | { b: 'wal'; hell: boolean } | { b: 'herz' }
+  | { b: 'stern'; c: string };
 export type VomHandy = { k: 'joy'; x: number; y: number } | { k: 'los' } | { k: 'wal' };
