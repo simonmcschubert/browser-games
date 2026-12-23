@@ -129,12 +129,12 @@ export class Game {
   /** Sounds, rumble and achievements for one simulation event. */
   private hear(e: Ev) {
     const race = this.race!, S = sound, r = race.racers[e.r], me = r?.isHuman, p = this.pan(e.r), hum = r?.e.human ?? -1; switch (e.t) { case 'count': S.play('count'); return; case 'go': S.play('go'); return; case 'hex': S.play('hex'); S.dip(); return; case 'hexEnd': S.play('hexEnd'); return; case 'crash': S.play('crash'); return; case 'over': return; }
-    if (e.t === 'cast' && race.racers.some(q => q.isHuman && Math.abs(q.dist - r.dist) < 60)) S.play({ hotseat: 'boost', tea: 'tea', jar: 'jar', comet: 'comet', wave: 'wave', giant: 'giant', cloud: 'cloud', moths: 'moths', quack: 'duck', switch: 'switch' }[e.d.sp as string]!, p);
+    if (e.t === 'cast' && race.racers.some(q => q.isHuman && Math.abs(q.dist - r.dist) < 60)) S.play({ hotseat: 'boost', tea: 'tea', jar: 'jar', comet: 'comet', wave: 'wave', giant: 'giant', cloud: 'cloud', moths: 'moths', quack: 'duck' }[e.d.sp as string]!, p);
     if (r?.done && e.t !== 'finish') return; // The computer drives on after the finish: no sounds, rumble or achievements for that.
     if (e.t === 'hit' && e.d.by >= 0 && race.racers[e.d.by].isHuman && !me) S.play(e.d.k, 0); if (e.t === 'cloud' && e.d >= 0 && race.racers[e.d].isHuman && !me && race.time > 1 && race.racers[e.d].cloudCd > 0) this.feat('HOT_POTATO'); if (!me) return;
     switch (e.t) {
       case 'hit': S.play(e.d.k, p); this.input.rumble(hum, 0.9, 260); this.hits[hum]++; break; case 'boost': if (e.d !== 'spell') S.play('boost', p); this.input.rumble(hum, 0.35, 120); if (e.d === 'drift3') this.feat('DRIFT3'); break; case 'rune': S.play('rune', p, e.d); break; case 'charge': S.play('charge', p, [1, 1.26, 1.5][e.d - 1]); break;
-      case 'wall': if (e.d > 4) { S.play('wall', p); this.input.rumble(hum, 0.4, 90); } break; case 'jarBreak': S.play('glass', p); break; case 'final': S.play('final'); if (race.cfg.mode === 'race') S.music(this.trackId, true); break; case 'finish': S.play('finish'); break; case 'rankUp': S.play('up', p); break; case 'dodge': S.play('dodge', p); this.feat('DODGE'); break; case 'portal': S.play('portal', p); this.feat('PORTAL'); break; case 'drift': break; case 'swapped': S.play('switch', p); break;
+      case 'wall': if (e.d > 4) { S.play('wall', p); this.input.rumble(hum, 0.4, 90); } break; case 'jarBreak': S.play('glass', p); break; case 'final': S.play('final'); if (race.cfg.mode === 'race') S.music(this.trackId, true); break; case 'finish': S.play('finish'); break; case 'rankUp': S.play('up', p); break; case 'dodge': S.play('dodge', p); this.feat('DODGE'); break; case 'portal': S.play('portal', p); this.feat('PORTAL'); break; case 'drift': break;
       case 'cast': if (e.d.sp === 'quack' && race.events.filter(q => q.t === 'hit' && q.d.k === 'duck' && q.d.by === e.r).length >= 2) this.feat('QUACK2'); break; default: S.play(e.t, p);
     }
   }

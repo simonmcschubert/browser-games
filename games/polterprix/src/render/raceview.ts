@@ -60,7 +60,7 @@ export class RaceView {
       case 'hit': if (e.d.k === 'duck') { this.fx.burst(p, { n: 26, col: ['#ffd60a', '#a4e02a', '#19b5fe'], size: 0.4, speed: 9, up: 4 }); this.ring(a.pos, 4, '#ffd60a'); } else { this.fx.burst(p, { n: 22, col: ['#ffe14d', '#ff4d2e', '#ffffff'], shape: 1, size: 0.5, speed: 11, up: 4 }); } a.flash = 1; this.shake(e.r, e.d.k === 'duck' ? 0.4 : 1); break;
       case 'boost': { const c = e.d === 'drift3' ? DRIFT_COL[3] : e.d === 'drift1' ? DRIFT_COL[1] : DRIFT_COL[2]; this.fx.burst(p, { n: 12, col: c, shape: 1, size: 0.32, speed: 8, up: 2 }); break; }
       case 'rune': this.fx.burst(p, { n: 12, col: [RUNES[e.d].color, '#ffffff'], shape: 1, size: 0.34, speed: 7, up: 4 }); break;
-      case 'cast': if (e.d.sp === 'quack') { this.ring(a.pos, 26, '#a4e02a', 0.8); this.ring(a.pos, 18, '#19b5fe', 0.8); } else if (e.d.sp === 'switch') { for (const q of [a, this.actors[e.d.to]]) { this.ring(q.pos, 6, '#c63bff'); this.fx.burst(q.pos, { n: 24, col: ['#c63bff', '#ff2e88', '#ffffff'], shape: 1, size: 0.5, speed: 10, up: 4 }); } } else this.ring(a.pos, 5, '#ffffff', 0.4); break;
+      case 'cast': if (e.d.sp === 'quack') { this.ring(a.pos, 26, '#a4e02a', 0.8); this.ring(a.pos, 18, '#19b5fe', 0.8); } else this.ring(a.pos, 5, '#ffffff', 0.4); break;
       case 'jarBreak': this.fx.burst(p, { n: 30, col: ['#c9fff4', '#ffffff', '#7ae7ff'], shape: 1, size: 0.45, speed: 12, up: 5 }); this.shake(e.r, 0.5); break;
       case 'zap': { const m = new THREE.Mesh(thing('bolt'), ink({ glow: 1 })); m.position.copy(a.pos); m.position.y += 6; m.scale.set(4, 7, 4); this.world.scene.add(m); this.bolts.push({ m, t: 0.35 }); this.shake(e.r, 1.2); break; }
       case 'land': this.fx.burst(a.pos, { n: 10, col: [this.world.pal.rim, this.world.pal.accent], size: 0.4, speed: 6, up: 1 }); break;
@@ -70,7 +70,6 @@ export class RaceView {
       case 'smash': this.fx.burst(p, { n: 26, col: ['#c98b4e', '#ffb35c', '#ffffff'], shape: 1, size: 0.6, speed: 14, up: 6 }); this.shake(e.r, 0.5); break;
       case 'crash': { const q = V().setFromMatrixPosition(onRoad(this.race.track, e.d.s, e.d.x, 0.5, 0, R1)); this.fx.burst(q, { n: 14, col: ['#ffffff', this.world.pal.accent], size: 0.7, speed: 10, up: 3 }); break; }
       case 'portal': this.fx.burst(p, { n: 20, col: ['#ff2e88', '#7a1fd6', '#ffffff'], shape: 1, size: 0.5, speed: 9 }); { const h = this.race.racers[e.r].e.human; if (h >= 0 && this.cams[h]) this.cams[h].cut = 1; } break;
-      case 'swapped': { const h = this.race.racers[e.r].e.human; if (h >= 0 && this.cams[h]) this.cams[h].cut = 1; break; }
       case 'rankUp': a.lookT = 0.9; break;
       case 'trick': this.fx.burst(p, { n: 14, col: ['#ffe14d', '#ff2e88', '#00d9ff'], shape: 1, size: 0.34, speed: 8, up: 3 }); break;
       case 'finish': this.fx.burst(p, { n: 40, col: ['#ff2e88', '#ffe14d', '#00d9ff', '#a4e02a', '#ffffff'], shape: 1, size: 0.45, speed: 15, up: 9, life: 1.4 }); break;

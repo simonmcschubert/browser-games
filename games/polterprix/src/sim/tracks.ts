@@ -20,7 +20,7 @@ export const TRACKS: TrackInfo[] = [
         .pad(0, 110, -4).pad(2, 60, 3).pad(6, 55, 0).pad(9, 90, 3.5)
         .ramp(0, 130, { h: 1.9, len: 10, x0: -4.5, x1: 4.5 }).ramp(5, 70, { h: 2, len: 9 })
         .hazard('ghost', 2, 40, { amp: 5, period: 5 }).hazard('ghost', 8, 24, { amp: 5, period: 4.6 })
-        .voidRune(4, 55, 0).portal(3, 12, 9.6, 4, 6, -3),
+        .portal(3, 12, 9.6, 4, 6, -3),
     },
   },
   {
@@ -33,7 +33,7 @@ export const TRACKS: TrackInfo[] = [
         .ramp(0, 78, { h: 2.2, gap: 12 }).ramp(4, 20, { h: 2.2, gap: 13 })
         .hazard('stomper', 2, 40, { x: -3.4, period: 3.2 }).hazard('stomper', 2, 58, { x: 3.4, period: 3.2, phase: 0.5 })
         .hazard('roller', 9, 35, { amp: 60, period: 4.5, skin: 'pea' }).hazard('roller', 9, 35, { x: 4, amp: 60, period: 5.2, phase: 0.4, skin: 'pea' })
-        .voidRune(7, 40, -5).portal(8, 10, 5.6, 9, -16),
+        .portal(8, 10, 5.6, 9, -16),
     },
   },
   {
@@ -44,8 +44,7 @@ export const TRACKS: TrackInfo[] = [
       build: f => { const e = 15; f.runeRow(0, 40).runeRow(4, 10, 4).runeRow(8, 0, 4).runeRow(12, 10, 4).runeRow(e, 50, 4).runeRow(e + 3, 45, 4).runeRow(e + 5, 60)
         .pad(3, 10, 3).pad(7, 0, 3).pad(11, 0, 3).pad(14, 10, 0, 6).pad(e + 5, 85, 0)
         .ramp(e + 5, 115, { h: 2.4, gap: 14 }).ramp(e + 1, 46, { h: 2, x0: -7, x1: 0 })
-        .hazard('stomper', e + 2, 50, { x: 0, period: 3 }).hazard('ghost', 9, 0, { amp: 4, period: 4 }).hazard('stomper', e + 4, 45, { x: -3, period: 2.7, phase: 0.3 }).hazard('stomper', e, 25, { x: 3, period: 2.7 })
-        .voidRune(14, 60, 0).voidRune(7, 12, -5); },
+        .hazard('stomper', e + 2, 50, { x: 0, period: 3 }).hazard('ghost', 9, 0, { amp: 4, period: 4 }).hazard('stomper', e + 4, 45, { x: -3, period: 2.7, phase: 0.3 }).hazard('stomper', e, 25, { x: 3, period: 2.7 }); },
     },
   },
   {
@@ -58,7 +57,7 @@ export const TRACKS: TrackInfo[] = [
         .ramp(2, 50, { h: 2.2, x0: -7.5, x1: -1 }).ramp(5, 58, { h: 2.4, gap: 13 })
         .hazard('geyser', 7, 45, { x: -3.5, period: 2.6 }).hazard('geyser', 7, 62, { x: 3.5, period: 2.6, phase: 0.5 })
         .hazard('pendulum', 3, 58, { amp: 5.5, period: 3.4 }).hazard('roller', 10, 34, { amp: 55, period: 4, x: 3, skin: 'ball' })
-        .voidRune(6, 50, 0).portal(4, 14, -5.7, 5, 6),
+        .portal(4, 14, -5.7, 5, 6),
     },
   },
   {
@@ -72,7 +71,7 @@ export const TRACKS: TrackInfo[] = [
         .hazard('stomper', 8, 45, { x: -3.2, period: 2.4 }).hazard('stomper', 8, 62, { x: 3.2, period: 2.4, phase: 0.5 })
         .hazard('roller', 11, 25, { amp: 70, period: 4.6, skin: 'gear' })
         .ramp(6, 52, { h: 2.3, gap: 12 })
-        .voidRune(6, 20, -5.5).portal(9, 10, -5.8, 10, 4),
+        .portal(9, 10, -5.8, 10, 4),
     },
   },
   {
@@ -84,8 +83,7 @@ export const TRACKS: TrackInfo[] = [
         .pad(0, 60, 0).pad(4, 45, 0).pad(7, 75, 0, 6).pad(9, 85, 3)
         .ramp(0, 78, { h: 2.4, gap: 18 }).ramp(2, 78, { h: 2.4, gap: 19 })
         .hazard('geyser', 1, 40, { x: -4, period: 3 }).hazard('geyser', 1, 56, { x: 4, period: 3, phase: 0.5 }).hazard('geyser', 9, 30, { x: 0, period: 2.8 })
-        .hazard('ghost', 5, 30, { amp: 6, period: 5 }).hazard('pendulum', 6, 50, { amp: 6, period: 4 })
-        .voidRune(8, 100, 0).voidRune(4, 20, 6),
+        .hazard('ghost', 5, 30, { amp: 6, period: 5 }).hazard('pendulum', 6, 50, { amp: 6, period: 4 }),
     },
   },
   {
@@ -98,7 +96,7 @@ export const TRACKS: TrackInfo[] = [
         .ramp(0, 90, { h: 2, len: 10, x0: -9, x1: 0 }).ramp(4, 108, { h: 2.4, gap: 12 }).ramp(6, 65, { h: 2.2, len: 10 })
         .hazard('pillar', 2, 60, { x: -3 }).hazard('pillar', 2, 74, { x: 3.5 }).hazard('pillar', 5, 40, { x: 1 })
         .hazard('roller', 8, 40, { amp: 75, period: 5, x: -3, skin: 'snow', r: 2 }).hazard('roller', 8, 40, { amp: 75, period: 6, x: 4, phase: 0.5, skin: 'snow', r: 2 })
-        .voidRune(5, 25, -7).portal(3, 14, -10.4, 4, 4),
+        .portal(3, 14, -10.4, 4, 4),
     },
   },
   {
@@ -112,7 +110,7 @@ export const TRACKS: TrackInfo[] = [
         .ramp(1, 145, { h: 2.4, gap: 13 }).ramp(11, 5, { h: 2.4, gap: 14 })
         .hazard('ghost', 7, 34, { amp: 5, period: 4 }).hazard('pendulum', 8, 40, { amp: 5.5, period: 3.2 }).hazard('stomper', 4, 38, { x: 0, period: 2.8 })
         .hazard('roller', 14, 36, { amp: 75, period: 5, x: -3, skin: 'star' })
-        .voidRune(3, 55, 0).voidRune(9, 70, -5).portal(5, 12, 5.8, 5, 62),
+        .portal(5, 12, 5.8, 5, 62),
     },
   },
 ];

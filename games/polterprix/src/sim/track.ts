@@ -39,7 +39,6 @@ export class Features {
     for (let j = 0; j < count; j++) this.runes.push({ s, x: count === 1 ? 0 : lerp(-hw, hw, j / (count - 1)), type: (this.n + j) % 3 });
     this.n += 1; return this;
   }
-  voidRune(i: number, off: number, x: number) { this.runes.push({ s: this.at(i, off), x, type: 3 }); return this; }
   pad(i: number, off: number, x: number, w = 3.4, l = 5) { this.pads.push({ s: this.at(i, off), x, w, len: l }); return this; }
   ramp(i: number, off: number, o: Partial<Ramp> & { gap?: number } = {}) {
     const s = this.at(i, off), hw = this.t.hwAt(s);

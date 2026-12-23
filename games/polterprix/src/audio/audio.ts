@@ -88,8 +88,6 @@ export class Sound {
       case 'jar': this.tone(1568, 0.7, { v: 0.15, ...p }); this.tone(2350, 0.5, { v: 0.08, ...p }); break;
       case 'glass': for (let i = 0; i < 7; i++) this.tone(1500 + ((i * 731) % 2400), 0.2, { v: 0.09, ...T(i * 0.022) }); this.noise(0.25, { f: 5000, v: 0.25, ...p }); break;
       case 'tea': this.tone(480, 0.25, { v: 0.2, to: 160, vib: 0.1, ...p }); this.noise(0.25, { f: 800, v: 0.15, ...p }); break;
-      case 'switch': this.tone(300, 0.4, { type: 'triangle', v: 0.2, to: 1300, ...p }); this.tone(1300, 0.4, { type: 'triangle', v: 0.2, to: 300, ...p }); break;
-      case 'fizzle': this.tone(200, 0.25, { type: 'sawtooth', v: 0.09, to: 90, lp: 700, ...p }); break;
       case 'portal': this.tone(400, 0.5, { v: 0.2, to: 1600, vib: 0.12, ...p }); this.noise(0.4, { f: 2500, to: 600, v: 0.15, ...p }); break;
       case 'geyser': this.noise(0.6, { f: 500, to: 2800, v: 0.35, q: 0.5, ...p }); break;
       case 'fall': this.tone(760, 1.2, { v: 0.2, to: 90, vib: 0.02, ...p }); break;

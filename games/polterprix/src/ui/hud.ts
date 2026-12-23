@@ -42,7 +42,7 @@ export class Hud {
     switch (e.t) {
       case 'cast': p.say(SPELLS[e.d.sp as keyof typeof SPELLS].name + '!', 'cast', 1.2); break;
       case 'hit': p.say(e.d.by >= 0 && e.d.by !== e.r ? `${BY[e.d.k]} ${who(e.d.by)}` : e.d.k === 'squash' ? 'Splat!' : 'Ouch!', 'bad'); p.flash.className = 'flash hit'; void p.flash.offsetWidth; p.flash.classList.add('go'); break;
-      case 'swapped': p.say(`Switched by ${who(e.d)}`, 'bad'); break; case 'cloud': p.say('Storm on you. Touch someone!', 'bad', 2.4); break; case 'jarBreak': p.say('Blocked!', 'good'); break; case 'dodge': p.say('Dodged!', 'good', 1); break; case 'wave': p.say(e.d < 0 ? '← Wave! Go left' : 'Wave! Go right →', 'bad', 1.3); break; case 'fizzle': p.say('Nobody ahead', '', 1); break;
+      case 'cloud': p.say('Storm on you. Touch someone!', 'bad', 2.4); break; case 'jarBreak': p.say('Blocked!', 'good'); break; case 'dodge': p.say('Dodged!', 'good', 1); break; case 'wave': p.say(e.d < 0 ? '← Wave! Go left' : 'Wave! Go right →', 'bad', 1.3); break;
       case 'final': p.shout('Final lap', 'final'); break; case 'lap': if (e.d <= this.race.cfg.laps && e.d < this.race.cfg.laps) p.say(`Lap ${e.d} · ${time(p.r.lapTimes[p.r.lapTimes.length - 1])}`, '', 1.6); else if (this.race.cfg.mode === 'trial') p.say(time(p.r.lapTimes[p.r.lapTimes.length - 1]), '', 1.6); break;
       case 'finish': p.shout(this.race.racers.length > 1 ? `${p.r.rank + 1}${ord(p.r.rank + 1)} place` : 'Finished', 'go'); break;
       case 'boost': if (e.d === 'start') p.say('Rocket start!', 'good', 1); if (e.d === 'draft') p.say('Slipstream', 'good', 0.8); break; case 'trick': p.say(['Flip!', 'Twirl!', 'Spooky!', 'Fancy!'][Math.floor(Math.random() * 4)], 'good', 0.7); break;

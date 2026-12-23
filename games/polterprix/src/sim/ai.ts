@@ -1,5 +1,5 @@
 import { clamp, mod } from './math.ts';
-import { spellFor, VOID } from './data.ts';
+import { spellFor } from './data.ts';
 import { hazardPose } from './track.ts';
 import { DRIFT_TURN, noInput, type Input, type Race, type Racer } from './race.ts';
 
@@ -14,7 +14,7 @@ export function drive(race: Race, r: Racer): Input {
 
   // Runes, pads and portals worth a small detour
   let best = 1e9;
-  if (r.runes.length < 2 && r.runes[0] !== VOID && race.cfg.mode !== 'trial') for (let i = 0; i < tr.f.runes.length; i++) {
+  if (r.runes.length < 2 && race.cfg.mode !== 'trial') for (let i = 0; i < tr.f.runes.length; i++) {
     const q = tr.f.runes[i], d = mod(q.s - s, L); if (d > 38 || d < 3 || race.runeCd[i] > 0.4) continue;
     const c = Math.abs(q.x - r.x) + d * 0.02 + ((q.type + r.i) % 3) * 0.8; if (c < best && Math.abs(q.x - r.x) < d * 0.4) { best = c; x = q.x; }
   }
@@ -49,8 +49,8 @@ export function drive(race: Race, r: Racer): Input {
   if (sp && race.time > r.ai.castAt && race.time > 3) {
     const near = race.racers.some(q => q !== r && q.dist < r.dist && r.dist - q.dist < 16), front = r.rank > 0;
     const straight = Math.abs(bend) < 0.4;
-    const ok = sp === 'tea' ? near : sp === 'hotseat' || sp === 'comet' ? straight : sp === 'wave' || sp === 'moths' || sp === 'switch' ? front : true;
-    if (r.runes.length < 2 && sp !== 'switch' && race.time < r.ai.castAt + 5 && !near) return o;
+    const ok = sp === 'tea' ? near : sp === 'hotseat' || sp === 'comet' ? straight : sp === 'wave' || sp === 'moths' ? front : true;
+    if (r.runes.length < 2 && race.time < r.ai.castAt + 5 && !near) return o;
     if (ok || race.time > r.ai.castAt + 7) o.cast = !r.prevCast;
   }
   return o;
