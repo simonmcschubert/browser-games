@@ -33,3 +33,13 @@ button:active{background:#fff3d6;color:#14100c}
 #stick{width:150px;height:150px;margin:-75px 0 0 -75px;border:2px solid rgba(255,250,235,.4)}
 #punkt{width:62px;height:62px;margin:-31px 0 0 -31px;background:rgba(255,246,223,.85);box-shadow:0 0 34px var(--c,#ffb060)}
 #tv{position:absolute;left:0;right:0;top:0;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:#8c231c;text-align:center}
+#morgen{position:absolute;inset:0;background:#05080f url(assets/handy-geweih.webp) center bottom/cover;opacity:0;pointer-events:none;transition:opacity 6s;overflow:hidden}
+.morgen #morgen{opacity:1}
+.morgen #stick,.morgen #punkt{opacity:0}
+#morgen i,#morgen b{position:absolute;left:50%;top:38%;border-radius:50%}
+#morgen i{width:150vw;height:150vw;margin:-75vw;background:radial-gradient(circle,var(--c,#ffb060),transparent 62%);opacity:.34;animation:atmen 9s ease-in-out infinite}
+#morgen b{width:16px;height:16px;margin:-8px;background:#fff;box-shadow:0 0 10px 5px #fff,0 0 34px 14px var(--c,#ffb060),0 0 110px 44px var(--c,#ffb060);animation:funkeln 5.3s ease-in-out infinite}
+#morgen b:before,#morgen b:after{content:"";position:absolute;left:50%;top:50%;width:74vw;height:2px;margin:-1px -37vw;background:radial-gradient(closest-side,#fff,var(--c,#ffb060) 14%,transparent);opacity:.8}
+#morgen b:after{transform:rotate(90deg)}
+@keyframes atmen{0%,100%{transform:scale(.86);opacity:.24}44%{transform:scale(1.1);opacity:.4}}
+@keyframes funkeln{0%,100%{transform:scale(1)}18%{transform:scale(1.22)}31%{transform:scale(.88)}52%{transform:scale(1.12)}74%{transform:scale(.94)}}

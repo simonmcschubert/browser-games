@@ -10,8 +10,8 @@ const flach = (o: T.Object3D) => { const m = o as T.Mesh, g = m.geometry.clone()
 export class Wald {
   o = new T.Group(); hart: { x: number; z: number; r: number }[] = []; tannen: Tanne[] = []; steine: { x: number; z: number; an: number; ziel: number; m: { value: number }; da: { value: number }; y: number }[] = []; onKugel: (nr: number, x: number, z: number) => void = () => {}; onStein: (i: number) => void = () => {}; onSchnee: (x: number, z: number) => void = () => {};
   private kugeln: T.InstancedMesh; private kAn: T.InstancedBufferAttribute; private kFarbe: T.InstancedBufferAttribute; private schein: Funken; private alle: Kugel[] = []; baum = { front: { value: 0 }, puls: { value: 0 }, licht: null as unknown as Funken, y: 0 }; mitte = new T.Vector3();
-  constructor(m: Record<string, T.Object3D>, tex: Record<string, T.Texture>, px: { value: number }) {
-    const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), Y = new T.Vector3(0, 1, 0), liste = wald();
+  constructor(m: Record<string, T.Object3D>, tex: Record<string, T.Texture>, px: { value: number }, liste = wald()) {
+    const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
     const nadel = stoff(new T.MeshStandardMaterial({ map: tex['tanne-ast'], alphaTest: 0.42, side: T.DoubleSide, roughness: 0.82, vertexColors: true }), { atem: true, weich: 0.7,
       vertex: '{ float h = max(w.y - instanceMatrix[3].y, 0.); w.xz += uWind * (sin(uT * .9 + instanceMatrix[3].x * .3 + h * .25) * .012 + ns(w.xz * .5 - uWind * uT) * .012) * h; }',
       farbe: 'if (imWeg(vW, gl_FragCoord.xy)) discard; { float l = dot(diffuseColor.rgb, vec3(.33)), weiss = smoothstep(.42, .7, min(diffuseColor.r, diffuseColor.b)); vec3 gr = mix(vec3(l), diffuseColor.rgb, .5) * vec3(.55, .80, .86); float auf = smoothstep(.38, .62, fbm(vW.xz * 1.7 + vW.y * .9)) * .55; diffuseColor.rgb = mix(gr, vec3(.74, .82, .94), clamp(weiss + auf * (1. - weiss) * smoothstep(.1, .3, l), 0., 1.)); }',
