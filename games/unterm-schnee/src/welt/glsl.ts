@@ -6,10 +6,11 @@ export const G = {
   uT: { value: 0 }, uZug: { value: 0 }, uL: { value: Array.from({ length: LAMPEN }, () => new T.Vector4(0, -99, 0, 0)) }, uLC: { value: Array.from({ length: LAMPEN }, () => new T.Color()) }, uKap: { value: Array.from({ length: LAMPEN }, () => new T.Vector4(0, -99, 0, 0)) },
   uKarte: { value: null as T.Texture | null }, uSpur: { value: null as T.Texture | null }, uAurora: { value: null as T.Texture | null }, uMilch: { value: null as T.Texture | null }, uHoehe: { value: null as T.Texture | null }, uSchneeN: { value: null as T.Texture | null }, uSchneeH: { value: null as T.Texture | null },
   uMond: { value: new T.Vector3(-0.42, 0.36, -0.83).normalize() }, uAurK: { value: 1 }, uHell: { value: 1 }, uWarm: { value: 0 }, uFell: { value: new T.Vector4(FELL.x, FELL.z, FELL.r, 0) }, uSee: { value: new T.Vector3(SEE.x, SEE.z, SEE.r) }, uWind: { value: new T.Vector2(0.86, 0.5) }, uFrei: { value: new T.Vector4(0, 0, 0, 0) },
+  uTraum: { value: 0 }, uDreh: { value: new T.Matrix3() }, uPano: { value: null as T.Texture | null },
 };
 export const KARTE_M = 240, SPUR_M = 216, HOEHE_M = 1400;
 export const GLSL = /* glsl */ `
-uniform float uT, uZug, uAurK, uHell, uWarm; uniform vec4 uFrei, uL[${LAMPEN}], uKap[${LAMPEN}], uFell; uniform vec3 uLC[${LAMPEN}], uMond, uSee; uniform vec2 uWind; uniform sampler2D uKarte, uSpur, uAurora, uMilch, uSchneeN, uSchneeH;
+uniform mat3 uDreh; uniform sampler2D uPano; uniform float uTraum, uT, uZug, uAurK, uHell, uWarm; uniform vec4 uFrei, uL[${LAMPEN}], uKap[${LAMPEN}], uFell; uniform vec3 uLC[${LAMPEN}], uMond, uSee; uniform vec2 uWind; uniform sampler2D uKarte, uSpur, uAurora, uMilch, uSchneeN, uSchneeH;
 float hsh(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 hsh3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 float ns(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hsh(i), hsh(i + vec2(1, 0)), f.x), mix(hsh(i + vec2(0, 1)), hsh(i + 1.), f.x), f.y); }
@@ -18,13 +19,15 @@ float gauss(vec2 p, vec2 c, vec2 r) { vec2 d = (p - c) / r; return exp(-dot(d, d
 float hebt(vec2 p) { return 1.5 * gauss(p, vec2(-20., -30.), vec2(60., 70.)) + 1.1 * gauss(p, vec2(70., 40.), vec2(60.)) + .25; }
 float atem(vec2 p) { return uZug * hebt(p); }
 vec2 rund(vec3 d) { return vec2(atan(d.z, d.x) * .15915494 + .5, acos(clamp(d.y, -1., 1.)) * .31830989); }
+/** Panorama lookup without the thin line where the angle jumps from one end to the other. */
+vec4 ohneNaht(sampler2D t, vec2 u) { vec2 a = dFdx(u), b = dFdy(u); a.x -= floor(a.x + .5); b.x -= floor(b.x + .5); return textureGrad(t, u, a, b); }
 /** The soft colour of the sky in one direction: mist, ambient light. */
-vec3 himmelWeich(vec3 d) { float h = max(d.y, 0.), m = max(dot(normalize(vec3(d.x, d.y * .6, d.z)), normalize(vec3(uMond.x, uMond.y * .6, uMond.z))), 0.);
+vec3 himmelWeich(vec3 d) { if (uTraum > .5) { float h = abs((uDreh * d).y); return (vec3(.150, .070, .058) * exp(-h * 15.) + vec3(.040, .026, .092) * exp(-h * 3.6) + vec3(.005, .005, .020)) * uHell; } float h = max(d.y, 0.), m = max(dot(normalize(vec3(d.x, d.y * .6, d.z)), normalize(vec3(uMond.x, uMond.y * .6, uMond.z))), 0.);
   vec3 c = mix(vec3(.0085, .0185, .044), vec3(.0011, .0028, .0100), pow(h, .40)); c += vec3(.020, .031, .052) * pow(m, 5.) + vec3(.045, .056, .072) * pow(m, 40.) * .8;
   c += vec3(.003, .022, .016) * uAurK * exp(-h * 2.2) * (.55 + .45 * -d.z); return c * uHell + vec3(.035, .019, .007) * uWarm * exp(-h * 3.) * max(0., -d.z); }
 /** Everything in the sky except the moon disc and the stars. */
 vec3 aurora(vec3 d) { return d.y > .004 ? texture2D(uAurora, vec2(atan(d.z, d.x) * .15915494 + .5, sqrt(clamp(d.y, 0., 1.)))).rgb * uAurK : vec3(0.); }
-vec3 himmel(vec3 d) { vec3 c = himmelWeich(d); c += pow(texture2D(uMilch, rund(d)).rgb, vec3(1.7)) * .20 * smoothstep(-.02, .5, d.y) * uHell; return c + aurora(d); }
+vec3 himmel(vec3 d) { if (uTraum > .5) { vec3 D = uDreh * d; return ohneNaht(uPano, rund(D)).rgb * uHell; } vec3 c = himmelWeich(d); c += pow(ohneNaht(uMilch, rund(d)).rgb, vec3(1.7)) * .20 * smoothstep(-.02, .5, d.y) * uHell; return c + aurora(d); }
 /** Firs between camera and group melt away, so that nobody is ever hidden. */
 bool imWeg(vec3 p, vec2 px) { if (uFrei.w <= 0.) return false; vec3 a = uFrei.xyz - cameraPosition; float l = length(a), t = dot(p - cameraPosition, a) / l; if (t > l - 1.5) return false; float d = length(p - cameraPosition - a * (t / l)), r = mix(1.2, uFrei.w, clamp(t / l, 0., 1.)); return d < r * (.86 + .22 * hsh(floor(px))); }
 /** Lanterns and stars: wrapped light that also shines a little into snow and cloth. Every lantern throws the soft shadow of the person who carries it. */
@@ -34,23 +37,25 @@ vec3 lampen(vec3 p, vec3 n, float weich) { vec3 s = vec3(0.); for (int i = 0; i 
 /** Light of everything that was woken: baubles, stones, the great tree. */
 vec3 karte(vec3 p) { vec2 u = p.xz / ${KARTE_M.toFixed(1)} + .5; if (abs(u.x - .5) > .5 || abs(u.y - .5) > .5) return vec3(0.); return texture2D(uKarte, vec2(u.x, 1. - u.y)).rgb; }
 /** Mist: thin far away, thicker near the ground, with veils of snow driven by the wind. */
-vec3 nebel(vec3 c, vec3 p, vec3 eye) { vec3 v = p - eye; float d = length(v); vec3 r = v / max(d, .001); float h = max(p.y, -2.), f = 1. - exp(-d * .0016 - pow(d * .0028, 2.2)), tief = (1. - exp(-d * .0085)) * exp(-max(h - 1., 0.) * .11) * .55;
+vec3 nebel(vec3 c, vec3 p, vec3 eye) { vec3 v = p - eye; float d = length(v); vec3 r = v / max(d, .001); if (uTraum > .5) return mix(c, himmelWeich(r) * 1.25, 1. - exp(-d * .0014 - pow(d * .0017, 2.))); float h = max(p.y, -2.), f = 1. - exp(-d * .0016 - pow(d * .0028, 2.2)), tief = (1. - exp(-d * .0085)) * exp(-max(h - 1., 0.) * .11) * .55;
   float q = fbm(p.xz * .045 - uWind * uT * .22) , schleier = smoothstep(.42, .8, q) * (1. - exp(-d * .02)) * exp(-max(h - 1., 0.) * .2) * .35; f = clamp(1. - (1. - f) * (1. - tief) * (1. - schleier), 0., 1.);
   vec3 n = himmelWeich(normalize(vec3(r.x, abs(r.y) * .35 + .02, r.z))) * 1.12 + karte(mix(eye, p, .8)) * .05; return mix(c, n, f); }
 `;
+/** The same for vertex shaders, which know no screen derivatives. */
+export const GLSLV = GLSL.replace(/vec2 a = dFdx.*textureGrad\(t, u, a, b\);/, 'return textureLod(t, u, 0.);');
 /** Teaches a normal three.js material our breath, lanterns and mist. */
-export function stoff<M extends T.Material>(m: M, o: { atem?: boolean; vorn?: string; vertex?: string; kopf?: string; farbe?: string; normale?: string; rauh?: string; licht?: string; weich?: number; leuchten?: string; uni?: Record<string, { value: any }> } = {}): M {
+export function stoff<M extends T.Material>(m: M, o: { atem?: boolean; vorn?: string; vertex?: string; lokal?: string; kopf?: string; farbe?: string; normale?: string; rauh?: string; licht?: string; weich?: number; schatten?: boolean; leuchten?: string; uni?: Record<string, { value: any }> } = {}): M {
   const atem = o.atem ? '\n#ifdef USE_INSTANCING\n vec2 wurzel = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xz;\n #else\n vec2 wurzel = modelMatrix[3].xz;\n #endif\n w.y += atem(wurzel);' : '';
-  const PV = `vec4 w = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n w = instanceMatrix * w;\n#endif\n w = modelMatrix * w; ${o.vertex ?? ''}\n${atem}\n vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;`;
-  const vs = (s: any) => { Object.assign(s.uniforms, G, o.uni ?? {}); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${GLSL}\n${o.vorn ?? ''}`).replace('#include <project_vertex>', PV); };
+  const PV = `${o.lokal ?? ''}\n vec4 w = vec4(transformed, 1.);\n#ifdef USE_INSTANCING\n w = instanceMatrix * w;\n#endif\n w = modelMatrix * w; ${o.vertex ?? ''}\n${atem}\n vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;`;
+  const vs = (s: any) => { Object.assign(s.uniforms, G, o.uni ?? {}); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${GLSLV}\n${o.vorn ?? ''}`).replace('#include <project_vertex>', PV); };
   (m as any).onBeforeCompile = (s: any) => {
     vs(s); s.vertexShader = s.vertexShader.replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(vW, 1.);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${GLSL}\n${o.kopf ?? ''}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${o.farbe ?? ''}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.normale ?? ''}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${o.rauh ?? ''}`)
+      .replace('#include <color_fragment>', `${o.schatten ? 'diffuseColor.rgb *= vColor.r;' : '#include <color_fragment>'}\n${o.farbe ?? ''}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.normale ?? ''}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${o.rauh ?? ''}`)
       .replace('#include <opaque_fragment>', `vec3 nW = inverseTransformDirection(normal, viewMatrix);\n outgoingLight += diffuseColor.rgb * (lampen(vW, nW, ${(o.weich ?? 0.35).toFixed(2)}) + karte(vW) * (.55 + .45 * nW.y) * exp(-max(vW.y - 14., 0.) * .1));\n ${o.licht ?? ''}\n #include <opaque_fragment>`)
       .replace('#include <fog_fragment>', '').replace('#include <tonemapping_fragment>', `gl_FragColor.rgb = nebel(gl_FragColor.rgb, vW, cameraPosition);\n${o.leuchten ?? ''}\n#include <tonemapping_fragment>`);
   };
-  m.customProgramCacheKey = () => JSON.stringify([o.atem, o.vorn, o.vertex, o.kopf, o.farbe, o.normale, o.rauh, o.licht, o.weich, o.leuchten]);
+  m.customProgramCacheKey = () => JSON.stringify([o.atem, o.vorn, o.lokal, o.vertex, o.kopf, o.farbe, o.normale, o.rauh, o.licht, o.weich, o.leuchten, o.schatten]);
   (m as any).userData.tiefe = () => { const d = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: (m as any).map, alphaTest: m.alphaTest, side: T.DoubleSide }); d.onBeforeCompile = (s) => vs(s); d.customProgramCacheKey = () => 'tiefe' + JSON.stringify([o.atem, o.vorn, o.vertex]); return d; }; return m;
 }
 let punkt: T.Texture | null = null;

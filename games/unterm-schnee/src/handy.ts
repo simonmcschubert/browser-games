@@ -18,9 +18,11 @@ knopf.addEventListener('click', () => {
   });
 });
 function zeige(b: Bild) {
+  if (b.b === 'wal') { const k = document.body.classList; if (b.hell) { if (k.contains('wal')) k.add('hell'); } else { k.remove('wal', 'hell'); void document.body.offsetWidth; k.add('wal'); } return; } document.body.classList.remove('wal', 'hell');
   bild = b; document.body.classList.add('drin'); if (b.b !== 'laterne') { document.body.classList.remove('an'); knopf.hidden = true; return; }
   document.body.style.setProperty('--c', b.c); document.body.classList.toggle('an', b.an); knopf.hidden = !b.los; knopf.textContent = 'Alle da? Losgehen'; const s = $('sterne'); while (s.children.length > b.stern) s.lastChild!.remove(); while (s.children.length < b.stern) { const i = document.createElement('i'); i.style.animationDelay = -s.children.length * 1.7 + 's'; s.appendChild(i); }
 }
+$('wal').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (document.body.classList.contains('hell')) return; document.body.classList.add('hell'); vomHandy({ k: 'wal' }); try { navigator.vibrate?.(60); } catch { /* not offered */ } });
 let finger: number | null = null, sx = 0, sy = 0, jx = 0, jy = 0, alt = '', zuletzt = 0; const stick = $('stick'), punkt = $('punkt'), R = 62;
 function sende(ganz = false) { const x = Math.round(jx * 20) / 20, y = Math.round(jy * 20) / 20, s = x + ',' + y, n = Date.now(); if ((s === alt && n - zuletzt < 900) || (!ganz && n - zuletzt < 45)) return; alt = s; zuletzt = n; vomHandy({ k: 'joy', x, y }); }
 setInterval(() => { if (finger !== null) sende(); }, 50);
