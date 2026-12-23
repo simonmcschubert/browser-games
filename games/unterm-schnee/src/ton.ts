@@ -13,10 +13,12 @@ export function start() {
 }
 async function lade(n: string) { offen++; try { const r = await fetch(TON[n]); if (!r.ok) throw new Error(String(r.status)); clips.set(n, await ctx!.decodeAudioData(await r.arrayBuffer())); } catch (e) { console.warn('Klang fehlt', n, e); } offen--; if (!offen) pflege(); }
 /** The music layers must start together; the breath runs with the world's clock. */
-function pflege() { if (!ctx || offen) return; const t0 = ctx.currentTime + 0.1; for (const [n, v] of soll) if (!schleifen.has(n) && clips.has(n) && (v > 0 || n.startsWith('m1-'))) { const q = ctx.createBufferSource(), g = ctx.createGain(); q.buffer = clips.get(n)!; q.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(v, t0, 1.5); q.connect(g).connect(aus); q.start(t0); schleifen.set(n, { g, q }); } }
+function pflege() { if (!ctx || offen) return; const t0 = ctx.currentTime + 0.1; for (const [n, v] of soll) if (!schleifen.has(n) && clips.has(n) && (v > 0 || /^m\d-/.test(n))) { const q = ctx.createBufferSource(), g = ctx.createGain(); q.buffer = clips.get(n)!; q.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(v, t0, 1.5); q.connect(g).connect(aus); q.start(t0); schleifen.set(n, { g, q }); } }
 export function schleife(n: string, v: number, s = 1.6) { if (soll.get(n) === v) return; soll.set(n, v); const l = schleifen.get(n); if (l && ctx) l.g.gain.setTargetAtTime(v, ctx.currentTime, s); else pflege(); }
 export function klang(n: string, vol = 1, o: { rate?: number; seite?: number; echo?: number; abstand?: number } = {}) {
   const b = clips.get(n); if (!ctx || !b) return; const t = ctx.currentTime; if (o.abstand && t - (zuletzt.get(n) ?? -9) < o.abstand) return; zuletzt.set(n, t); const q = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner(); q.buffer = b; q.playbackRate.value = o.rate ?? 1; g.gain.value = vol; p.pan.value = Math.max(-0.9, Math.min(0.9, o.seite ?? 0)); q.connect(g).connect(p); p.connect(aus); if (o.echo !== 0) { const e = ctx.createGain(); e.gain.value = o.echo ?? 0.35; p.connect(e).connect(hall); } q.start();
 }
+/** Fades out every loop that does not belong to this place. */
+export function nur(re: RegExp) { for (const [n, v] of soll) if (v > 0 && !re.test(n)) schleife(n, 0, 1); }
 export const laenge = (n: string) => clips.get(n)?.duration ?? 0;
 export const lautstaerke = (v: number, s = 2) => { if (ctx) aus.gain.setTargetAtTime(v, ctx.currentTime, s); };

@@ -22,9 +22,9 @@ export class Wanderer {
     this.leib.add(f('koerper'), f('schal'), this.stab, this.lampe); this.o.add(this.leib, this.l, this.r); const s = [1, 0.96, 1.05, 0.93, 1.03, 0.98, 1.07, 0.95][nr % 8]; this.o.scale.setScalar(s);
   }
   /** Position, wanted direction and speed in m/s. */
-  schritt(dt: number, x: number, z: number, vx: number, vz: number) {
+  schritt(dt: number, x: number, y: number, z: number, vx: number, vz: number) {
     const v = Math.hypot(vx, vz), t = G.uT.value; this.tempo += (v - this.tempo) * Math.min(1, dt * 7); if (v > 0.3) { let d = Math.atan2(vx, vz) - this.dreh; d = Math.atan2(Math.sin(d), Math.cos(d)); this.dreh += d * Math.min(1, dt * 6.5); }
-    const k = Math.min(1, this.tempo / 4.3); this.gang += dt * (this.tempo > 0.15 ? 2.2 + this.tempo * 1.35 : 0); const s = Math.sin(this.gang), c = Math.cos(this.gang); this.o.position.set(x, boden(x, z) - 0.03, z); this.o.rotation.y = this.dreh;
+    const k = Math.min(1, this.tempo / 4.3); this.gang += dt * (this.tempo > 0.15 ? 2.2 + this.tempo * 1.35 : 0); const s = Math.sin(this.gang), c = Math.cos(this.gang); this.o.position.set(x, y - 0.03, z); this.o.rotation.y = this.dreh;
     this.l.rotation.x = -s * 0.62 * k; this.r.rotation.x = s * 0.62 * k; this.l.position.y = 0.85 + Math.max(0, c) * 0.09 * k; this.r.position.y = 0.85 + Math.max(0, -c) * 0.09 * k;
     this.leib.position.y = Math.abs(c) * 0.055 * k + Math.sin(t * 1.4 + this.uW.value.w) * 0.006; this.leib.rotation.set(0.05 + 0.10 * k, s * 0.05 * k, -c * 0.035 * k); this.stab.rotation.x = -s * 0.10 * k;
     if (this.tempo > 0.4) { this.lauf += dt * (2.2 + this.tempo * 1.35); if (this.lauf > Math.PI) { this.lauf -= Math.PI; this.seite *= -1; const q = this.dreh; this.onSchritt(x + Math.cos(q) * 0.14 * this.seite, z - Math.sin(q) * 0.14 * this.seite, q, this.seite); } }
