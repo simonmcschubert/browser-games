@@ -4,7 +4,7 @@ A quiet adventure for 1 to 8 people in one room. The world is on the TV or a lap
 
 ## State
 
-Places 1 (snowfield), 4 (the dreams) and 5 (the heart) of 6 are playable, about five minutes each. Each leads straight into the next. The full journey is planned for about 30 minutes: snowfield, fur forest, the ear, the dreams, the heart, the awakening. If time runs short, the fur forest and the ear are left out first.
+Places 1 (snowfield), 2 (fur forest), 4 (the dreams) and 5 (the heart) of 6 are playable, about five minutes each. Each leads straight into the next. The full journey is planned for about 30 minutes: snowfield, fur forest, the ear, the dreams, the heart, the awakening. If time runs short, the fur forest and the ear are left out first.
 
 ## Place 1, the snowfield
 
@@ -13,6 +13,15 @@ Places 1 (snowfield), 4 (the dreams) and 5 (the heart) of 6 are playable, about 
 - When at least 60 % of the group is near the great tree, the stars fly into it and it lights up.
 - Drifting sparks point the way when nothing happens for a while. Glass baubles light up near a lantern and take on some of its color.
 - The land rises and falls with a breath of nine seconds. This is the first hint of the secret.
+
+## Place 2, the fur forest
+
+- A forest without branches: every stem is a hair, up to 45 metres tall. They bend aside for the group and for the camera, lead the light of a lantern upwards and lose their snow when somebody touches them.
+- Moths of light sleep on a thick stem in thousands. The first lantern wakes them; from then on they fly ahead as a river of light to wherever the group should go.
+- An old bell hangs frozen between three stems. Lanterns thaw it, the more the faster. It tolls once, and a ring of light runs through the forest.
+- Three crystal flowers dissolve into drifting seeds when a lantern touches them. Glass baubles and a paper star along the way light up by themselves.
+- When everybody stands in the clearing (after 45 seconds, half is enough), the forest holds its breath for ten seconds. Then a shiver runs to the horizon: all hairs rise, the snow flies up, the stars appear.
+- The way ends in a warm dark opening. It leads into the ear.
 
 ## Place 4, the dreams
 
@@ -38,6 +47,7 @@ Places 1 (snowfield), 4 (the dreams) and 5 (the heart) of 6 are playable, about 
 ## Code
 
 - [tv.ts](src/tv.ts) runs the game on the TV. [handy.ts](src/handy.ts) is the phone. It needs neither 3D nor sound nor WebAssembly, because locked-down iPhones block them. [netz.ts](src/netz.ts) connects both through `/api/schnee/*`.
+- Place 2: [fellwald.ts](src/welt/fellwald.ts) is story and camera, [fellland.ts](src/welt/fellland.ts) the way, the ground and where every hair grows (pure functions with tests), [haare.ts](src/welt/haare.ts) draws about 12,000 hairs as ribbons in three levels of detail, [felldinge.ts](src/welt/felldinge.ts) ground, down, mist, moths, flowers and the opening. `halmPunkt` and the shader function `punkt` must stay the same curve.
 - [regeln.ts](src/regeln.ts): landscape, places, walking. Pure functions with tests.
 - [welt.ts](src/welt/welt.ts): what all places share: people, lanterns, camera, picture. Each place is a class with its own scene and story: [schneefeld.ts](src/welt/schneefeld.ts), [traum.ts](src/welt/traum.ts). `REISE` in tv.ts lists them in order. [glsl.ts](src/welt/glsl.ts): light, breath and mist shared by all materials. [himmel.ts](src/welt/himmel.ts), [boden.ts](src/welt/boden.ts), [wald.ts](src/welt/wald.ts), [wanderer.ts](src/welt/wanderer.ts), [effekte.ts](src/welt/effekte.ts), [funken.ts](src/welt/funken.ts): what is seen. [ton.ts](src/ton.ts): music in layers and sounds.
 - The resolution drops by itself when the computer is too slow. `?leicht` is a lean mode for tests.
@@ -47,7 +57,7 @@ Places 1 (snowfield), 4 (the dreams) and 5 (the heart) of 6 are playable, about 
 
 **N** jumps to the next thing, **Q** shows the code for latecomers, **Shift+R** opens a new room.
 
-`?ort=4` in the address starts at the dreams, `?ort=5` at the heart.
+`?ort=2` in the address starts in the fur forest, `?ort=4` starts at the dreams, `?ort=5` at the heart.
 
 ## Tools
 
