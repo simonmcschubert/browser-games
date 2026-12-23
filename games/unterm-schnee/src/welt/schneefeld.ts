@@ -28,7 +28,7 @@ export class Schneefeld implements Ort {
   schlaeft(p: Person) { for (const s of this.sterne) if (s.wer === p && s.z === 'getragen') this.falleRunter(s); }
   vorher(gl: T.WebGLRenderer) { this.himmel.zeichne(gl, this.w.t); this.boden.zeichne(gl); }
   schritt(dt: number, wach: Person[]) {
-    G.uTraum.value = 0; G.uZug.value = zug(this.w.t) * this.w.tiefe; if (this.w.phase !== 'lobby') this.geschichte(dt, wach); const lampen = [...this.w.leute.values()]; this.wald.schritt(dt, this.w.t, this.w.phase === 'lobby' ? [] : wach.map((p) => ({ x: p.x, z: p.z, c: p.farbe })), this.w.nr === 2 && this.w.phase === 'reise'); this.boden.leute(lampen); this.boden.leuchte(this.wald.lichter()); this.boden.fellAn.value *= Math.exp(-dt * 1.1);
+    G.uOrt.value = 0; G.uZug.value = zug(this.w.t) * this.w.tiefe; if (this.w.phase !== 'lobby') this.geschichte(dt, wach); const lampen = [...this.w.leute.values()]; this.wald.schritt(dt, this.w.t, this.w.phase === 'lobby' ? [] : wach.map((p) => ({ x: p.x, z: p.z, c: p.farbe })), this.w.nr === 2 && this.w.phase === 'reise'); this.boden.leute(lampen); this.boden.leuchte(this.wald.lichter()); this.boden.fellAn.value *= Math.exp(-dt * 1.1);
     // The light under the ice: something huge swims below, first far, then right under the group.
     const e = this.boden.eisLicht; if (this.eisT >= 0) { this.eisT += dt; const k = this.eisT / 15, a = k * 5.2 + 0.6, r = 15 * (1 - k * 0.75); e.set(SEE.x + Math.cos(a) * r, SEE.z + Math.sin(a) * r, 5.4, Math.sin(Math.min(1, k) * Math.PI) * 1.5); if (k >= 1) { this.eisT = -1; e.w = 0; } }
   }

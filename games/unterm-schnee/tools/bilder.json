@@ -346,5 +346,87 @@
    68
   ],
   "t": 2
+ },
+ "h1-ankunft": {
+  "herz": 1,
+  "los": 1,
+  "t": 3,
+  "geh": [
+   0,
+   -0.5
+  ]
+ },
+ "h2-kohle": {
+  "herz": 1,
+  "los": 1,
+  "bei": [
+   43,
+   26
+  ],
+  "gier": 2.1,
+  "kohlen": 0,
+  "k": 0.6,
+  "t": 2
+ },
+ "h3-rollt": {
+  "herz": 1,
+  "los": 1,
+  "bei": [
+   30,
+   17
+  ],
+  "gier": -1.05,
+  "kohlen": 0,
+  "s": 27,
+  "t": 2
+ },
+ "h4-eins": {
+  "herz": 1,
+  "los": 1,
+  "bei": [
+   -20,
+   20
+  ],
+  "gier": 0.8,
+  "kohlen": 1,
+  "t": 2
+ },
+ "h5-drei": {
+  "herz": 1,
+  "los": 1,
+  "bei": [
+   0,
+   -20
+  ],
+  "gier": 3.14,
+  "kohlen": 3,
+  "kreis": 1,
+  "t": 3
+ },
+ "h6-brennt": {
+  "herz": 1,
+  "los": 1,
+  "bei": [
+   0,
+   -14
+  ],
+  "gier": 3.14,
+  "kohlen": 3,
+  "kreis": 1,
+  "brennt": 34,
+  "t": 3
+ },
+ "h7-hebt": {
+  "herz": 1,
+  "los": 1,
+  "bei": [
+   0,
+   -14
+  ],
+  "gier": 3.14,
+  "kohlen": 3,
+  "kreis": 1,
+  "brennt": 64,
+  "t": 4
  }
 }

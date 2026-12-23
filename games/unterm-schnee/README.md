@@ -4,7 +4,7 @@ A quiet adventure for 1 to 8 people in one room. The world is on the TV or a lap
 
 ## State
 
-Places 1 (snowfield) and 4 (the dreams) of 6 are playable, about five minutes each. After the snowfield the journey goes straight on to the dreams. The full journey is planned for about 30 minutes: snowfield, fur forest, the ear, the dreams, the heart, the awakening. If time runs short, the fur forest and the ear are left out first.
+Places 1 (snowfield), 4 (the dreams) and 5 (the heart) of 6 are playable, about five minutes each. Each leads straight into the next. The full journey is planned for about 30 minutes: snowfield, fur forest, the ear, the dreams, the heart, the awakening. If time runs short, the fur forest and the ear are left out first.
 
 ## Place 1, the snowfield
 
@@ -21,6 +21,20 @@ Places 1 (snowfield) and 4 (the dreams) of 6 are playable, about five minutes ea
 - The third whale flees off the edge of the TV and swims across the phones, one after the other. Whoever touches it there brings it back. After three rounds it comes back by itself.
 - When the town is lit, light appears under the water. When at least 60 % of the group stands there, the great whale rises below them, the world rolls over, and everybody glides above the town.
 
+## Place 5, the heart
+
+- A frozen hall inside the sleeper, 90 metres high. In the middle hangs a furnace shaped like a heart, nearly out.
+- Three coals as big as houses wait in chapels: right, left, behind the heart. Lanterns thaw a coal, the more the faster. A glowing coal rolls to the hearth as long as at least half of the group walks with it.
+- Each coal wakes a third of the pipes and three stained glass windows. The windows tell the journey.
+- Then every traveller finds a circle of light in their own color. When all stand in theirs (after a minute, half is enough), the heart ignites, the phones beat with it, and warm air carries everybody up.
+
+## Building a place
+
+- One file in `src/welt/` with a class that implements `Ort` from [welt.ts](src/welt/welt.ts); [herz.ts](src/welt/herz.ts) is the best example. It owns its scene, story and camera (`stelle`), and lists the pictures and models it needs. `start()` sets every shared uniform it depends on, because the place before may have changed it.
+- `G.uOrt` tells the shaders where the group is (0 snowfield, 3 ear, 4 dreams, 5 heart, 6 awakening, 2 forest). `himmelWeich`, `himmel` and `nebel` in [glsl.ts](src/welt/glsl.ts) have one branch per place for its light and mist.
+- `REISE` in [tv.ts](src/tv.ts) holds the order and which sounds belong to a place; `klangbild` mixes its loops. When a place is over it sets `schwarz`, then calls `on('ende')`.
+- Every place needs: `weiter()` for the N key, `zielOrt()` for the simulated phones, scenes in tools/bilder.json, a way forward for one person alone, and one when a phone falls asleep.
+
 ## Code
 
 - [tv.ts](src/tv.ts) runs the game on the TV. [handy.ts](src/handy.ts) is the phone. It needs neither 3D nor sound nor WebAssembly, because locked-down iPhones block them. [netz.ts](src/netz.ts) connects both through `/api/schnee/*`.
@@ -33,11 +47,12 @@ Places 1 (snowfield) and 4 (the dreams) of 6 are playable, about five minutes ea
 
 **N** jumps to the next thing, **Q** shows the code for latecomers, **Shift+R** opens a new room.
 
-`?ort=4` in the address starts at the dreams.
+`?ort=4` in the address starts at the dreams, `?ort=5` at the heart.
 
 ## Tools
 
 ```sh
 node games/unterm-schnee/tools/bilder.mjs /tmp/pictures [filter] [width]     # still pictures of the scenes in tools/bilder.json
+node games/unterm-schnee/tools/roh.mjs /tmp/raw                              # takes over raw pictures, models and sounds
 node games/unterm-schnee/tools/spielen.mjs http://localhost:8787 /tmp/play 3 4  # plays everything with 3 simulated phones at 4x speed; ORT=4 starts at the dreams
 ```

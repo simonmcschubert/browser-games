@@ -17,8 +17,9 @@ knopf.addEventListener('click', () => {
     if (bild) { $('tv').hidden = !w; $('tv').textContent = w; } else { if (w) $('info').textContent = w; }
   });
 });
+let puls: ReturnType<typeof setInterval> | undefined;
 function zeige(b: Bild) {
-  if (b.b === 'wal') { const k = document.body.classList; if (b.hell) { if (k.contains('wal')) k.add('hell'); } else { k.remove('wal', 'hell'); void document.body.offsetWidth; k.add('wal'); } return; } document.body.classList.remove('wal', 'hell');
+  if (b.b === 'wal') { const k = document.body.classList; if (b.hell) { if (k.contains('wal')) k.add('hell'); } else { k.remove('wal', 'hell'); void document.body.offsetWidth; k.add('wal'); } return; } document.body.classList.remove('wal', 'hell'); const herz = b.b === 'herz'; if (herz !== !!puls) { document.body.classList.toggle('herz', herz); if (puls) clearInterval(puls); puls = herz ? setInterval(() => { try { navigator.vibrate?.([40, 90, 25]); } catch { /* not offered */ } }, 1000) : undefined; } if (b.b === 'herz') return;
   bild = b; document.body.classList.add('drin'); if (b.b !== 'laterne') { document.body.classList.remove('an'); knopf.hidden = true; return; }
   document.body.style.setProperty('--c', b.c); document.body.classList.toggle('an', b.an); knopf.hidden = !b.los; knopf.textContent = 'Alle da? Losgehen'; const s = $('sterne'); while (s.children.length > b.stern) s.lastChild!.remove(); while (s.children.length < b.stern) { const i = document.createElement('i'); i.style.animationDelay = -s.children.length * 1.7 + 's'; s.appendChild(i); }
 }
