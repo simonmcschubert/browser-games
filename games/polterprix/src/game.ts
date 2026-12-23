@@ -10,7 +10,7 @@ import { Geo } from './render/geo.ts';
 import { Fx } from './render/fx.ts';
 import { drive } from './sim/ai.ts';
 import { GHOSTS, POINTS, RIDES, spellFor, SPELLS } from './sim/data.ts';
-import { HOP, type View } from './pads.ts';
+import { CAST, type View } from './pads.ts';
 import { clamp, damp, Rng } from './sim/math.ts';
 import { COUNTDOWN, DT, Race, type Entry, type Ev, type Input, type Mode } from './sim/race.ts';
 import { getTrack, TRACKS } from './sim/tracks.ts';
@@ -34,7 +34,7 @@ export class Game {
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; if (this.state === 'race') this.pause(); }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; });
     addEventListener('resize', () => this.resize()); addEventListener('gamepaddisconnected', () => { if (this.state === 'race' && !this.bot) this.pause(); else if (this.state === 'intro') this.wait = true; }); const away = () => { if (this.bot) return; if (this.state === 'race') this.pause(); else if (this.state === 'intro') this.wait = true; }; addEventListener('blur', away); addEventListener('focus', () => (this.wait = false)); document.addEventListener('visibilitychange', () => sound.suspend(document.hidden));
     const ph = this.input.phones; ph.onMenu = (i, a) => { sound.start(); this.menu(a === 'pause' ? -1 : this.input.whose(i), a); };
-    ph.onInput = (i, b) => { this.input.by[this.input.whose(i)] = 'phone'; if (b & HOP && this.state === 'intro') this.menu(this.input.whose(i), 'ok'); };
+    ph.onInput = (i, b) => { this.input.by[this.input.whose(i)] = 'phone'; if (b & CAST && this.state === 'intro') this.menu(this.input.whose(i), 'ok'); };
     // A phone that rings, locks or loses its connection must not cost its player the race.
     ph.onGone = i => { const p = this.input.whose(i); if (this.input.by[p] !== 'phone' || this.input.hasPhone(p)) return; away(); }; ph.onBack = () => { if (document.hasFocus()) this.wait = false; };
     this.input.onMenu = (p, a) => this.menu(p, a); this.input.onAny = () => sound.start(); this.input.players = this.plan.players; this.applySettings(); this.resize();
@@ -76,8 +76,8 @@ export class Game {
   }
   private ghost(id: string) { const b = save.best[id + this.plan.cls]; if (!b?.run?.length) return; const r = b.run, rider = new Rider(b.ghost ?? 0, b.ride ?? 0); rider.alpha(0.42); rider.root.matrixAutoUpdate = false; this.view!.world.scene.add(rider.root); this.view!.ghostRun = { rider, at: t => { const q = Math.max(0, t) * RUN_HZ, i = Math.floor(q), f = q - i; if ((i + 1) * 4 + 3 >= r.length) return null; return [0, 1, 2, 3].map(k => (r[i * 4 + k] * (1 - f) + r[(i + 1) * 4 + k] * f) / 100); } }; }
   pause() { if (this.state !== 'race') return; this.state = 'paused'; for (const i of [0, 1]) sound.engine(i, false, 0, 0, false); sound.play('back'); this.show(new Pause(this)); }
-  /** The key that closed the menu is still down: it must not cast or hop. */
-  resume() { this.show(null); this.state = 'race'; this.input.consumed(); for (const r of this.race!.racers) if (r.isHuman) r.prevCast = r.prevDrift = true; }
+  /** The key that closed the menu is still down: it must not cast. */
+  resume() { this.show(null); this.state = 'race'; this.input.consumed(); for (const r of this.race!.racers) if (r.isHuman) r.prevCast = true; }
   /** Cup order. Equal points: whoever did better in the last race. */
   standings() { const c = this.cup!; return c.entries.map((e, i) => ({ e, i, p: c.points[i] })).sort((a, b) => b.p - a.p || (c.last?.[a.i] ?? 0) - (c.last?.[b.i] ?? 0)); }
   async fullscreen() { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { /* not allowed here */ } }

@@ -1,9 +1,9 @@
-export type Act = 'left' | 'right' | 'gas' | 'down' | 'drift' | 'cast';
-export const ACTS: Act[] = ['gas', 'down', 'left', 'right', 'drift', 'cast'];
+export type Act = 'left' | 'right' | 'gas' | 'down' | 'cast';
+export const ACTS: Act[] = ['gas', 'down', 'left', 'right', 'cast'];
 export type Keys = Record<Act, string>;
 export const DEFAULT_KEYS: [Keys, Keys] = [
-  { gas: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', drift: 'Space', cast: 'KeyE' },
-  { gas: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', drift: 'Slash', cast: 'Period' },
+  { gas: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', cast: 'Space' },
+  { gas: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', cast: 'Slash' },
 ];
 export interface Settings { master: number; music: number; sfx: number; split: 'side' | 'stack'; quality: 'auto' | 'low' | 'medium' | 'high'; motion: 'full' | 'calm'; auto: [boolean, boolean]; assist: [boolean, boolean]; keys: [Keys, Keys]; fps: boolean; /** What the players hold: one keyboard for both, or a phone each. */ controls: 'keys' | 'phones' }
 export interface Best { time: number; lap: number; ghost?: number; ride?: number; run?: number[] }
@@ -16,8 +16,8 @@ export function parse(raw: string | null): Save {
   try {
     const s = JSON.parse(raw); if (!s || typeof s !== 'object') return d; const t = s.settings ?? {};
     for (const k of Object.keys(d.settings) as (keyof Settings)[]) if (typeof t[k] === typeof d.settings[k] && Array.isArray(t[k]) === Array.isArray(d.settings[k])) (d.settings as any)[k] = t[k];
-    // Older saves call the down key "brake".
-    d.settings.keys = [0, 1].map(p => { const k = t.keys?.[p] ?? {}; return Object.fromEntries(ACTS.map(a => { const c = k[a] ?? (a === 'down' ? k.brake : undefined); return [a, typeof c === 'string' ? c : DEFAULT_KEYS[p][a]]; })); }) as [Keys, Keys];
+    // Older saves call the down key "brake", and had a key to hop. That one casts now.
+    d.settings.keys = [0, 1].map(p => { const k = t.keys?.[p] ?? {}; return Object.fromEntries(ACTS.map(a => { const c = (a === 'cast' ? k.drift : undefined) ?? k[a] ?? (a === 'down' ? k.brake : undefined); return [a, typeof c === 'string' ? c : DEFAULT_KEYS[p][a]]; })); }) as [Keys, Keys];
     if (d.settings.controls !== 'phones') d.settings.controls = 'keys';
     for (const k of ['master', 'music', 'sfx'] as const) d.settings[k] = Math.min(1, Math.max(0, d.settings[k]));
     const ok = (i: unknown, n: number) => Number.isInteger(i) && (i as number) >= 0 && (i as number) < n; if (Array.isArray(s.pick)) s.pick.slice(0, 2).forEach((q: any, i: number) => { if (Array.isArray(q) && ok(q[0], 8) && ok(q[1], 8)) d.pick[i] = [q[0], q[1]]; });

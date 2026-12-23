@@ -1,7 +1,7 @@
 import { clamp, mod } from './math.ts';
 import { spellFor, VOID } from './data.ts';
 import { hazardPose } from './track.ts';
-import { DRIFT_LEVELS, noInput, type Input, type Race, type Racer } from './race.ts';
+import { DRIFT_TURN, noInput, type Input, type Race, type Racer } from './race.ts';
 
 /** Computer driver. It uses the same inputs as a player, so it obeys the same physics. */
 export function drive(race: Race, r: Racer): Input {
@@ -34,25 +34,16 @@ export function drive(race: Race, r: Racer): Input {
   for (const p of race.puddles) dodge(p.s, p.x, 1.2);
   for (const d of race.drops) dodge(d.s, d.x, 1.4);
   if (r.cloudT > 0 && r.cloudCd <= 0) { const q = race.racers.filter(q => q !== r && Math.abs(q.dist - r.dist) < 14).sort((a, b) => Math.abs(a.dist - r.dist) - Math.abs(b.dist - r.dist))[0]; if (q) x = q.x; }
+  // The skilled ones know where a tidal wave lets them through.
+  if (r.ai.skill > 0.99) for (const w of race.waves) { const d = tr.delta(w.dist, r.dist); if (w.owner !== r.i && d > 0 && d < 34) x = w.side * hw * 0.55; }
   x = clamp(x, -hw + 1.8, hw - 1.8);
 
   // Steering: follow the bend, then close in on the target line
   const k = tr.kAt(r.dist + r.v * 0.08), want = Math.atan2(x - r.x, look), need = k * r.v * 1.02 + (want - r.a) * 4.2;
   const maxTurn = (1.75 + (1.12 - 1.75) * clamp(r.v / 36, 0, 1)) * r.stats.turn * clamp(r.v / 14, 0.1, 1);
   const bend = (tr.kAt(r.dist + 6) + tr.kAt(r.dist + 14) + tr.kAt(r.dist + 22)) / 3 * r.v / maxTurn;
-  if (r.driftDir) {
-    o.steer = clamp((need / (maxTurn * r.driftDir) - 1.02) / 0.68, -1, 1) * r.driftDir;
-    const enough = r.charge >= DRIFT_LEVELS[race.cfg.cls > 0 ? 1 : 0], stay = bend * r.driftDir > 0.36;
-    o.drift = stay || (!enough && bend * r.driftDir > 0.12);
-    if (r.a * r.driftDir > 0.55) o.drift = false;
-  } else {
-    o.steer = clamp(need / maxTurn, -1, 1);
-    if (Math.abs(bend) > 0.62 && r.v > 16 && !r.helpless) { if (r.grounded && !r.prevDrift) { o.drift = true; } else o.drift = r.armed || r.prevDrift; if (o.drift) o.steer = Math.sign(bend) * Math.max(0.3, Math.abs(o.steer)); }
-    if (Math.abs(bend) > 1.25) o.brake = r.v > 17;
-  }
-  // Tricks off ramps, and a hop over an incoming wave when skilled enough
-  if (r.fromRamp && !r.trick && r.air > 0.12) o.drift = !r.prevDrift;
-  if (r.grounded && !r.driftDir && (r.i + race.tick) % 3 === 0) for (const w of race.waves) { const d = tr.delta(w.dist, r.dist); if (w.owner !== r.i && d > 0 && d < 5 && r.ai.skill > 0.99) o.drift = !r.prevDrift; }
+  o.steer = clamp(need / (maxTurn * (r.driftDir ? DRIFT_TURN : 1)), -1, 1);
+  if (!r.driftDir && Math.abs(bend) > 1.25) o.brake = r.v > 17;
 
   const sp = spellFor(r.runes);
   if (sp && race.time > r.ai.castAt && race.time > 3) {
