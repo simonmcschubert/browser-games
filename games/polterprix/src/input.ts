@@ -9,7 +9,7 @@ export type Device = 'keys' | 'pad' | 'phone';
 /** Keyboard, gamepads and phones. One pad belongs to player 2 (player 1 has the keyboard); two pads take one player each. */
 export class Controls {
   held = new Set<string>(); tapped = new Set<string>(); players = 2; onMenu: (p: number, a: MenuAct) => void = () => {}; capture: ((code: string) => void) | null = null; onAny: () => void = () => {};
-  /** Before the start, galloping alone must not count as holding the gas: that would be a false start. */ countdown: number | null = null; /** What each player used last, for the keys shown on screen. */ by: Device[] = ['keys', 'keys']; phones = new Phones(); private castAt: (number | null)[] = [null, null, null, null]; private castWas = [false, false, false, false]; /** While racing, Ctrl and Alt are ordinary keys. */ playing = false; private padPrev = new Map<number, Record<string, boolean>>(); private rep = new Map<string, number>();
+  /** Before the start, galloping alone must not count as holding the gas: that would be a false start. */ countdown: number | null = null; /** What each player used last, for the keys shown on screen. */ by: Device[] = ['keys', 'keys']; phones = new Phones(); private castAt: (number | null)[] = []; private castWas: boolean[] = []; /** While racing, Ctrl and Alt are ordinary keys. */ playing = false; private padPrev = new Map<number, Record<string, boolean>>(); private rep = new Map<string, number>();
   constructor() {
     addEventListener('keydown', e => {
       if (e.metaKey || ((e.ctrlKey || e.altKey) && !this.playing && !this.capture && !/^(Control|Alt)/.test(e.code)) || /^F\d+$/.test(e.key)) return;
@@ -48,13 +48,12 @@ export class Controls {
       // Left and right together: the key pressed last wins, so changing direction is instant.
       let side = 0; for (const c of this.held) if (c === k.left || c === k.right) side = c === k.right ? 1 : -1; o.steer += side || (dn(k.right) ? 1 : 0) - (dn(k.left) ? 1 : 0);
       o.cast ||= dn(k.cast) || dn(k.down);
-      if (!one) { o.gas ||= dn(k.gas); continue; }
       // One hand is enough while the furniture gallops alone. There is no brake. Casting too early before the start is no false start.
-      o.gas ||= this.launch(p, dn(k.cast) || dn(k.down));
+      if (this.launch(p, dn(k.cast) || dn(k.down)) || (!one && dn(k.gas))) o.gas = true;
     }
-    const pads = this.pads(); pads.forEach((g, i) => { const q = this.padPlayer(i, pads.length), o = out[q], b = (k: number) => !!g.buttons[k]?.pressed, x = g.axes[0] ?? 0, dz = 0.16; if (Math.abs(x) > dz) o.steer += Math.sign(x) * ((Math.abs(x) - dz) / (1 - dz)) ** 1.25; o.steer += (b(15) ? 1 : 0) - (b(14) ? 1 : 0); o.gas ||= b(0) || (g.buttons[7]?.value ?? 0) > 0.2; o.cast ||= [1, 2, 3, 4, 5].some(b); if (g.buttons.some(z => z.pressed) || Math.abs(x) > 0.5) this.by[q] = 'pad'; });
+    const pads = this.pads(); pads.forEach((g, i) => { const q = this.padPlayer(i, pads.length), o = out[q], b = (k: number) => !!g.buttons[k]?.pressed, x = g.axes[0] ?? 0, dz = 0.16; if (Math.abs(x) > dz) o.steer += Math.sign(x) * ((Math.abs(x) - dz) / (1 - dz)) ** 1.25; o.steer += (b(15) ? 1 : 0) - (b(14) ? 1 : 0); const cast = [1, 2, 3, 4, 5].some(b); o.cast ||= cast; if (this.launch(4 + i, cast) || b(0) || (g.buttons[7]?.value ?? 0) > 0.2) o.gas = true; if (g.buttons.some(z => z.pressed) || Math.abs(x) > 0.5) this.by[q] = 'pad'; });
     // A phone always works like one hand on the keyboard.
-    this.phones.slots.forEach((s, i) => { if (!s?.on) return; const p = this.whose(i), o = out[p], b = s.b | s.taps; o.steer += s.x; o.cast ||= !!(b & CAST); o.gas ||= this.launch(2 + i, !!(b & CAST)) || (this.countdown === null && this.by[p] === 'phone'); });
+    this.phones.slots.forEach((s, i) => { if (!s?.on) return; const p = this.whose(i), o = out[p], b = s.b | s.taps; o.steer += s.x; o.cast ||= !!(b & CAST); if (this.launch(2 + i, !!(b & CAST)) || (this.countdown === null && this.by[p] === 'phone')) o.gas = true; });
     out.forEach((o, i) => { o.steer = clamp(o.steer, -1, 1); if (save.settings.auto[i] && this.countdown === null) o.gas = true; });
     return out;
   }

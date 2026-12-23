@@ -37,8 +37,8 @@ export class Finger {
   /** Where straight ahead is right now. */ origin = 0; y = 0; private x = 0; private id: number | null = null; private upAt = -1e9; private downs = new Map<number, { x: number; y: number; t: number; still: boolean }>(); private tap = { x: 0, y: 0, t: -1e9 }; private caster: number | null = null;
   get down() { return this.id !== null; }
   get casting() { return this.caster !== null; }
-  /** Lifting the finger goes straight, but a moment later, so tapping twice in a bend does not cost the bend. */
-  steer(t: number) { return this.down || t - this.upAt < Finger.KEEP ? this.x : 0; }
+  /** Lifting the finger goes straight, but a moment later, so tapping twice in a bend does not cost the bend. After the first tap it waits for the second. */
+  steer(t: number) { return this.down || t - this.upAt < (this.tap.t === this.upAt ? Finger.AGAIN : Finger.KEEP) ? this.x : 0; }
   /** Returns true for the second touch of a double tap. */
   press(id: number, x: number, y: number, t: number) {
     const twice = t - this.tap.t < Finger.AGAIN && Math.hypot(x - this.tap.x, y - this.tap.y) < 90; this.tap.t = -1e9; this.downs.set(id, { x, y, t, still: true });

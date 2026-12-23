@@ -23,6 +23,9 @@ test('a double tap casts once and holds the steering, also with a second finger'
   const f = new Finger(); f.press(1, 100, 300, 0); f.move(1, 200, 300); f.lift(1, 1000); assert.equal(f.steer(1080), 1); assert.equal(f.press(1, 210, 310, 1090), false); assert.equal(f.steer(1100), 1); f.lift(1, 1150); assert.equal(f.press(1, 205, 300, 1240), true); assert.equal(f.casting, true); assert.equal(f.steer(1250), 1); f.lift(1, 1300); assert.equal(f.casting, false); assert.equal(f.steer(1310), 1); assert.equal(f.steer(1450), 0); assert.equal(f.press(1, 205, 300, 1460), false);
   const g = new Finger(); g.press(1, 100, 300, 0); g.move(1, 20, 300); g.press(2, 300, 200, 500); g.lift(2, 560); assert.equal(g.press(2, 305, 200, 650), true); assert.equal(g.steer(650), -1); g.lift(2, 700); assert.equal(g.steer(5000), -1);
 });
+test('a slow double tap holds the steering between the taps, a plain lift does not', () => {
+  const f = new Finger(); f.press(1, 100, 300, 0); f.move(1, 200, 300); f.lift(1, 1000); f.press(1, 200, 300, 1100); f.lift(1, 1160); assert.equal(f.steer(1400), 1); assert.equal(f.press(1, 200, 300, 1400), true); f.lift(1, 1450); assert.equal(f.steer(1600), 0);
+});
 test('sliding twice or tapping slowly or far apart casts nothing', () => {
   const f = new Finger(); f.press(1, 100, 300, 0); f.move(1, 130, 300); f.lift(1, 80); assert.equal(f.press(1, 100, 300, 160), false); f.lift(1, 200); assert.equal(f.press(1, 100, 300, 700), false); f.lift(1, 750); assert.equal(f.press(1, 300, 300, 820), false);
 });
