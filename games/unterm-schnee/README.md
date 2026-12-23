@@ -4,7 +4,7 @@ A quiet adventure for 1 to 8 people in one room. The world is on the TV or a lap
 
 ## State
 
-Places 1 (snowfield), 4 (the dreams), 5 (the heart) and 6 (the awakening) of 6 are playable, about five minutes each. Each leads straight into the next. The full journey is planned for about 30 minutes: snowfield, fur forest, the ear, the dreams, the heart, the awakening. If time runs short, the fur forest and the ear are left out first.
+Places 1 (snowfield), 3 (the ear), 4 (the dreams), 5 (the heart) and 6 (the awakening) of 6 are playable, about five minutes each. Each leads straight into the next. The full journey is planned for about 30 minutes: snowfield, fur forest, the ear, the dreams, the heart, the awakening. If time runs short, the fur forest is left out first.
 
 ## Place 1, the snowfield
 
@@ -13,6 +13,16 @@ Places 1 (snowfield), 4 (the dreams), 5 (the heart) and 6 (the awakening) of 6 a
 - When at least 60 % of the group is near the great tree, the stars fly into it and it lights up.
 - Drifting sparks point the way when nothing happens for a while. Glass baubles light up near a lantern and take on some of its color.
 - The land rises and falls with a breath of nine seconds. This is the first hint of the secret.
+
+## Place 3, the ear
+
+- A passage grown like a shell, 330 metres of mother-of-pearl. Every sound from outside (wind, bells, an owl) runs through it as a wave of light; fibres and walls answer.
+- A sleeping sound is a knot of light. Touching the wind wakes it, and it flies ahead of the group. Five small bells hide in the meadow of fibres; together they become the second sound and open the iris.
+- Three sculptures of ivory hang over an abyss. Each one tips when everybody has walked past its middle (after 26 seconds, 60 % of the group is enough), and then its far end touches the next one. The owl waits on the other side.
+- The spiral hall: a path winds up around a moon in which whales swim. When 60 % of the group stands at the moon, waves climb the shell, at second 22 all of it shines, and everybody sinks through the skin of the moon into the dreams.
+- Christmas grows here too: old golden bells, glass baubles with frost, garlands of sleigh bells, lights in cups of ice that the passing sound lights up (`bauFest` in [ohr.ts](src/welt/ohr.ts)). A sleigh passes far away now and then.
+- On a slow computer `sparen` takes away hairs, threads, crystals and layers of mist, and renews the reflections less often.
+- The place is one line: `S` in [ohrweg.ts](src/welt/ohrweg.ts) holds the stations, `s` is the distance on that line and `d` the distance to its side. Walls, floor, light, camera and the limits for walking all use it.
 
 ## Place 4, the dreams
 
@@ -58,7 +68,7 @@ Places 1 (snowfield), 4 (the dreams), 5 (the heart) and 6 (the awakening) of 6 a
 
 **N** jumps to the next thing, **Q** shows the code for latecomers, **Shift+R** opens a new room.
 
-`?ort=4` in the address starts at the dreams, `?ort=5` at the heart, `?ort=6` at the awakening.
+`?ort=3` in the address starts at the ear, `?ort=4` at the dreams, `?ort=5` at the heart, `?ort=6` at the awakening.
 
 ## Tools
 
