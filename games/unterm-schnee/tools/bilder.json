@@ -441,5 +441,6 @@
  "o9-mond": {"ohr": 1, "los": 1, "s": 479, "da": 6, "t": 3, "vor": 0.5},
  "oa-wellen": {"ohr": 1, "los": 1, "s": 494, "da": 6, "flug": 14, "t": 3},
  "ob-glanz": {"ohr": 1, "los": 1, "s": 494, "da": 6, "flug": 27, "t": 4},
- "oc-hindurch": {"ohr": 1, "los": 1, "s": 494, "da": 6, "flug": 44, "t": 4}
+ "oc-hindurch": {"ohr": 1, "los": 1, "s": 494, "da": 6, "flug": 44, "t": 4},
+ "od-acht": {"ohr": 1, "los": 1, "s": 494, "da": 6, "n": 8, "flug": 4, "t": 3}
 }
