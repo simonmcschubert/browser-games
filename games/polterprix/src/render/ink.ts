@@ -11,14 +11,23 @@ in vec4 color;
 #ifdef ROAD
 in vec3 road; out vec3 vRoad;
 #endif
+#ifdef PARTS
+in vec2 part; uniform mat4 uParts[PARTS];
+#endif
 uniform float uTime, uWob, uSway;
 out vec3 vN, vNv, vW; out vec4 vC; out float vZ;
 void main() {
   vec3 p = position; vec3 n = normal; vC = color;
   // Cloth: the hem of ghosts flutters more than their head.
   float hem = clamp(0.9 - p.y, 0.0, 1.0);
+  #ifdef PARTS
+  hem *= part.y;
+  #endif
   p.x += sin(uTime * 7.0 + p.y * 4.0 + p.z * 3.0) * uWob * hem; p.z += cos(uTime * 6.0 + p.y * 5.0 + p.x * 3.0) * uWob * hem;
   mat4 m = modelMatrix;
+  #ifdef PARTS
+  m = uParts[int(part.x + 0.5)];
+  #endif
   #ifdef USE_INSTANCING
   m = modelMatrix * instanceMatrix;
   if (uSway > 0.0) { float ph = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.21; p.x += sin(uTime * 1.6 + ph) * uSway * p.y; p.y += abs(sin(uTime * 2.1 + ph)) * uSway * p.y * 0.5; }
@@ -47,9 +56,14 @@ PATTERN
 void main() {
   vec3 N = normalize(gl_FrontFacing ? vN : -vN), Nv = normalize(gl_FrontFacing ? vNv : -vNv);
   float d = dots(gl_FragCoord.xy, uDot);
+  bool cut = false;
+  // Only materials that need holes may have them: without "discard" the graphics card skips hidden pixels before it colours them.
+  #ifdef CUT
   if (uAlpha < 1.0 && dots(gl_FragCoord.xy, uDot * 1.3) > sqrt(uAlpha) * 0.7) discard;
   // Whatever blocks the camera dissolves into dots.
   bool nearCut = vZ < uNear; if (nearCut && d > max(0.0, vZ / uNear - 0.35) * 1.1) discard;
+  cut = uAlpha < 1.0 || nearCut;
+  #endif
   vec4 c = vC; c.rgb *= uTint;
   #ifdef ROAD
   c = pattern(vRoad, c);
@@ -58,24 +72,26 @@ void main() {
   float l = dot(N, uSun) * 0.5 + 0.5, t = smoothstep(0.28, 0.72, l), rad = sqrt(1.0 - t) * 0.74, aa = clamp(1.2 / uDot, 0.06, 0.3);
   float sh = 1.0 - smoothstep(rad - aa, rad + aa, d); if (t > 0.995) sh = 0.0;
   vec3 col = mix(c.rgb, c.rgb * uShade, sh * (1.0 - glow));
+  #ifdef RIM
   vec3 V = normalize(cameraPosition - vW); float rim = 1.0 - max(dot(N, V), 0.0);
-  col = mix(col, uRim, smoothstep(0.72, 0.8, rim) * 0.45 * (1.0 - glow) * step(0.35, l) * RIM);
+  col = mix(col, uRim, smoothstep(0.72, 0.8, rim) * 0.45 * (1.0 - glow) * step(0.35, l));
+  #endif
   col = mix(col, uFlash, uFlashK);
   // Lights out: only what is close to a racer or glows stays visible.
-  float lamp = 1.0 - smoothstep(8.0, 34.0, distance(vW, uLamp) + (d - 0.4) * 7.0);
-  col = mix(col, col * vec3(0.10, 0.08, 0.22), uDark * (1.0 - lamp) * (1.0 - glow * 0.9));
+  if (uDark > 0.0) { float lamp = 1.0 - smoothstep(8.0, 34.0, distance(vW, uLamp) + (d - 0.4) * 7.0); col = mix(col, col * vec3(0.10, 0.08, 0.22), uDark * (1.0 - lamp) * (1.0 - glow * 0.9)); }
   float f = clamp((vZ - uFogR.x) / (uFogR.y - uFogR.x), 0.0, 1.0); f = clamp((floor(f * 6.0 + (0.5 - d) * 1.5 + 0.35)) / 6.0, 0.0, 1.0);
   col = mix(col, uFog * mix(1.0, 0.16, uDark), f * (1.0 - glow * 0.55));
-  o0 = vec4(col, 1.0); o1 = vec4(Nv.xy * 0.5 + 0.5, 1.0 / max(vZ, 0.05), uAlpha < 1.0 || nearCut ? 4.0 : uLine);
+  o0 = vec4(col, 1.0); o1 = vec4(Nv.xy * 0.5 + 0.5, 0.0, cut ? 1.0 : uLine * 0.5); // 1 stands for "no lines around here"
 }`;
 
-export interface InkOpts { wob?: number; sway?: number; glow?: number; alpha?: number; line?: number; tint?: string; pattern?: string; colors?: [string, string, string]; side?: THREE.Side; rim?: number; near?: number }
+export interface InkOpts { wob?: number; sway?: number; glow?: number; alpha?: number; line?: number; tint?: string; pattern?: string; colors?: [string, string, string]; side?: THREE.Side; rim?: number; near?: number; /** Alpha changes later on. */ cut?: boolean; /** Moves the parts of one mesh separately. */ parts?: THREE.Matrix4[] }
 export function ink(o: InkOpts = {}) {
   return new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG.replace('PATTERN', o.pattern ?? '').replace('RIM)', (o.rim ?? 1).toFixed(2) + ')'), defines: o.pattern ? { ROAD: 1 } : {}, side: o.side ?? THREE.FrontSide,
+    glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader: FRAG.replace('PATTERN', o.pattern ?? ''), defines: { ...(o.rim !== 0 && { RIM: 1 }), ...(o.pattern && { ROAD: 1 }), ...((o.near || o.cut || (o.alpha ?? 1) < 1) && { CUT: 1 }), ...(o.parts && { PARTS: o.parts.length }) }, side: o.side ?? THREE.FrontSide,
     uniforms: {
       ...G, uWob: { value: o.wob ?? 0 }, uSway: { value: o.sway ?? 0 }, uGlow: { value: o.glow ?? 0 }, uAlpha: { value: o.alpha ?? 1 }, uLine: { value: o.line ?? 1 }, uTint: { value: new THREE.Color(o.tint ?? '#ffffff') },
       uFlash: { value: new THREE.Color('#ffffff') }, uFlashK: { value: 0 }, uNear: { value: o.near ?? 0 },
+      ...(o.parts && { uParts: { value: o.parts } }),
       cA: { value: new THREE.Color(o.colors?.[0] ?? '#fff') }, cB: { value: new THREE.Color(o.colors?.[1] ?? '#fff') }, cC: { value: new THREE.Color(o.colors?.[2] ?? '#fff') },
     },
   });

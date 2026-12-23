@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { clamp, damp, lerp, smooth } from '../sim/math.ts';
 import { type Ev, type Race, type Racer } from '../sim/race.ts';
 import { GHOSTS } from '../sim/data.ts';
-import { Fx } from './fx.ts';
+import { Eye } from './crowd.ts';
+import { fill, Fx } from './fx.ts';
 import { G, ink } from './ink.ts';
 import { thing } from './models.ts';
 import { Rider } from './racerview.ts';
@@ -13,11 +14,10 @@ const V = () => new THREE.Vector3(), M = () => new THREE.Matrix4(), R1 = M(), UP
 const DRIFT_COL = [['#fff3dc'], ['#4cc9f0', '#ffffff'], ['#ffb703', '#ff4d2e'], ['#ff2e88', '#b48cff', '#ffffff']];
 
 class Actor {
-  rider: Rider; prev: Snap; cur: Snap; pos = V(); mat = M(); shadow: THREE.Mesh; duck: THREE.Mesh; comet: THREE.Mesh; comet2: THREE.Mesh; flames: THREE.Mesh[]; scale = 1; squash = 0; duckK = 0; look = 0; lookT = 0; flash = 0; foot = 0; tag: THREE.Mesh;
+  rider: Rider; prev: Snap; cur: Snap; pos = V(); mat = M(); shade = M(); shadow = true; duck: THREE.Mesh; comet: THREE.Mesh; comet2: THREE.Mesh; flames: THREE.Mesh[]; scale = 1; squash = 0; duckK = 0; look = 0; lookT = 0; flash = 0; foot = 0; tag: THREE.Mesh;
   r: Racer; constructor(r: Racer, scene: THREE.Scene) { this.r = r;
     this.rider = new Rider(r.e.ghost, r.e.ride); this.rider.root.matrixAutoUpdate = false; scene.add(this.rider.root); this.prev = this.snap(); this.cur = this.snap();
     const add = (id: string, m: THREE.Material) => { const o = new THREE.Mesh(thing(id), m); o.matrixAutoUpdate = false; o.frustumCulled = false; o.visible = false; scene.add(o); return o; };
-    this.shadow = add('disc', ink({ tint: '#150728', alpha: 0.66, line: 0, glow: 1 })); this.shadow.visible = true;
     this.duck = add('duck', ink());
     this.comet = add('comet', ink({ tint: '#ff4d2e', glow: 1, alpha: 0.5 })); this.comet2 = add('comet', ink({ tint: '#ffd23f', glow: 1, alpha: 0.35 })); this.tag = add('ring', ink({ tint: GHOSTS[r.e.ghost].color, glow: 1 }));
     this.flames = [0, 1].map(() => add('flame', ink({ line: 0.8 })));
@@ -29,20 +29,21 @@ class Actor {
 export interface Cam { cam: THREE.PerspectiveCamera; yaw: number; h: number; x: number; shake: number; speed: number; roll: number; tiny: number; fov: number; cut: number; back: number }
 export class RaceView {
   world: World; actors: Actor[]; fx: Fx; cams: Cam[] = []; time = 0; motion = 1; ghostRun: { rider: Rider; at: (t: number) => number[] | null } | null = null;
-  private puddles: THREE.InstancedMesh; private moths: { b: THREE.InstancedMesh; w: THREE.InstancedMesh }; private drops: THREE.InstancedMesh[]; private dropShadow: THREE.InstancedMesh; private rings: { m: THREE.Mesh; t: number; max: number; size: number }[] = []; private dark = 0;
+  private puddles: THREE.InstancedMesh; private moths: { b: THREE.InstancedMesh; w: THREE.InstancedMesh }; private drops: THREE.InstancedMesh[]; private dropShadow: THREE.InstancedMesh; private shadows: THREE.InstancedMesh; private eye = new Eye(); private rings: { m: THREE.Mesh; t: number; max: number; size: number }[] = []; private dark = 0;
 
   race: Race; constructor(race: Race, id: string, detail: number, views: number) { this.race = race;
-    this.world = new World(id, race.track, detail); const sc = this.world.scene;
+    this.world = new World(id, race.track, detail, views); const sc = this.world.scene; sc.matrixWorldAutoUpdate = false; // update() does it once for all views.
     this.actors = race.racers.map(r => new Actor(r, sc)); this.fx = new Fx(sc);
     for (let i = 0; i < views; i++) this.cams.push({ cam: new THREE.PerspectiveCamera(70, 1, 0.3, 900), yaw: 0, h: 0, x: 0, shake: 0, speed: 0, roll: 0, tiny: 0, fov: 70, cut: 0, back: 6.6 });
     this.puddles = this.pool('puddle', 40); this.moths = { b: this.pool('mothBody', 24), w: this.pool('wing', 48) }; this.moths.w.material = ink({ side: THREE.DoubleSide });
     this.drops = [0, 1, 2, 3].map(i => this.pool('drop' + i, 30)); this.dropShadow = this.pool('disc', 60); this.dropShadow.material = ink({ tint: '#ff2e2e', alpha: 0.6, line: 0, glow: 1 });
+    this.shadows = this.pool('disc', 8); this.shadows.material = ink({ tint: '#150728', alpha: 0.66, line: 0, glow: 1 });
   }
-  private pool(id: string, n: number) { const m = this.world.inst(thing(id), ink(), n); m.count = 0; return m; }
+  private pool(id: string, n: number) { const m = this.world.inst(thing(id), this.world.mat, n); fill(m, 0); return m; }
 
   tick() { for (const a of this.actors) a.tick(); }
 
-  ring(at: THREE.Vector3, size: number, color: string, max = 0.6) { const m = new THREE.Mesh(thing('ring'), ink({ tint: color, glow: 1 })); m.position.copy(at); m.position.y += 0.4; m.scale.setScalar(0.1); this.world.scene.add(m); this.rings.push({ m, t: 0, max, size }); }
+  ring(at: THREE.Vector3, size: number, color: string, max = 0.6) { const m = new THREE.Mesh(thing('ring'), ink({ tint: color, glow: 1, cut: true })); m.position.copy(at); m.position.y += 0.4; m.scale.setScalar(0.1); this.world.scene.add(m); this.rings.push({ m, t: 0, max, size }); }
   private shake(i: number, k: number) { const h = this.race.racers[i]?.e.human ?? -1; if (h >= 0 && this.cams[h]) this.cams[h].shake = Math.max(this.cams[h].shake, k); }
 
   /** Turns simulation events into particles, shakes and flashes. */
@@ -71,16 +72,21 @@ export class RaceView {
     const race = this.race, t = race.track; this.time += dt; G.uTime.value = this.time; const hex = race.hex?.id;
     this.world.update(this.time, race, race.cfg.mode === 'trial');
     this.dark = damp(this.dark, hex === 'dark' ? 1 : 0, 3, dt); G.uDark.value = this.dark;
-    for (const a of this.actors) this.actor(a, alpha, dt, hex === 'tiny');
+    let dark = 0; for (const a of this.actors) { this.actor(a, alpha, dt, hex === 'tiny'); if (a.shadow) this.shadows.setMatrixAt(dark++, a.shade); } this.set(this.shadows, dark);
     if (this.ghostRun) { const q = this.ghostRun.at(race.time), r = this.ghostRun.rider; r.root.visible = !!q; if (q) { onRoad(t, q[0], q[1], q[2], q[3], r.root.matrix); r.root.matrixWorldNeedsUpdate = true; r.pose(q[0] * 0.75, 1, { time: this.time }); } }
 
     let n = 0; for (const p of race.puddles) if (n < 40) this.puddles.setMatrixAt(n++, onRoad(t, p.s, p.x, 0.02, p.id, R1, Math.min(1, p.age * 4) * Math.min(1, p.ttl * 2))); this.set(this.puddles, n);
     n = 0; race.moths.forEach(m => { if (n >= 24) return; const h = m.h + Math.sin(m.wob) * 0.25, d = m.dist + alpha * 0.78; this.moths.b.setMatrixAt(n, onRoad(t, d, m.x, h, 0, R1, 1.5)); for (const s of [0, 1]) this.moths.w.setMatrixAt(n * 2 + s, onRoad(t, d, m.x, h, 0, R1, 1.5).multiply(new THREE.Matrix4().makeRotationZ(s ? Math.PI - Math.sin(m.wob * 4) * 0.8 : Math.sin(m.wob * 4) * 0.8)).multiply(s ? new THREE.Matrix4().makeRotationX(Math.PI) : new THREE.Matrix4())); n++; if (Math.random() < 0.5) this.fx.burst(V().setFromMatrixPosition(R1), { n: 1, col: ['#ff7a1a', '#ffd23f'], size: 0.28, speed: 1.5, up: 1, life: 0.4 }); }); this.set(this.moths.b, n); this.set(this.moths.w, n * 2);
     const dn = [0, 0, 0, 0]; n = 0; for (const d of race.drops) { const h = d.t < 0 ? d.t * d.t * 26 : 0, sq = d.t > 0 && d.t < 0.25 ? 1 - Math.sin(d.t * 12.5) * 0.3 : 1, out = d.t > 2.5 ? (3 - d.t) * 2 : 1; if (n < 60 && d.t < 0) this.dropShadow.setMatrixAt(n++, onRoad(t, d.s, d.x, 0.05, 0, R1, 0.6 + (1.5 + d.t))); if (dn[d.kind] < 30) this.drops[d.kind].setMatrixAt(dn[d.kind]++, onRoad(t, d.s, d.x, h, d.id * 1.7 + (d.t < 0 ? d.t * 2 : 0), R1, new THREE.Vector3(out, sq * out, out))); } this.drops.forEach((m, i) => this.set(m, dn[i])); this.set(this.dropShadow, n);
     this.rings = this.rings.filter(r => { r.t += dt; const k = r.t / r.max; r.m.scale.setScalar(Math.max(0.01, r.size * (1 - (1 - k) ** 2))); (r.m.material as THREE.ShaderMaterial).uniforms.uAlpha.value = 1 - k * 0.85; if (k >= 1) { r.m.removeFromParent(); (r.m.material as THREE.Material).dispose(); return false; } return true; });
-    this.fx.update(dt);
+    this.fx.update(dt); this.world.scene.updateMatrixWorld();
   }
-  private set(m: THREE.InstancedMesh, n: number) { m.count = n; m.instanceMatrix.needsUpdate = true; }
+  /** Call before drawing view i. height: of its picture, in pixels. */
+  look(i: number, height: number) {
+    const e = this.eye.aim(this.cams[i].cam, height); this.world.look(i, e);
+    for (const a of this.actors) a.rider.detail(Math.max(0, e.level(a.pos.x, a.pos.y, a.pos.z, a.scale * 2.2))); if (this.ghostRun) this.ghostRun.rider.detail(0);
+  }
+  private set(m: THREE.InstancedMesh, n: number) { fill(m, n); }
 
   private actor(a: Actor, al: number, dt: number, tiny: boolean) {
     const r = a.r, t = this.race.track, s = lerp(a.prev.dist, a.cur.dist, al), x = lerp(a.prev.x, a.cur.x, al), h = lerp(a.prev.h, a.cur.h, al), leg = lerp(a.prev.leg, a.cur.leg, al);
@@ -98,7 +104,7 @@ export class RaceView {
     a.lookT -= dt; a.look = damp(a.look, a.lookT > 0 ? Math.PI * 0.86 : 0, 10, dt);
     const run = clamp(r.v / 30, 0, 1.2); a.rider.pose(leg, this.race.time < 0 ? 0.35 : run, { steer: r.steer, air: !r.grounded && r.h > 0.3, drift: r.driftDir, look: a.look, time: this.time });
     a.flash = Math.max(0, a.flash - dt * 5); a.rider.flash(r.boostT > 0 && r.cometT <= 0 ? Math.max(a.flash, 0.12 + 0.1 * Math.sin(this.time * 40)) : a.flash, r.boostT > 0 ? '#ffe14d' : '#ffffff'); a.rider.alpha(r.invT > 0 && r.fallT <= 0 && !r.helpless && Math.floor(this.time * 14) % 2 ? 0.45 : 1);
-    const surf = t.surface(s, x), gap = t.inGap(s) && surf <= 0; a.shadow.visible = !gap && r.fallT <= 0; if (a.shadow.visible) { onRoad(t, s, x, surf + 0.06, yaw, a.shadow.matrix, new THREE.Vector3(1.15, 1, 1.5).multiplyScalar(sx * clamp(1.05 - (h - surf) * 0.09, 0.35, 1.1))); a.shadow.matrixWorldNeedsUpdate = true; }
+    const surf = t.surface(s, x), gap = t.inGap(s) && surf <= 0; a.shadow = !gap && r.fallT <= 0; if (a.shadow) { onRoad(t, s, x, surf + 0.06, yaw, a.shade, new THREE.Vector3(1.15, 1, 1.5).multiplyScalar(sx * clamp(1.05 - (h - surf) * 0.09, 0.35, 1.1))); }
     // Attached magic
     const at = (m: THREE.Object3D, y: number, sc: number) => { m.matrix.copy(a.mat).multiply(R1.makeTranslation(0, y, 0)).multiply(R1.makeScale(sc, sc, sc)); m.matrixWorldNeedsUpdate = true; };
     a.comet.visible = a.comet2.visible = r.cometT > 0; if (r.cometT > 0) { const k = a.scale * Math.min(1, r.cometT * 3) * (1 + Math.sin(this.time * 38) * 0.06); at(a.comet, 1.2, k * 1.1); at(a.comet2, 1.2, k * 0.86); this.fx.burst(a.pos.clone().addScaledVector(UP, 1), { n: 2, col: ['#ff4d2e', '#ffd23f', '#ffffff'], size: 0.7, speed: 5, up: 1, life: 0.55 }); }
@@ -150,5 +156,5 @@ export class RaceView {
   }
   /** Where a racer stands, for start grid shots. */
   at(i: number) { return this.actors[i]; }
-  dispose() { this.world.dispose(); G.uDark.value = 0; }
+  dispose() { for (const a of this.actors) a.rider.dispose(); this.ghostRun?.rider.dispose(); this.world.dispose(); G.uDark.value = 0; }
 }
