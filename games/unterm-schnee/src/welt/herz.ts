@@ -99,12 +99,12 @@ export class Herz implements Ort {
   }
   /** A third of the hall wakes: pipes sound, three windows light up. */
   private erwacht(i: number) { this.rz[i] = 1; this.rinne.value.setComponent(i, 0); this.w.on('rohr', i); WECKT[i].forEach((f, n) => this.spaet(2.4 + n * 1.5, () => { this.fz[f] = 1; this.w.on('glas', n, null, Math.sin(FENSTER[f]) * 30); })); }
-  /** One circle of light for every traveller, in their colour, on the side where everybody is. */
+  /** One circle of light for every traveller, in their colour, on the side where everybody is. A reached circle stays lit until its traveller really leaves. */
   private kreis(dt: number, wach: Person[]) {
     const w = this.w; if (w.phase === 'reise') { w.phase = 'baum'; w.phaseT = 0; } if (w.phaseT < 6) return; const mitte = Math.atan2(-Math.sin(w.gier), Math.cos(w.gier));
     if (this.stationen.length !== wach.length || wach.some((p) => !this.platzFuer(p))) { const alt = this.stationen.length ? this.mitteK : mitte, n = wach.length, reihe = [...wach].sort((a, b) => a.nr - b.nr); this.mitteK = alt; this.stationen = reihe.map((wer, i) => { const a = alt + (n > 1 ? (i / (n - 1) - 0.5) * Math.min(150, 34 * (n - 1)) * RAD : 0); return { x: Math.sin(a) * KREIS_R, z: Math.cos(a) * KREIS_R, wer, an: this.stationen.find((s) => s.wer === wer)?.an ?? 0 }; }); w.on('kreise'); }
-    let da = 0; for (const s of this.stationen) { const d = Math.hypot(s.wer.x - s.x, s.wer.z - s.z) < 1.7, vor = s.an; s.an += ((d ? 1 : 0) - s.an) * Math.min(1, dt * 3); if (d) da++; if (d && vor < 0.4 && s.an >= 0.4) { w.on('steht', this.stationen.indexOf(s), s.wer, s.x); w.blitz(V(s.x, 0.3, s.z), 24, s.wer.farbe, 2); } }
-    const genug = w.phaseT > 60 ? Math.ceil(wach.length * 0.5) : wach.length; this.wartet = wach.length && da >= genug ? this.wartet + dt : 0; if (this.wartet > 1.2) { this.flug = 0; w.phase = 'finale'; w.phaseT = 0; w.on('finale5'); }
+    let da = 0; for (const s of this.stationen) { const vor = s.an, d = Math.hypot(s.wer.x - s.x, s.wer.z - s.z) < (vor > 0.4 ? 4 : 1.9); s.an += ((d ? 1 : 0) - s.an) * Math.min(1, dt * 3); if (d) da++; if (d && vor < 0.4 && s.an >= 0.4) { w.on('steht', this.stationen.indexOf(s), s.wer, s.x); w.blitz(V(s.x, 0.3, s.z), 24, s.wer.farbe, 2); } }
+    const genug = w.phaseT > 45 ? Math.ceil(wach.length * 0.5) : wach.length; this.wartet = wach.length && da >= genug ? this.wartet + dt : 0; if (this.wartet > 1.2) { this.flug = 0; w.phase = 'finale'; w.phaseT = 0; w.on('finale5'); }
   }
   private mitteK = 0; private wartet = 0; private gez = false; private leicht = false;
   /** Beat, ignition at second 24, everybody is lifted from second 60. The music sets the times. */
