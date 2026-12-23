@@ -48,7 +48,14 @@ export class Welt {
   }
   /** Steps into a place, with everybody. */
   betrete(o: Ort) {
-    this.ort = o; this.pass.scene = o.szene; this.nr = 0; this.tiefe = 1; this.phaseT = this.ruhe = 0; this.fertig = false; this.staub = []; this.camOk = false; this.gier = 0; if (this.phase !== 'lobby') this.phase = 'reise'; o.szene.add(this.schnee.o, this.staubF.o, this.scheinF.o); o.start(); for (const p of this.leute.values()) { Object.assign(p, o.platz(p.nr), { vx: 0, vz: 0, sterne: 0 }); p.w.dreh = Math.PI; o.szene.add(p.w.o); }
+    const alt = this.ort as Ort | undefined; this.ort = o; this.pass.scene = o.szene; this.nr = 0; this.tiefe = 1; this.phaseT = this.ruhe = 0; this.fertig = false; this.staub = []; this.camOk = false; this.gier = 0; if (this.phase !== 'lobby') this.phase = 'reise'; o.szene.add(this.schnee.o, this.staubF.o, this.scheinF.o); o.start(); for (const p of this.leute.values()) { Object.assign(p, o.platz(p.nr), { vx: 0, vz: 0, sterne: 0 }); p.w.dreh = Math.PI; o.szene.add(p.w.o); }
+    if (alt && alt !== o) this.raeumeAuf(alt, o);
+  }
+  /** Frees the graphics memory of the place the group has left. Whatever is needed again is loaded or uploaded again by itself. */
+  private raeumeAuf(alt: Ort, neu: Ort) {
+    const teile = (s: T.Object3D) => { const l = new Set<{ dispose(): void }>(), bild = (x: unknown) => { if (x instanceof T.Texture) l.add(x); }; s.traverse((q) => { const o = q as T.Mesh & { shadow?: T.LightShadow; getRenderTarget?: () => T.WebGLRenderTarget }; if (o.geometry) l.add(o.geometry); if ((o as unknown as T.InstancedMesh).isInstancedMesh) l.add(o as unknown as T.InstancedMesh); if (o.shadow?.dispose) l.add(o.shadow); if (o.getRenderTarget) l.add(o.getRenderTarget()); for (const m of [o.material, o.customDepthMaterial].flat()) if (m) { l.add(m); for (const x of Object.values(m)) bild(x); for (const u of Object.values((m as T.ShaderMaterial).uniforms ?? {})) bild(u?.value); } }); return l; };
+    const A = alt.constructor as OrtKlasse, N = neu.constructor as OrtKlasse, weg = teile(alt.szene); for (const n of A.bilder) if (!IMMER.includes(n) && !N.bilder.includes(n) && this.tex[n]) { weg.add(this.tex[n]); delete this.tex[n]; delete this.bilder[n]; } for (const n of A.modelle) if (n !== 'wanderer' && !N.modelle.includes(n)) delete this.modelle[n];
+    for (const x of [...teile(neu.szene), ...teile(this.vorlage), ...Object.values(this.tex)]) weg.delete(x); for (const u of Object.values(G) as { value: unknown }[]) if (weg.has(u.value as T.Texture)) u.value = null; for (const x of weg) x.dispose();
   }
   neu(id: string, nr: number): Person { const p: Person = { id, nr, ...this.ort.platz(nr), vx: 0, vz: 0, ix: 0, iz: 0, da: true, farbe: SPIELER[nr], w: new Wanderer(this.vorlage, this.tex, SPIELER[nr], nr), sterne: 0 }; p.w.onSchritt = (x, z, r) => this.ort.tritt(p, x, z, r); this.leute.set(id, p); this.ort.szene.add(p.w.o); return p; }
   weg(id: string) { const p = this.leute.get(id); if (!p) return; this.ort.szene.remove(p.w.o); this.ort.schlaeft(p); this.leute.delete(id); }
