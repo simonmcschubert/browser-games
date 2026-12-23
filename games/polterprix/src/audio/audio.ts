@@ -69,7 +69,7 @@ export class Sound {
       case 'thud': this.tone(70, 0.3, { v: 0.5, to: 30, ...p }); break;
       case 'charge': this.tone(440 * x, 0.12, { type: 'square', v: 0.07, to: 660 * x, ...p }); break;
       case 'boost': this.noise(0.55, { f: 500, to: 3600, v: 0.24, q: 0.8, ...p }); this.tone(130, 0.4, { type: 'sawtooth', v: 0.1, to: 420, lp: 1600, ...p }); break;
-      case 'rune': this.tone([523, 659, 784, 311][x], 0.12, { type: 'triangle', v: 0.2, ...p }); this.tone([1046, 1318, 1568, 622][x], 0.26, { v: 0.12, ...T(0.05) }); break;
+      case 'box': [523, 784, 1046].forEach((f, i) => this.tone(f, 0.14, { type: 'triangle', v: 0.17, ...T(i * 0.05) })); break;
       case 'jump': this.tone(180, 0.35, { type: 'triangle', v: 0.16, to: 560, ...p }); break;
       case 'trick': [660, 880, 1175].forEach((f, i) => this.tone(f, 0.1, { type: 'square', v: 0.07, ...T(i * 0.05) })); break;
       case 'wall': this.tone(120, 0.14, { type: 'square', v: 0.12, to: 60, lp: 700, ...p }); this.noise(0.12, { f: 700, v: 0.2, ...p }); break;
@@ -79,14 +79,9 @@ export class Sound {
       case 'squash': this.tone(300, 0.3, { type: 'square', v: 0.12, to: 55, lp: 900, ...p }); this.tone(640, 0.2, { v: 0.14, to: 1300, ...T(0.16) }); break;
       case 'duck': for (const d of [0, 0.16]) { this.tone(620, 0.12, { type: 'sawtooth', v: 0.15, to: 380, lp: 2400, ...T(d) }); this.tone(930, 0.1, { type: 'square', v: 0.05, to: 560, ...T(d) }); } break;
       case 'comet': this.noise(1.6, { f: 300, to: 2400, v: 0.34, q: 0.5, ...p }); this.tone(90, 1.3, { type: 'sawtooth', v: 0.16, to: 330, lp: 1400, ...p }); break;
-      case 'wave': this.noise(1.8, { f: 240, to: 1500, v: 0.42, q: 0.4, a: 0.3, ...p }); break;
       case 'giant': [110, 147, 196, 262].forEach((f, i) => this.tone(f, 0.24, { type: 'square', v: 0.11, lp: 1600, ...T(i * 0.09) })); break;
       case 'shrink': [262, 196, 147].forEach((f, i) => this.tone(f, 0.14, { type: 'square', v: 0.08, lp: 1600, ...T(i * 0.07) })); break;
-      case 'cloud': this.noise(0.9, { f: 130, v: 0.5, q: 0.5, ...p }); this.tone(880, 0.3, { v: 0.1, to: 440, vib: 0.05, ...p }); break;
-      case 'zap': this.noise(0.6, { f: 3800, to: 220, v: 0.6, q: 0.3, ...p }); this.tone(1700, 0.24, { type: 'sawtooth', v: 0.16, to: 70, ...p }); break;
       case 'moths': for (let i = 0; i < 6; i++) this.tone(240 + i * 30, 0.07, { type: 'sawtooth', v: 0.07, lp: 1500, ...T(i * 0.05) }); this.noise(0.4, { f: 1300, to: 3000, v: 0.2, ...p }); break;
-      case 'jar': this.tone(1568, 0.7, { v: 0.15, ...p }); this.tone(2350, 0.5, { v: 0.08, ...p }); break;
-      case 'glass': for (let i = 0; i < 7; i++) this.tone(1500 + ((i * 731) % 2400), 0.2, { v: 0.09, ...T(i * 0.022) }); this.noise(0.25, { f: 5000, v: 0.25, ...p }); break;
       case 'tea': this.tone(480, 0.25, { v: 0.2, to: 160, vib: 0.1, ...p }); this.noise(0.25, { f: 800, v: 0.15, ...p }); break;
       case 'portal': this.tone(400, 0.5, { v: 0.2, to: 1600, vib: 0.12, ...p }); this.noise(0.4, { f: 2500, to: 600, v: 0.15, ...p }); break;
       case 'geyser': this.noise(0.6, { f: 500, to: 2800, v: 0.35, q: 0.5, ...p }); break;

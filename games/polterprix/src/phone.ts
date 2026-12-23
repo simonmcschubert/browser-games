@@ -1,6 +1,7 @@
 import { describe, Link, peer } from './link.ts';
 import { BEAT, CAST, Finger, type FromPhone, type PadAct, type ToPhone, type View } from './pads.ts';
-import { runeSvg } from './ui/runes.ts';
+import { SPELLS } from './sim/data.ts';
+import { spellSvg } from './ui/spells.ts';
 /** The phone is only a controller. It must never need 3D, sound, web fonts or a direct line: some iPhones block them. */
 const $ = (id: string) => document.getElementById(id)!, body = document.body, clean = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 const note = (t: string, form = false) => { body.dataset.s = 'note'; $('text').textContent = t; $('form').hidden = !form; release(); };
@@ -22,7 +23,7 @@ function hear(m: ToPhone) {
 }
 function show(w: View) {
   if (w.s === 'full') { view = null; return note('Two phones are playing already.'); } const old = view; view = w; if (old?.s !== w.s) { release(); body.dataset.s = w.s; }
-  body.style.setProperty('--c', w.c); $('who').textContent = w.two ? `Player ${w.p + 1}` : 'Player'; $('name').textContent = w.name; body.toggleAttribute('data-trial', w.trial); $('hand').classList.toggle('full', !!w.spell); $('spell').textContent = w.spell; $('runes').innerHTML = w.runes.map(runeSvg).join(''); send(true);
+  body.style.setProperty('--c', w.c); $('who').textContent = w.two ? `Player ${w.p + 1}` : 'Player'; $('name').textContent = w.name; body.toggleAttribute('data-trial', w.trial); if (old?.spell !== w.spell) { $('hand').classList.toggle('full', !!w.spell); if (w.spell) { $('does').textContent = SPELLS[w.spell].does; $('pic').innerHTML = spellSvg(w.spell); } } send(true);
 }
 const status = () => { $('bad').textContent = view && !linked && !quick() ? 'Connection lost …' : ''; };
 

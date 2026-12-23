@@ -1,6 +1,6 @@
 import { clamp, damp, lerp, mod, Rng } from './math.ts';
 import { hazardPose, SHOULDER, Track } from './track.ts';
-import { BLOOM, CLASSES, EMBER, type HexId, HEX_IDS, RIDES, type SpellId, spellFor, TIDE } from './data.ts';
+import { CLASSES, type HexId, HEX_IDS, RIDES, SPELL_IDS, type SpellId, SPELLS } from './data.ts';
 import { drive } from './ai.ts';
 
 export interface Input { steer: number; gas: boolean; brake: boolean; cast: boolean }
@@ -16,16 +16,17 @@ export const COUNTDOWN = 3.6;
 export const DRIFT_LEVELS = [0.55, 1.2, 2.1];
 /** A drift turns this much tighter than plain steering. */
 export const DRIFT_TURN = 1.2;
-/** A tidal wave leaves one side of the road free, from this share of its half width outwards. */
-export const WAVE_END = 0.2;
+/** So many seconds until a surprise box is back. */
+export const BOX_TIME = 3.5;
 export const HEX_TIME = 14;
 
 export class Racer {
   dist = 0; x = 0; h = 0; vh = 0; v = 0; a = 0; slide = 0; steer = 0;
   grounded = true; driftDir = 0; charge = 0; driftVis = 0; hardT = 0; easeT = 0; air = 0; fromRamp = false; trick = false; trickT = 0;
   boostT = 0; boostP = 0; draft = 0; launch = 0;
-  spinT = 0; tumbleT = 0; squashT = 0; duckT = 0; giantT = 0; cometT = 0; jarT = 0; invT = 0; cloudT = 0; cloudCd = 0; fallT = 0; portalCd = 0;
-  runes: number[] = []; runeFlash = 0;
+  spinT = 0; tumbleT = 0; squashT = 0; duckT = 0; giantT = 0; cometT = 0; invT = 0; fallT = 0; portalCd = 0;
+  /** The one spell in hand. */
+  spell: SpellId | null = null;
   rank = 0; lap = 0; lapStart = 0; lapTimes: number[] = []; done = false; time = 0;
   prevCast = false; warp = false; leg = 0; wallCd = 0; hazardCd = 0; rampCd = 0;
   ai = { lane: 0, castAt: 2, skill: 1, wob: 0 };
@@ -40,20 +41,19 @@ export class Racer {
 }
 
 export interface Puddle { id: number; s: number; x: number; ttl: number; owner: number; age: number }
-export interface Wave { id: number; dist: number; ttl: number; owner: number; hit: number[]; /** The free side, -1 or 1. */ side: number; warned: number[] }
 export interface Moth { id: number; dist: number; x: number; h: number; ttl: number; owner: number; target: number; wob: number }
 export interface Drop { id: number; s: number; x: number; t: number; kind: number }
 
 export class Race {
   time = -COUNTDOWN; tick = 0; racers: Racer[] = []; order: Racer[] = []; events: Ev[] = [];
-  puddles: Puddle[] = []; waves: Wave[] = []; moths: Moth[] = []; drops: Drop[] = [];
-  runeCd: number[]; hex: { id: HexId; t: number } | null = null; hexBag: HexId[]; hexLap = 1; hexQueue = 0; over = false; overT = 0; firstHumanDone = -1;
+  puddles: Puddle[] = []; moths: Moth[] = []; drops: Drop[] = [];
+  boxCd: number[]; hex: { id: HexId; t: number } | null = null; hexBag: HexId[]; hexLap = 1; hexQueue = 0; over = false; overT = 0; firstHumanDone = -1;
   rng: Rng; private uid = 1; private dropT = 0;
   readonly L: number; readonly track: Track;
 
   cfg: RaceConfig; constructor(cfg: RaceConfig) { this.cfg = cfg;
     this.track = cfg.track; this.L = cfg.track.L; this.rng = new Rng(cfg.seed);
-    this.runeCd = cfg.track.f.runes.map(() => 0);
+    this.boxCd = cfg.track.f.boxes.map(() => 0);
     this.hexBag = this.rng.shuffle([...HEX_IDS]);
     const n = cfg.entries.length;
     cfg.entries.forEach((e, i) => {
@@ -87,7 +87,7 @@ export class Race {
   startHex(id?: HexId) {
     if (!id) { if (!this.hexBag.length) this.hexBag = this.rng.shuffle([...HEX_IDS]); id = this.hexBag.pop()!; }
     this.hex = { id, t: HEX_TIME }; this.dropT = 0.5; this.emit('hex', -1, id);
-    if (id === 'runes') this.runeCd.fill(0);
+    if (id === 'boxes') this.boxCd.fill(0);
   }
 
   topSpeed(r: Racer) {
@@ -97,7 +97,6 @@ export class Race {
     if (r.duckT > 0) v *= 0.68;
     if (r.squashT > 0) v *= 0.62;
     if (r.giantT > 0) v *= 1.08;
-    if (r.cloudT > 0) v *= 1.06;
     if (r.cometT > 0) return v * 1.48;
     const off = Math.abs(r.x) > this.track.hwAt(r.dist) + 0.3 && r.h < 0.2;
     if (r.boostT > 0) return v * (1 + r.boostP) * (off ? 0.9 : 1);
@@ -115,9 +114,9 @@ export class Race {
 
   private stepRacer(r: Racer, inp: Input, dt: number) {
     const tr = this.track; r.warp = false;
-    const dec = (k: 'spinT' | 'tumbleT' | 'squashT' | 'duckT' | 'giantT' | 'cometT' | 'jarT' | 'invT' | 'cloudCd' | 'portalCd' | 'runeFlash' | 'wallCd' | 'hazardCd' | 'trickT' | 'rampCd') => { if (r[k] > 0) r[k] = Math.max(0, r[k] - dt); };
+    const dec = (k: 'spinT' | 'tumbleT' | 'squashT' | 'duckT' | 'giantT' | 'cometT' | 'invT' | 'portalCd' | 'wallCd' | 'hazardCd' | 'trickT' | 'rampCd') => { if (r[k] > 0) r[k] = Math.max(0, r[k] - dt); };
     const wasGiant = r.giantT > 0;
-    dec('spinT'); dec('tumbleT'); dec('squashT'); dec('duckT'); dec('giantT'); dec('cometT'); dec('jarT'); dec('invT'); dec('cloudCd'); dec('portalCd'); dec('runeFlash'); dec('wallCd'); dec('hazardCd'); dec('trickT'); dec('rampCd');
+    dec('spinT'); dec('tumbleT'); dec('squashT'); dec('duckT'); dec('giantT'); dec('cometT'); dec('invT'); dec('portalCd'); dec('wallCd'); dec('hazardCd'); dec('trickT'); dec('rampCd');
     if (wasGiant && r.giantT <= 0) this.emit('shrink', r.i);
     const castP = inp.cast && !r.prevCast; r.prevCast = inp.cast;
 
@@ -237,7 +236,7 @@ export class Race {
     if (lap > r.lap) {
       if (r.lap > 0) { r.lapTimes.push(this.time - r.lapStart); this.emit('lap', r.i, lap); }
       r.lapStart = this.time; r.lap = lap;
-      if (lap > this.cfg.laps && !r.done) { r.done = true; r.time = this.time; this.emit('finish', r.i); }
+      if (lap > this.cfg.laps && !r.done) { r.done = true; r.time = this.time; r.spell = null; this.emit('finish', r.i); }
       else if (lap === this.cfg.laps && this.cfg.laps > 1) this.emit('final', r.i);
       if (this.cfg.hexes && lap > this.hexLap && lap <= this.cfg.laps) { this.hexLap = lap; this.hexQueue = 1.2; }
     }
@@ -245,7 +244,6 @@ export class Race {
 
   private fall(r: Racer) {
     r.fallT = 1.35; r.driftDir = 0; r.charge = 0; r.boostT = 0; this.emit('fall', r.i);
-    if (r.cloudT > 0) r.cloudT = 0;
   }
   private respawn(r: Racer) {
     // Never set anybody down in or just before a gap: they could not gain enough speed.
@@ -260,10 +258,11 @@ export class Race {
       const d = mod(s - p.s, L);
       if (d < p.len && Math.abs(r.x - p.x) < p.w / 2 + 0.7 && r.boostT < 0.7) this.boost(r, 0.95, 0.32, 'pad');
     }
-    if (r.h < 2.6 && r.duckT <= 0 && this.cfg.mode !== 'trial') for (let i = 0; i < f.runes.length; i++) {
-      if (this.runeCd[i] > 0) continue;
-      const q = f.runes[i];
-      if (Math.abs(tr.delta(s, q.s)) < 1.7 && Math.abs(r.x - q.x) < 1.55) this.pickRune(r, i, q.type);
+    // Whoever holds a spell leaves the boxes to the others.
+    if (r.h < 2.6 && r.duckT <= 0 && !r.done && this.cfg.mode !== 'trial') for (let i = 0; i < f.boxes.length && !r.spell; i++) {
+      if (this.boxCd[i] > 0) continue;
+      const q = f.boxes[i];
+      if (Math.abs(tr.delta(s, q.s)) < 1.7 && Math.abs(r.x - q.x) < 1.55) this.open(r, i);
     }
     if (r.portalCd <= 0 && r.h < 3) for (const p of f.portals) {
       if (Math.abs(tr.delta(s, p.s)) < 1.4 && Math.abs(r.x - p.x) < 1.9) {
@@ -286,35 +285,32 @@ export class Race {
     }
   }
 
-  private pickRune(r: Racer, i: number, type: number) {
-    if (r.runes.length >= 2) return;
-    r.runes.push(type);
-    // Luck favours whoever is behind.
-    const back = this.racers.length > 2 && r.rank >= this.racers.length / 2 && this.rng.next() < 0.45;
-    if (r.runes.length < 2 && (back || this.hex?.id === 'runes')) r.runes.push(type);
-    this.runeCd[i] = this.hex?.id === 'runes' ? 0.6 : 3.5; r.runeFlash = 0.5; this.emit('rune', r.i, type);
-    if (!r.isHuman) r.ai.castAt = this.time + this.rng.range(0.8, 4.5);
+  private open(r: Racer, i: number) {
+    r.spell = this.draw(r); this.boxCd[i] = this.hex?.id === 'boxes' ? 0.6 : BOX_TIME; this.emit('box', r.i, r.spell);
+    // Computer rivals take their time. Otherwise six of them hit a player every few seconds.
+    if (!r.isHuman) r.ai.castAt = this.time + this.rng.range(7, 16);
+  }
+  /** A surprise that fits the place: to defend in front, to catch up further back. Moths need somebody ahead to hunt. */
+  draw(r: Racer): SpellId {
+    const back = r.rank / Math.max(1, this.racers.length - 1), prey = this.racers.some(q => !q.done && q.dist > r.dist), luck = SPELL_IDS.map(s => (s === 'moths' && !prey ? 0 : lerp(...SPELLS[s].luck, back)));
+    let k = this.rng.next() * luck.reduce((a, b) => a + b, 0); return SPELL_IDS[Math.max(0, luck.findIndex(l => (k -= l) < 0))];
   }
 
   private ahead(r: Racer, range = 1e9) { return this.order.filter(q => q !== r && !q.done && q.fallT <= 0 && q.dist > r.dist && q.dist - r.dist < range).sort((a, b) => a.dist - b.dist); }
   private behind(r: Racer, range = 1e9) { return this.order.filter(q => q !== r && !q.done && q.fallT <= 0 && q.dist <= r.dist && r.dist - q.dist < range).sort((a, b) => b.dist - a.dist); }
 
   cast(r: Racer) {
-    const sp = spellFor(r.runes); if (!sp || r.done) return;
-    r.runes = [];
+    const sp = r.spell; if (!sp || r.done) return;
+    r.spell = null;
     this.emit('cast', r.i, { sp });
     switch (sp) {
-      case 'hotseat': this.boost(r, 1.05, 0.34, 'spell'); break;
       case 'tea': this.puddles.push({ id: this.uid++, s: mod(r.dist - 3.2, this.L), x: r.x, ttl: 26, owner: r.i, age: 0 }); break;
-      case 'jar': r.jarT = 9; break;
       case 'comet': r.cometT = 3; r.spinT = 0; r.duckT = 0; r.squashT = 0; break;
       case 'giant': r.giantT = 6; r.squashT = 0; r.duckT = 0; break;
-      case 'wave': this.waves.push({ id: this.uid++, dist: r.dist + 4, ttl: 5, owner: r.i, hit: [r.i], side: this.rng.next() < 0.5 ? -1 : 1, warned: [r.i] }); break;
       case 'moths': {
         const t = this.ahead(r); for (let i = 0; i < 3; i++) this.moths.push({ id: this.uid++, dist: r.dist + 2, x: r.x + (i - 1) * 1.6, h: 1.4, ttl: 5.5 + i * 0.3, owner: r.i, target: t[Math.min(i, t.length - 1)]?.i ?? -1, wob: i * 2 });
         break;
       }
-      case 'cloud': { const q = this.ahead(r)[0] ?? this.behind(r)[0]; if (q) this.giveCloud(q, 5.5, r.i); break; }
       case 'quack': {
         const t = this.ahead(r, 75).slice(0, 3); for (const q of this.behind(r, 14)) t.push(q);
         if (!t.length) { const q = this.behind(r)[0]; if (q) t.push(q); }
@@ -322,18 +318,15 @@ export class Race {
       }
     }
   }
-  private giveCloud(q: Racer, t: number, by: number) { q.cloudT = t; q.cloudCd = 0.9; this.emit('cloud', q.i, by); }
 
   hit(r: Racer, k: HitKind, by: number): boolean {
     if (r.invT > 0 || r.cometT > 0 || r.fallT > 0 || r.spinT > 0 || r.tumbleT > 0) return false;
     if (r.giantT > 0 && k !== 'duck') return false;
-    if (r.jarT > 0) { r.jarT = 0; r.invT = 0.9; this.emit('jarBreak', r.i, by); return false; }
     r.driftDir = 0; r.charge = 0; r.boostT = 0; r.trick = false;
     if (k === 'spin') { r.spinT = 0.95; r.invT = 2; }
     if (k === 'tumble') { r.tumbleT = 1.25; r.vh = 10; r.h += 0.05; r.grounded = false; r.fromRamp = false; r.invT = 2.6; }
     if (k === 'squash') { r.squashT = 2.4; r.v *= 0.45; r.invT = 1.2; }
     if (k === 'duck') { r.duckT = 3.6; r.giantT = 0; r.invT = 0.8; }
-    if (k !== 'duck' && r.runes.length) r.runes.pop();
     this.emit('hit', r.i, { k, by });
     return true;
   }
@@ -346,8 +339,6 @@ export class Race {
       const sa = a.giantT > 0 ? 2 : 1, sb = b.giantT > 0 ? 2 : 1, rad = 1.02 * (sa + sb), dx = b.x - a.x;
       if (Math.abs(a.h - b.h) > 1.5 * Math.max(sa, sb)) continue;
       const q = (dd / 1.25) ** 2 + dx * dx; if (q > rad * rad) continue;
-      if (a.cloudT > 0 && a.cloudCd <= 0 && b.cloudT <= 0) { const t = a.cloudT; a.cloudT = 0; a.cloudCd = 0.9; this.giveCloud(b, Math.max(t, 1.1), a.i); }
-      else if (b.cloudT > 0 && b.cloudCd <= 0 && a.cloudT <= 0) { const t = b.cloudT; b.cloudT = 0; b.cloudCd = 0.9; this.giveCloud(a, Math.max(t, 1.1), b.i); }
       const pa = a.cometT > 0 ? 2 : a.giantT > 0 ? 1 : 0, pb = b.cometT > 0 ? 2 : b.giantT > 0 ? 1 : 0;
       if (pa > pb) { this.hit(b, pa === 2 ? 'tumble' : 'squash', a.i); continue; }
       if (pb > pa) { this.hit(a, pb === 2 ? 'tumble' : 'squash', b.i); continue; }
@@ -369,22 +360,12 @@ export class Race {
 
   private stepThings(dt: number) {
     const tr = this.track, L = this.L;
-    for (let i = 0; i < this.runeCd.length; i++) if (this.runeCd[i] > 0) this.runeCd[i] -= dt;
+    for (let i = 0; i < this.boxCd.length; i++) if (this.boxCd[i] > 0) this.boxCd[i] -= dt;
     for (const p of this.puddles) {
       p.ttl -= dt; p.age += dt;
       for (const r of this.racers) if (p.ttl > 0 && r.h < 0.35 && (p.age > 0.6 || r.i !== p.owner) && Math.abs(tr.delta(r.dist, p.s)) < 1.7 && Math.abs(r.x - p.x) < 1.9) { if (this.hit(r, 'spin', p.owner) || r.invT > 0) p.ttl = 0; }
     }
     this.puddles = this.puddles.filter(p => p.ttl > 0);
-    for (const w of this.waves) {
-      w.ttl -= dt; const d0 = w.dist; w.dist += 50 * dt;
-      for (const r of this.racers) {
-        if (w.hit.includes(r.i)) continue;
-        const a = tr.delta(d0, r.dist), b = tr.delta(w.dist, r.dist);
-        if (b > 0 && b < 34 && !w.warned.includes(r.i)) { w.warned.push(r.i); this.emit('wave', r.i, w.side); }
-        if (a >= -1.5 && b <= 0.5) { w.hit.push(r.i); if (r.h > 1.0 || r.x * w.side > WAVE_END * tr.hwAt(r.dist)) this.emit('dodge', r.i); else this.hit(r, 'tumble', w.owner); }
-      }
-    }
-    this.waves = this.waves.filter(w => w.ttl > 0);
     for (const m of this.moths) {
       m.ttl -= dt; m.dist += 47 * dt; m.wob += dt * 9;
       const t = m.target >= 0 ? this.racers[m.target] : null;
@@ -396,7 +377,6 @@ export class Race {
       }
     }
     this.moths = this.moths.filter(m => m.ttl > 0);
-    for (const r of this.racers) if (r.cloudT > 0) { r.cloudT -= dt; if (r.cloudT <= 0) { r.cloudT = 0; this.emit('zap', r.i); this.hit(r, 'tumble', -1); } }
     if (this.hex?.id === 'rain' && this.hex.t > 2 && (this.dropT -= dt) <= 0) {
       this.dropT = 0.42; const live = this.racers.filter(r => !r.done), r = live.length ? this.rng.pick(live) : this.racers[0], s = mod(r.dist + this.rng.range(34, 62), L), hw = tr.hwAt(s);
       if (!tr.inGap(s)) this.drops.push({ id: this.uid++, s, x: this.rng.range(-hw, hw) * 0.8, t: -1.5, kind: this.rng.int(4) });
@@ -431,5 +411,3 @@ export class Race {
     });
   }
 }
-export { BLOOM, EMBER, TIDE };
-export type { SpellId };

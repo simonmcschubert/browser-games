@@ -24,7 +24,7 @@ export class Phones extends Slots {
   private from(id: string, m: FromPhone) {
     if (typeof id !== 'string' || !m) return; if (m.k === 'rtc') return void this.answer(id, m.sdp); const now = performance.now();
     if (m.k === 'bye') { const i = this.slots.findIndex(s => s?.id === id); if (i >= 0 && this.slots[i]!.on) { this.lose(this.slots[i]!); this.version++; this.onGone(i); } return; }
-    const fresh = !this.slots.some(s => s?.id === id), i = this.place(id, now); if (i < 0) return this.to(id, { k: 'view', view: { v: 0, s: 'full', p: 0, two: true, c: '#ff4d2e', name: '', spell: '', runes: [], trial: false } });
+    const fresh = !this.slots.some(s => s?.id === id), i = this.place(id, now); if (i < 0) return this.to(id, { k: 'view', view: { v: 0, s: 'full', p: 0, two: true, c: '#ff4d2e', name: '', spell: '', trial: false } });
     const s = this.slots[i]!; if (fresh) { this.version++; this.remember(); void this.awake(); }
     if (m.k === 'i') { const old = s.b; if (this.input(s, m, now)) { this.version++; this.onBack(i); } if (s.b & ~old || Math.abs(s.x) > 0.3) this.onInput(i, s.b & ~old); this.quick(id, { k: 'echo', n: m.n }); } else if (m.k === 'm' && ACTS.includes(m.a)) { this.onInput(i, 0); this.onMenu(i, m.a); }
   }

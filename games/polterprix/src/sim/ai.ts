@@ -1,5 +1,4 @@
 import { clamp, mod } from './math.ts';
-import { spellFor } from './data.ts';
 import { hazardPose } from './track.ts';
 import { DRIFT_TURN, noInput, type Input, type Race, type Racer } from './race.ts';
 
@@ -12,11 +11,11 @@ export function drive(race: Race, r: Racer): Input {
   r.ai.wob += 1 / 60;
   let x = tr.lineAt(sa) + (r.ai.lane + Math.sin(r.ai.wob * 0.7 + r.i) * 0.12) * hw;
 
-  // Runes, pads and portals worth a small detour
+  // Surprise boxes, pads and portals worth a small detour
   let best = 1e9;
-  if (r.runes.length < 2 && race.cfg.mode !== 'trial') for (let i = 0; i < tr.f.runes.length; i++) {
-    const q = tr.f.runes[i], d = mod(q.s - s, L); if (d > 38 || d < 3 || race.runeCd[i] > 0.4) continue;
-    const c = Math.abs(q.x - r.x) + d * 0.02 + ((q.type + r.i) % 3) * 0.8; if (c < best && Math.abs(q.x - r.x) < d * 0.4) { best = c; x = q.x; }
+  if (!r.spell && race.cfg.mode !== 'trial') for (let i = 0; i < tr.f.boxes.length; i++) {
+    const q = tr.f.boxes[i], d = mod(q.s - s, L); if (d > 38 || d < 3 || race.boxCd[i] > 0.4) continue;
+    const c = Math.abs(q.x - r.x) + d * 0.02 + ((i + r.i) % 3) * 0.8; if (c < best && Math.abs(q.x - r.x) < d * 0.4) { best = c; x = q.x; }
   }
   for (const p of tr.f.pads) { const d = mod(p.s - s, L); if (d < 34 && d > 2 && Math.abs(p.x - r.x) < d * 0.35 && best > 1.5) { x = p.x; best = 1; } }
   if (r.i % 3 === 0) for (const p of tr.f.portals) { const d = mod(p.s - s, L); if (d < 55 && d > 2 && Math.abs(p.x - r.x) < d * 0.3) { x = p.x; best = 0; } }
@@ -33,9 +32,6 @@ export function drive(race: Race, r: Racer): Input {
   }
   for (const p of race.puddles) dodge(p.s, p.x, 1.2);
   for (const d of race.drops) dodge(d.s, d.x, 1.4);
-  if (r.cloudT > 0 && r.cloudCd <= 0) { const q = race.racers.filter(q => q !== r && Math.abs(q.dist - r.dist) < 14).sort((a, b) => Math.abs(a.dist - r.dist) - Math.abs(b.dist - r.dist))[0]; if (q) x = q.x; }
-  // The skilled ones know where a tidal wave lets them through.
-  if (r.ai.skill > 0.99) for (const w of race.waves) { const d = tr.delta(w.dist, r.dist); if (w.owner !== r.i && d > 0 && d < 34) x = w.side * hw * 0.55; }
   x = clamp(x, -hw + 1.8, hw - 1.8);
 
   // Steering: follow the bend, then close in on the target line
@@ -45,12 +41,11 @@ export function drive(race: Race, r: Racer): Input {
   o.steer = clamp(need / (maxTurn * (r.driftDir ? DRIFT_TURN : 1)), -1, 1);
   if (!r.driftDir && Math.abs(bend) > 1.25) o.brake = r.v > 17;
 
-  const sp = spellFor(r.runes);
+  const sp = r.spell;
   if (sp && race.time > r.ai.castAt && race.time > 3) {
-    const near = race.racers.some(q => q !== r && q.dist < r.dist && r.dist - q.dist < 16), front = r.rank > 0;
+    const near = race.racers.some(q => q !== r && q.dist < r.dist && r.dist - q.dist < 16), behind = r.rank > 0;
     const straight = Math.abs(bend) < 0.4;
-    const ok = sp === 'tea' ? near : sp === 'hotseat' || sp === 'comet' ? straight : sp === 'wave' || sp === 'moths' ? front : true;
-    if (r.runes.length < 2 && race.time < r.ai.castAt + 5 && !near) return o;
+    const ok = sp === 'tea' ? near : sp === 'comet' ? straight : sp === 'moths' ? behind : true;
     if (ok || race.time > r.ai.castAt + 7) o.cast = !r.prevCast;
   }
   return o;

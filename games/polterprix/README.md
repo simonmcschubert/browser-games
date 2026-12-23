@@ -14,6 +14,8 @@ One hand per player is enough. Two ways to steer, chosen on the title page:
 
 Steering hard through a bend starts a drift by itself, and straightening out gives a boost.
 
+Driving through a surprise box gives one of five spells, ready to cast. A player holds one at a time and drives through further boxes without taking them. What is inside fits the place in the race: mostly Spilled Tea in front, more often Comet, Moth Squad and Overgrown further back ([data.ts](src/sim/data.ts), `luck`).
+
 The furniture gallops on its own and has no brake. **Settings** has classic controls with a gas key for each player, all keys, and the picture quality.
 
 ## Code

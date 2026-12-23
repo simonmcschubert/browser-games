@@ -25,19 +25,18 @@ export interface Hazard { kind: HazardKind; s: number; x: number; amp: number; p
 export interface Ramp { s: number; len: number; h: number; x0: number; x1: number }
 export interface Gap { s0: number; s1: number }
 export interface Pad { s: number; x: number; w: number; len: number }
-export interface RuneSpot { s: number; x: number; type: number }
+export interface Box { s: number; x: number }
 export interface Portal { s: number; x: number; to: number; toX: number }
 
 export class Features {
-  ramps: Ramp[] = []; gaps: Gap[] = []; pads: Pad[] = []; runes: RuneSpot[] = []; portals: Portal[] = []; hazards: Hazard[] = [];
-  private n = 0;
+  ramps: Ramp[] = []; gaps: Gap[] = []; pads: Pad[] = []; boxes: Box[] = []; portals: Portal[] = []; hazards: Hazard[] = [];
   t: Track; constructor(t: Track) { this.t = t;}
   at(i: number, off = 0) { return mod(this.t.cmdS[i] + off, this.t.L); }
-  /** A row of runes across the road. The colours rotate so no row repeats the one before. */
-  runeRow(i: number, off = 0, count = 5, spread = 0.72) {
+  /** A row of surprise boxes across the road. */
+  boxRow(i: number, off = 0, count = 5, spread = 0.72) {
     const s = this.at(i, off), hw = this.t.hwAt(s) * spread;
-    for (let j = 0; j < count; j++) this.runes.push({ s, x: count === 1 ? 0 : lerp(-hw, hw, j / (count - 1)), type: (this.n + j) % 3 });
-    this.n += 1; return this;
+    for (let j = 0; j < count; j++) this.boxes.push({ s, x: count === 1 ? 0 : lerp(-hw, hw, j / (count - 1)) });
+    return this;
   }
   pad(i: number, off: number, x: number, w = 3.4, l = 5) { this.pads.push({ s: this.at(i, off), x, w, len: l }); return this; }
   ramp(i: number, off: number, o: Partial<Ramp> & { gap?: number } = {}) {

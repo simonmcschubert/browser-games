@@ -22,37 +22,25 @@ export const GHOSTS: GhostDef[] = [
   { id: 'grumbles', name: 'Old Grumbles', tag: 'Was asleep. Is furious', color: '#ff5449' },
 ];
 
-export const EMBER = 0, TIDE = 1, BLOOM = 2;
-export const RUNES = [
-  { name: 'Ember', color: '#ff4d2e' }, { name: 'Tide', color: '#19b5fe' }, { name: 'Bloom', color: '#a4e02a' },
-];
-export type SpellId = 'hotseat' | 'tea' | 'jar' | 'comet' | 'wave' | 'giant' | 'cloud' | 'moths' | 'quack';
-export const SPELLS: Record<SpellId, { name: string; text: string }> = {
-  hotseat: { name: 'Hot Seat', text: 'A quick burst of speed' },
-  tea: { name: 'Spilled Tea', text: 'A slippery puddle behind you' },
-  jar: { name: 'Bell Jar', text: 'A glass dome that blocks one hit' },
-  comet: { name: 'Comet', text: 'Blaze through everything' },
-  wave: { name: 'Bath Time', text: 'A tidal wave rolls ahead, open on one side' },
-  giant: { name: 'Overgrown', text: 'Become enormous and flatten rivals' },
-  cloud: { name: 'Hot Potato Cloud', text: 'A storm that jumps to whoever is touched' },
-  moths: { name: 'Moth Squad', text: 'Three burning moths hunt the racers ahead' },
-  quack: { name: 'Quackery', text: 'Turns nearby rivals into rubber ducks' },
+/** What a surprise box can hold. `does` stands next to the picture during the race, `text` in the help. */
+export type SpellId = 'tea' | 'quack' | 'giant' | 'moths' | 'comet';
+export const SPELLS: Record<SpellId, { name: string; does: string; text: string; /** How likely it is for the first and for the last racer. */ luck: [number, number] }> = {
+  tea: { name: 'Spilled Tea', does: 'Drop a puddle', text: 'Leaves a puddle behind you. Whoever drives into it spins', luck: [6, 1] },
+  quack: { name: 'Quackery', does: 'Rivals become ducks', text: 'Turns rivals close to you into slow rubber ducks', luck: [1, 1] },
+  giant: { name: 'Overgrown', does: 'Grow and squash', text: 'You become enormous and flatten whoever you touch', luck: [1, 3] },
+  moths: { name: 'Moth Squad', does: 'Hunt rivals ahead', text: 'Three burning moths chase the racers in front of you', luck: [1, 3] },
+  comet: { name: 'Comet', does: 'Speed and smash', text: 'You blaze ahead, and nothing can stop you', luck: [1, 3] },
 };
-export function spellFor(r: readonly number[]): SpellId | null {
-  if (!r.length) return null;
-  if (r.length === 1) return (['hotseat', 'tea', 'jar'] as const)[r[0]];
-  const key = [r[0], r[1]].sort().join('');
-  return ({ '00': 'comet', '11': 'wave', '22': 'giant', '01': 'cloud', '02': 'moths', '12': 'quack' } as Record<string, SpellId>)[key];
-}
+export const SPELL_IDS = Object.keys(SPELLS) as SpellId[];
 
-export type HexId = 'moon' | 'butter' | 'turbo' | 'topsy' | 'tiny' | 'runes' | 'rain' | 'dark';
+export type HexId = 'moon' | 'butter' | 'turbo' | 'topsy' | 'tiny' | 'boxes' | 'rain' | 'dark';
 export const HEXES: Record<HexId, { name: string; text: string }> = {
   moon: { name: 'Moon Boots', text: 'Gravity left the building' },
   butter: { name: 'Butter Floor', text: 'Slide more. Charge drifts twice as fast' },
   turbo: { name: 'Double Espresso', text: 'Everything is faster' },
   topsy: { name: 'Topsy-Turvy', text: 'The world hangs upside down' },
   tiny: { name: 'Doll House', text: 'Everybody shrinks' },
-  runes: { name: 'Rune Storm', text: 'Runes everywhere, and each one counts double' },
+  boxes: { name: 'Special Delivery', text: 'Surprise boxes come back at once' },
   rain: { name: 'Moving Day', text: 'Furniture falls from the sky' },
   dark: { name: 'Lights Out', text: 'Who paid the electricity bill?' },
 };

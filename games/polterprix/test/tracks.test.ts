@@ -23,7 +23,7 @@ for (const info of TRACKS) {
     assert.ok(worst > 1, at);
   });
   test(`${id} places features on the road and gaps after ramps`, () => {
-    for (const q of [...t.f.runes, ...t.f.pads]) { assert.ok(Math.abs(q.x) < t.hwAt(q.s)); assert.equal(t.inGap(q.s), false); }
+    for (const q of [...t.f.boxes, ...t.f.pads]) { assert.ok(Math.abs(q.x) < t.hwAt(q.s)); assert.equal(t.inGap(q.s), false); }
     for (const z of t.f.hazards) if (z.kind !== 'roller') assert.equal(t.inGap(z.s), false);
     for (const p of t.f.portals) assert.ok(t.delta(p.s, p.to) > 15);
     assert.equal(info.laps, 3);
