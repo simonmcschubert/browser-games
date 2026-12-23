@@ -48,7 +48,7 @@ export class Santa implements Ort {
     }
     const kuppel = new T.Mesh(new T.SphereGeometry(900, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { ...G }, vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); gl_Position = vec4(p.xy, 0., p.w); }', fragmentShader: `varying vec3 vD; ${GLSL} void main() { gl_FragColor = vec4(himmel(normalize(vD)), 1.); }` })); kuppel.frustumCulled = false; kuppel.renderOrder = -10; this.szene.add(kuppel);
     // Old friends have made themselves at home in the beard.
-    this.gast = new Wesen(w, this, m, { stamm: [{ x: 6, z: 73 }, { x: -25, z: 56 }, { x: 9, z: 36 }], maenner: () => (this.f < 0 ? 2 : 0), erlaubt: (x, z) => { const d = amWeg(x, z); return z > 12 && d > -1.5 && d < 5; } });
+    this.gast = new Wesen(w, this, m, { boden: (x, z) => this.boden(x, z), stamm: [{ x: 6, z: 73 }, { x: -25, z: 56 }, { x: 9, z: 36 }], maenner: () => (this.f < 0 ? 2 : 0), erlaubt: (x, z) => { const d = amWeg(x, z); return z > 12 && d > -1.5 && d < 5; } });
   }
   /** The jungle: curls like trees, tufts, arches over the way, and hanging hairs. Returns where one can hang on. */
   private pflanze(m: T.Object3D, mat: T.Material): Ast[] {
