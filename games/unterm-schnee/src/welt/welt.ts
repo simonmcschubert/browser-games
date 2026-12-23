@@ -36,10 +36,28 @@ export class Welt {
   constructor(canvas: HTMLCanvasElement, leicht = false) {
     this.canvas = canvas; this.leicht = leicht; this.gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); this.gl.toneMapping = T.NoToneMapping; this.gl.shadowMap.enabled = !leicht; this.gl.shadowMap.type = T.PCFShadowMap; this.q = leicht ? 0.5 : 1;
     this.schnee = new Schnee(this.px, leicht ? 900 : 5200); this.staubF = new Funken(900, this.px, { atem: false }); this.scheinF = new Funken(96, this.px, { atem: false });
-    const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: leicht ? 0 : 4 }); this.comp = new EffectComposer(this.gl, rt); this.pass = new RenderPass(new T.Scene(), this.cam); this.comp.addPass(this.pass); this.bloom = new UnrealBloomPass(new T.Vector2(4, 4), 0.42, 0.72, 0.85); this.comp.addPass(this.bloom);
+    const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: leicht ? 0 : 4 }); this.comp = new EffectComposer(this.gl, rt); this.pass = new RenderPass(new T.Scene(), this.cam); this.comp.addPass(this.pass); this.bloom = new UnrealBloomPass(new T.Vector2(4, 4), 0.42, 0.72, 0.85); // Reject broken samples before the first downsample. A single infinite
+    // texel clamped to 65504 would still flood every level of the bloom.
+    this.bloom.materialHighPassFilter.fragmentShader = `
+      uniform sampler2D tDiffuse;
+      uniform float luminosityThreshold, smoothWidth;
+      varying vec2 vUv;
+      void main() {
+        vec4 c = texture2D(tDiffuse, vUv);
+        if (any(isnan(c)) || any(isinf(c))) c = vec4(0.);
+        c = clamp(c, 0., 256.);
+        gl_FragColor = c * smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, luminance(c.rgb));
+      }`;
+    this.comp.addPass(this.bloom);
     this.ende = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uS: { value: 1 }, uT: G.uT, uSeite: { value: 1.78 } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse; uniform float uS, uT, uSeite; float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       vec3 aces(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
-      void main() { vec2 d = u - .5; float r = dot(d, d); vec3 c = vec3(texture2D(tDiffuse, u - d * r * .006).r, texture2D(tDiffuse, u).g, texture2D(tDiffuse, u + d * r * .006).b); c *= 1.7 * (1. - r * .85); c = aces(c); float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.12); c = pow(c, vec3(1. / 2.2)); c = mix(c, c * c * (3. - 2. * c), .16); c += (h(gl_FragCoord.xy + fract(uT) * 917.) - .5) * .018; gl_FragColor = vec4(c * (1. - uS), 1.); }` }); this.comp.addPass(this.ende);
+      void main() { vec2 d = u - .5; float r = dot(d, d); vec3 c = vec3(texture2D(tDiffuse, u - d * r * .006).r, texture2D(tDiffuse, u).g, texture2D(tDiffuse, u + d * r * .006).b);
+        if (any(isnan(c)) || any(isinf(c))) {
+          c = textureLod(tDiffuse, u + vec2(2., 0.) / vec2(textureSize(tDiffuse, 0)), 0.).rgb;
+          if (any(isnan(c)) || any(isinf(c))) c = vec3(0.);
+        }
+        c = clamp(c, 0., 256.);
+        c *= 1.7 * (1. - r * .85); c = aces(c); float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.12); c = pow(max(c, 0.), vec3(1. / 2.2)); c = mix(c, c * c * (3. - 2. * c), .16); c += (h(gl_FragCoord.xy + fract(uT) * 917.) - .5) * .018; gl_FragColor = vec4(c * (1. - uS), 1.); }` }); this.comp.addPass(this.ende);
   }
   /** Loads a place and builds it; the picture on the TV keeps running meanwhile. */
   async bereite(K: OrtKlasse, fort: (k: number) => void = () => {}): Promise<Ort> {

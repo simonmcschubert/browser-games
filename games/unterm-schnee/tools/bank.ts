@@ -2,8 +2,13 @@ import { Vector3 } from 'three'; import { Welt } from '../src/welt/welt.ts'; imp
 import { Fellwald } from '../src/welt/fellwald.ts'; import { fell } from './fell.ts';
 import { Ohr } from '../src/welt/ohr.ts'; import { S as S3 } from '../src/welt/ohrweg.ts';
 import { Erwachen } from '../src/welt/erwachen.ts';
+import { pruefe, messe } from './messen.ts';
 /** Test pictures without phones, server or real time. */
 (window as any).still = async (o: any) => {
+  if (o.pruefen || o.messen) {
+    let seed = 42;
+    Math.random = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296;
+  }
   const w = new Welt(document.querySelector('canvas')!) as any, a = (await w.bereite(o.fell ? Fellwald : o.erw ? Erwachen : o.ohr ? Ohr : o.herz ? Herz : o.traum ? Traum : Schneefeld)) as any; (window as any).w = w; w.betrete(a); w.schwarz = w.schwarzIst = o.schwarz ?? 0; const n = o.n ?? 4; if (o.t0) w.t = o.t0; if (o.los) w.los(); for (let i = 0; i < n; i++) w.neu('p' + i, i); const l = [...w.leute.values()];
   if (o.los && !o.traum && !o.herz && !o.erw && !o.ohr && !o.fell) { w.nr = o.nr ?? 0; for (let i = 0; i < w.nr; i++) { const s = a.sterne[i]; s.z = 'getragen'; s.k = 1; s.wer = w.leute.get('p' + (i % n)); s.wer.sterne++; } if (o.phase) w.phase = o.phase; if (o.flog) { a.flog = o.flog; a.wald.baum.front.value = o.front ?? o.flog * 0.13; for (const s of a.sterne) s.z = 'baum'; } if (o.pt) w.phaseT = o.pt; }
   if (o.bei) { l.forEach((p: any, i) => { p.x = o.bei[0] + Math.sin(i * 2.4) * (1.2 + i * 0.35); p.z = o.bei[1] + Math.cos(i * 2.4) * (1.2 + i * 0.35); }); w.mitte.set(o.bei[0], 0, o.bei[1]); }
@@ -15,5 +20,25 @@ import { Erwachen } from '../src/welt/erwachen.ts';
   if (o.q) w.q = o.q;
   if (o.erw) { const lauf = (s: number) => { for (let i = 0; i < s / 0.05; i++) w.schritt(0.05); }; if (o.auge !== undefined) { w.phaseT = 30; a.augeT = Math.max(0, o.auge - 6); lauf(Math.min(6, o.auge)); } if (o.krone !== undefined) { a.aufKrone(); a.kroneT = o.krone; lauf(3); a.plaetze.slice(0, o.an ?? 0).forEach((s: any) => { s.wer.x = s.x; s.wer.z = s.z; }); lauf(o.an ? 4 : 1); if (o.fin !== undefined) { a.finT = Math.min(o.fin, 38.5); w.phase = 'finale'; if (o.fin > 38.5) { lauf(0.4); a.finT = o.fin; } } } }
   if (o.fell) fell(w, a, l, o);
-  w.groesse(); const T = o.t ?? 2; for (let i = 0; i < T / 0.04; i++) { if (o.vor) l.forEach((p: any) => { const g = w.gier, z = a.zielOrt(), dx = z.x - p.x, dz = z.z - p.z, q = Math.hypot(dx, dz) || 1; p.ix = ((dx * Math.cos(g) + dz * Math.sin(g)) / q) * o.vor; p.iz = ((-dx * Math.sin(g) + dz * Math.cos(g)) / q) * o.vor; }); if (o.geh) l.forEach((p: any, j) => { p.ix = o.geh[0] + Math.sin(j * 3) * 0.1; p.iz = o.geh[1]; }); w.schritt(0.04); if (i % 10 === 9 && !o.ohr) a.vorher(w.gl); } const t = performance.now(); w.male(); w.gl.getContext().finish(); return { ruf: w.gl.info.render.calls, ms: Math.round(performance.now() - t), nr: w.nr, phase: w.phase, m: w.mitte.toArray().map((x: number) => +x.toFixed(1)) };
+  w.groesse(); const T = o.t ?? 2; for (let i = 0; i < T / 0.04; i++) { if (o.vor) l.forEach((p: any) => { const g = w.gier, z = a.zielOrt(), dx = z.x - p.x, dz = z.z - p.z, q = Math.hypot(dx, dz) || 1; p.ix = ((dx * Math.cos(g) + dz * Math.sin(g)) / q) * o.vor; p.iz = ((-dx * Math.sin(g) + dz * Math.cos(g)) / q) * o.vor; }); if (o.geh) l.forEach((p: any, j) => { p.ix = o.geh[0] + Math.sin(j * 3) * 0.1; p.iz = o.geh[1]; }); w.schritt(0.04); if (i % 10 === 9 && !o.ohr && !o.pruefen) a.vorher(w.gl); }
+  if (o.messen) return messe(w.gl, () => w.male(), o.messen);
+  if (o.pruefen) {
+    // A mirror can outsize a small test picture by two orders of magnitude.
+    a.szene.traverse((q: any) => {
+      const target = q.getRenderTarget?.();
+      if (q.isReflector && target.width > innerWidth) target.setSize(innerWidth, innerHeight);
+    });
+    // Observe the real pass chain without changing bloom or the screen image.
+    const draw = w.pass.render.bind(w.pass);
+    let result: ReturnType<typeof pruefe> | undefined;
+    w.pass.render = (...args: any[]) => {
+      draw(...args);
+      result = pruefe(w.gl, w.comp.readBuffer);
+    };
+    w.male();
+    w.pass.render = draw;
+    if (!result) throw new Error('No scene pass');
+    return result;
+  }
+  const t = performance.now(); w.male(); w.gl.getContext().finish(); return { ruf: w.gl.info.render.calls, ms: Math.round(performance.now() - t), nr: w.nr, phase: w.phase, m: w.mitte.toArray().map((x: number) => +x.toFixed(1)) };
 };
