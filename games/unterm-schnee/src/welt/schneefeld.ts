@@ -1,5 +1,7 @@
 import * as T from 'three';
-import { BAUM, FELL, SEE, START, STERNE, stufe, zug } from '../regeln.ts';
+import { BAUM, FELL, KREIS, SEE, START, STEINE, STERNE, stufe, zug } from '../regeln.ts';
+import { SteinRaetsel } from '../raetsel.ts';
+import { SteinZeichen } from './stueckwerk.ts';
 import { G } from './glsl.ts';
 import { Himmel } from './himmel.ts';
 import { Boden } from './boden.ts';
@@ -11,11 +13,11 @@ interface Stern { i: number; z: 'oben' | 'faellt' | 'liegt' | 'huepft' | 'getrag
 /** Place 1: the snowfield. Five stars, seven stones, one great tree. */
 export class Schneefeld implements Ort {
   static bilder = ['berge', 'eis', 'fell', 'milchstrasse', 'rinde', 'rinde-normal', 'schnee-hoehe', 'schnee-normal', 'stein', 'stein-normal', 'tanne-ast']; static modelle = ['baum', 'steine', 'tanne-1', 'tanne-2', 'tanne-3'];
-  szene = new T.Scene(); himmel: Himmel; boden: Boden; wald: Wald; sterne: Stern[]; hart: { x: number; z: number; r: number }[]; flog = 0; private w: Welt; private strahl = new Strahl(); private mond = new T.DirectionalLight('#a4bfff', 0.42); private eisT = -1; private glimm = 0; schneefall = 0.95;
+  szene = new T.Scene(); himmel: Himmel; boden: Boden; wald: Wald; sterne: Stern[]; hart: { x: number; z: number; r: number }[]; flog = 0; private w: Welt; private strahl = new Strahl(); private mond = new T.DirectionalLight('#a4bfff', 0.42); private eisT = -1; private glimm = 0; raetsel = new SteinRaetsel(STEINE); private zeichen: SteinZeichen; schneefall = 0.95;
   constructor(w: Welt, m: Record<string, T.Object3D>) {
     this.w = w; const x = w.tex; this.himmel = new Himmel(x.milchstrasse, x.berge, w.leicht ? 256 : 768); this.boden = new Boden({ sn: x['schnee-normal'], sh: x['schnee-hoehe'], eis: x.eis, fell: x.fell }); this.wald = new Wald(m, x, w.px); this.hart = this.wald.hart;
     this.mond.position.copy(G.uMond.value).multiplyScalar(120); this.mond.castShadow = !w.leicht; const s = this.mond.shadow; s.mapSize.set(2048, 2048); s.camera.near = 10; s.camera.far = 260; const b = 46; s.camera.left = s.camera.bottom = -b; s.camera.right = s.camera.top = b; s.bias = -0.0006; s.normalBias = 0.08; s.radius = 3;
-    this.szene.add(this.himmel.o, this.boden.o, this.wald.o, this.strahl.o, this.mond, this.mond.target, new T.HemisphereLight('#5f86c8', '#141c2c', 0.13));
+    this.zeichen = new SteinZeichen(this.wald.steine); this.szene.add(this.zeichen.o, this.himmel.o, this.boden.o, this.wald.o, this.strahl.o, this.mond, this.mond.target, new T.HemisphereLight('#5f86c8', '#141c2c', 0.13));
     this.wald.onKugel = (nr, kx, kz) => { if (Math.hypot(kx - w.mitte.x, kz - w.mitte.z) < 40) w.on('kugel', nr, null, kx); }; this.wald.onStein = (i) => w.on('stein', i); this.wald.onSchnee = (a, c) => this.rieseln(a, c);
     this.sterne = STERNE.map((o, i) => ({ i, z: 'oben', p: V(o.x, 60, o.z), v: V(), n: V(o.x, 0, o.z), t: 0, wer: null, huepf: 0, k: 0 }));
   }
@@ -28,10 +30,15 @@ export class Schneefeld implements Ort {
   schlaeft(p: Person) { for (const s of this.sterne) if (s.wer === p && s.z === 'getragen') this.falleRunter(s); }
   vorher(gl: T.WebGLRenderer) { this.himmel.zeichne(gl, this.w.t); this.boden.zeichne(gl); }
   schritt(dt: number, wach: Person[]) {
-    G.uOrt.value = 0; G.uZug.value = zug(this.w.t) * this.w.tiefe; if (this.w.phase !== 'lobby') this.geschichte(dt, wach); const lampen = [...this.w.leute.values()]; this.wald.schritt(dt, this.w.t, this.w.phase === 'lobby' ? [] : wach.map((p) => ({ x: p.x, z: p.z, c: p.farbe })), this.w.nr === 2 && this.w.phase === 'reise'); this.boden.leute(lampen); this.boden.leuchte(this.wald.lichter()); this.boden.fellAn.value *= Math.exp(-dt * 1.1);
+    G.uOrt.value = 0; G.uZug.value = zug(this.w.t) * this.w.tiefe; if (this.w.phase !== 'lobby') this.geschichte(dt, wach); const lampen = [...this.w.leute.values()]; this.wald.schritt(dt, this.w.t, this.w.phase === 'lobby' ? [] : wach.map((p) => ({ x: p.x, z: p.z, c: p.farbe }))); this.steinkreis(dt, wach); this.boden.leute(lampen); this.boden.leuchte(this.wald.lichter()); this.boden.fellAn.value *= Math.exp(-dt * 1.1);
     // The light under the ice: something huge swims below, first far, then right under the group.
     const e = this.boden.eisLicht; if (this.eisT >= 0) { this.eisT += dt; const k = this.eisT / 15, a = k * 5.2 + 0.6, r = 15 * (1 - k * 0.75); e.set(SEE.x + Math.cos(a) * r, SEE.z + Math.sin(a) * r, 5.4, Math.sin(Math.min(1, k) * Math.PI) * 1.5); if (k >= 1) { this.eisT = -1; e.w = 0; } }
   }
+  /** The stone circle: every phone knows one sign, the stones wake in their order. */
+  private steinkreis(dt: number, wach: Person[]) {
+    const w = this.w, offen = w.nr === 2 && w.phase === 'reise', r = this.raetsel; if (offen) { const e = r.schritt(dt, wach, wach.some((p) => Math.hypot(p.x - KREIS.x, p.z - KREIS.z) < KREIS.r + 5)); if (e.wacht !== undefined) { const q = this.wald.steine[e.wacht]; this.wald.weckeStein(e.wacht); w.blitz(V(q.x, q.y + 1.8, q.z), 40, GOLD, 2.5); w.ruhe = 0; } if (e.falsch !== undefined) { const q = this.wald.steine[e.falsch]; this.zeichen.flacker(e.falsch); w.on('steinFalsch', e.falsch, null, q.x); } } this.zeichen.schritt(dt, w, r, offen, wach);
+  }
+  stueck(p: Person) { const w = this.w, z = w.nr === 2 && w.phase === 'reise' && Math.hypot(w.mitte.x - KREIS.x, w.mitte.z - KREIS.z) < KREIS.r + 16 ? this.raetsel.zeichen(p.id) : null; return z ? { z: [z.stein, z.nr] as [number, number] } : null; }
   lichter(setz: Setz, schein: (p: T.Vector3, c: T.Color, k: number, r: number) => void) {
     const st = Math.min(1, 1.6 / Math.max(1, this.sterne.filter((s) => s.z === 'getragen').length));
     for (const s of this.sterne) { if (s.z === 'oben' || s.z === 'baum') continue; const pu = 0.88 + 0.12 * Math.sin(this.w.t * 3 + s.i); setz(s.p, GOLD, s.k * pu * (s.z === 'getragen' ? 0.6 * st : 2.4), null); schein(s.p, GOLD, s.k * pu * 1.6, s.z === 'faellt' || s.z === 'fliegt' ? 5 : s.z === 'getragen' ? 1.1 : 2.4); if (s.z !== 'getragen') schein(s.p, WARM, s.k * 0.16, 16); }
@@ -76,5 +83,5 @@ export class Schneefeld implements Ort {
     G.uFrei.value.set(M.x, M.y + 1.1, M.z, this.w.phase === 'finale' ? 0 : Math.min(9, 2.6 + this.w.weit)); const s = 68 / 2048 * 4, tx = Math.round((M.x + fx * 12) / s) * s, tz = Math.round((M.z + fz * 12) / s) * s; this.mond.target.position.set(tx, M.y, tz); this.mond.position.copy(this.mond.target.position).addScaledVector(G.uMond.value, 120);
   }
   /** Skips to the next thing, for testing. */
-  weiter() { if (this.w.phase === 'lobby') { this.w.los(); return; } const s = this.sterne[this.w.nr], w = this.w.wach(); if (this.w.phase === 'reise' && s) { if (this.w.nr === 2) this.wald.steine.forEach((q, i) => { if (!q.ziel) { q.ziel = 1; this.w.on('stein', i); } }); s.huepf = 9; if (s.z === 'oben') { s.z = 'liegt'; s.k = 1; } w.forEach((p, i) => { p.x = s.n.x + Math.sin(i * 1.3) * 1.2; p.z = s.n.z + 1 + i * 0.4; }); } else if (this.w.phase === 'baum') w.forEach((p, i) => { p.x = BAUM.x + (i - w.length / 2) * 1.6; p.z = BAUM.z + 13; }); this.w.mitte.set(w[0]?.x ?? 0, 0, w[0]?.z ?? 0); }
+  weiter() { if (this.w.phase === 'lobby') { this.w.los(); return; } const s = this.sterne[this.w.nr], w = this.w.wach(); if (this.w.phase === 'reise' && s) { if (this.w.nr === 2) { this.raetsel.dran = 7; this.wald.steine.forEach((_, i) => this.wald.weckeStein(i)); }; s.huepf = 9; if (s.z === 'oben') { s.z = 'liegt'; s.k = 1; } w.forEach((p, i) => { p.x = s.n.x + Math.sin(i * 1.3) * 1.2; p.z = s.n.z + 1 + i * 0.4; }); } else if (this.w.phase === 'baum') w.forEach((p, i) => { p.x = BAUM.x + (i - w.length / 2) * 1.6; p.z = BAUM.z + 13; }); this.w.mitte.set(w[0]?.x ?? 0, 0, w[0]?.z ?? 0); }
 }

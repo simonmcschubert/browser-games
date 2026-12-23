@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { stufe, zug } from '../regeln.ts';
+import { stufe, zug, FARBEN, type VomHandy } from '../regeln.ts';
+import { Gleichklang } from '../raetsel.ts';
 import { G, GLSL, GLSLV, stoff } from './glsl.ts';
 import { HALLE, HEB, KIPP, KNOCHEN, MOND, MOND_R, PHI_ENDE, PI, PSI0, R0, S, STEIG, WINDEN, bei, breite, flach, hochBei, huegel, klemm, mulde, richtung, spirale, suche, tief, weite } from './ohrweg.ts';
 import { V, misch, type Ort, type Person, type Schein, type Setz, type Welt } from './welt.ts';
@@ -255,7 +256,7 @@ export class Ohr implements Ort {
   get zust() { return [...this.klaenge.map((k) => ({ z: k.wach ? 'wach' : 'still' })), ...this.beine.map((b) => ({ z: b.z }))]; }
   /** The next thing to do, as a distance on the way. */
   private ziel(): number { if (!this.klaenge[0].wach) return S.wind; if (!this.klaenge[1].wach) { const g = this.glocken.filter((q) => q.z === 'still').sort((a, b) => Math.abs(a.s - this.sg) - Math.abs(b.s - this.sg))[0]; return g ? g.s : S.glocken + 8; } const b = this.beine.find((q) => q.z !== 'ruht'); if (b) return b.s + 8; if (!this.klaenge[2].wach) return S.drueben + 7; return S.ende; }
-  zielOrt() { const z = this.ziel(); if (Math.abs(z - this.sg) > 9) return this.punkt(klemm(0, S.ende, this.sg + Math.sign(z - this.sg) * 8), 0); if (!this.klaenge[0].wach) return this.punkt(S.wind, 2); if (!this.klaenge[1].wach) { const g = this.glocken.find((q) => q.z === 'still' && q.s === z); if (g) return g.p.clone(); } return this.punkt(z, 0); }
+  zielOrt() { const z = this.ziel(), vorn = Math.max(this.sg, ...this.w.wach().map((p) => this.wo.get(p) ?? 0)); if (Math.abs(z - vorn) > 9) return this.punkt(klemm(0, S.ende, vorn + Math.sign(z - vorn) * 8), 0); if (!this.klaenge[0].wach) return this.punkt(S.wind, 2); if (!this.klaenge[1].wach) { const g = this.glocken.find((q) => q.z === 'still' && q.s === z); if (g) return g.p.clone(); } return this.punkt(z, 0); }
 
   schritt(dt: number, wach: Person[]) {
     const w = this.w, puls = zug(w.t); this.blick = Math.max(0, this.blick - dt); if (wach.length) { let s = 0; for (const p of wach) s += this.wo.get(p) ?? suche(p.x, p.z).s; s /= wach.length; this.sg += (s - this.sg) * Math.min(1, dt * 2.2); } else this.sg = klemm(this.sMin, this.sMax, this.sg);
@@ -268,7 +269,7 @@ export class Ohr implements Ort {
     if ((this.fernT -= dt) < 0 && this.flug < 0) { this.fernT = 13 + Math.random() * 6; const a = this.offen ? [0, 1, 2][Math.floor(Math.random() * 3)] : Math.random() < 0.6 ? 0 : 1; this.welle(a, Math.max(-6, sg - 42), 0.62, 15, 105); this.ton(TON.fern + a); }
     if (this.flug < 0) { const soll = Math.max(this.front.value, sg + 9); this.front.value += (soll - this.front.value) * Math.min(1, dt * 1.6); if (this.offen && !this.klaenge[1].wach) this.front.value = Math.max(this.front.value, S.iris); }
     this.wind(wach); this.laeuten(dt, wach); this.bruecke(dt, wach); this.eulenlicht(wach); this.imSaal(dt, wach); if (this.flug >= 0) this.fliege(dt);
-    this.irisZu += ((this.offen ? 1 : 0) - this.irisZu) * Math.min(1, dt * 0.55); this.iris.value = this.irisZu;
+    this.irisZu += ((this.offen ? 1 : this.gleich.mal * 0.2) - this.irisZu) * Math.min(1, dt * 0.55); this.iris.value = this.irisZu;
     const z = this.ziel(); if (this.flug < 0 && Math.abs(z - sg) > 4) w.weise(this.punkt(klemm(0, S.ende, sg + Math.sign(z - sg) * 9), 0), stufe(5, 20, w.ruhe), dt);
   }
   private irisZu = 0;
@@ -278,9 +279,17 @@ export class Ohr implements Ort {
   private laeuten(dt: number, wach: Person[]) {
     const w = this.w; for (const g of this.glocken) { g.t += dt; if (g.z === 'still') { const d = Math.min(99, ...wach.map((p) => Math.hypot(p.x - g.p.x, p.z - g.p.z))); g.nah += (1 - stufe(2, 9, d) - g.nah) * Math.min(1, dt * 3); if (d < 1.7) { g.z = 'fliegt'; g.t = 0; w.ruhe = 0; const i = this.glocken.filter((q) => q.z !== 'still').length; this.ton(TON.glocke + i - 1, g.p.x); this.ring(g.p, GLOCKE, 1.7); w.blitz(g.p, 40, GLOCKE, 2.5); } } else if (g.z === 'fliegt') { const z = this.klaenge[1].p, a = w.t * 1.7 + this.glocken.indexOf(g) * 1.257, r = misch(1.6, 0.3, stufe(4, 7, g.t)), d = V(z.x + Math.sin(a) * r, z.y + Math.cos(a * 1.3) * 0.6, z.z + Math.cos(a) * r).sub(g.p); g.p.addScaledVector(d, Math.min(1, dt * (0.5 + g.t * 0.5))); if (Math.random() < dt * 20) w.funke(g.p, V(0, 0.2, 0), GLOCKE, 1.6, 0.08, 0.8); } }
     const da = this.glocken.filter((g) => g.z === 'fliegt' && g.t > 1.6).length, k = this.klaenge[1]; if (!k.wach) { k.hell = da * 0.16; if (da === 5 || (da >= 4 && w.phaseT > 240)) { k.wach = true; k.t = 0; k.hell = 1; for (const g of this.glocken) g.z = 'da'; w.ruhe = 0; this.ton(TON.glocken, k.p.x); this.ring(k.p, GLOCKE, 2.2); this.welle(1, S.glocken - 14, 1.5, 13, 120); w.blitz(k.p, 110, GLOCKE, 6); this.blick = 6; this.offenT = w.t + 2.6; } }
-    if (!this.offen && this.offenT > 0 && w.t > this.offenT) { this.offen = true; this.ton(TON.faden); this.ton(TON.eule); this.fernT = 9; }
+    this.ringen(dt, wach);
   }
-  private offenT = -1;
+  private offenT = -1; gleich = new Gleichklang(); private schlagen = 0;
+  /** All five bells are found: now every phone is a bell, and the iris listens for all of them at the same moment. */
+  get ringt() { return !this.offen && this.offenT > 0 && this.w.t > this.offenT; }
+  private ringen(dt: number, wach: Person[]) {
+    const w = this.w, g = this.gleich, k = this.klaenge[1]; if (!this.ringt) return; const da = g.schritt(dt, wach.map((p) => p.id)), t = g.takt; if (t > 0.9 && this.schlagen < 0.5) this.ring(k.p, GLOCKE, 0.9); this.schlagen = t; k.hell = 1 + t * 1.6; if (!da) return;
+    this.ton(TON.glocken, k.p.x); this.ring(k.p, GLOCKE, 2.4); this.welle(1, this.sg - 6, 1.6, 15, 90); w.blitz(k.p, 90, GLOCKE, 6); this.blick = 4; w.ruhe = 0; if (g.fertig) { this.offen = true; this.ton(TON.faden); this.ton(TON.eule); this.fernT = 9; k.hell = 1; }
+  }
+  stueck(p: Person) { return this.ringt ? { b: 'glocke' as const, c: FARBEN[p.nr], g: [{ i: 0, c: FARBEN[p.nr], s: 1 - (p.nr % 5) * 0.16, ruft: this.gleich.takt > 0.4 }] } : null; }
+  vom(p: Person, m: VomHandy) { if (m.k !== 'laeut' || !this.ringt) return; if (this.gleich.laeute(p.id) === 'dumpf') { this.w.on('dumpf', p.nr, p, p.x); return; } const o = p.w.licht.clone(); this.ton(TON.glocke + (p.nr % 5), p.x); this.ring(o, p.farbe, 1.5); this.w.blitz(o, 14, p.farbe, 1.6); }
   private stelleBein(b: Bein) { b.o.rotation.x = b.a; const ruhig = b.z === 'ruht' ? 0.4 : 1; b.o.position.y = HEB + Math.sin(this.w.t * 0.6 + b.s) * 0.05 * ruhig; b.o.rotation.z = Math.sin(this.w.t * 0.43 + b.s) * 0.008; }
   /** Each sculpture tips when the group has walked past its middle, and then its far end lies at the next one. */
   private bruecke(dt: number, wach: Person[]) {

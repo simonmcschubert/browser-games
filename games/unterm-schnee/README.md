@@ -14,10 +14,18 @@ The source folder still has the working title `unterm-schnee` (`folder` in games
 
 All six places are playable, about five minutes each. Each leads straight into the next. The full journey takes about 30 minutes: snowfield, fur forest, the ear, the dreams, the heart, the awakening.
 
+## Puzzles: everybody holds one piece
+
+In places 1, 3, 4 and 5 the TV shows a riddle and every phone shows one piece of it that nobody else sees. The group gets on by talking. The rules of all four are pure functions with tests in [raetsel.ts](src/raetsel.ts); [stueckwerk.ts](src/welt/stueckwerk.ts) draws them on the TV, [stueck.ts](src/stueck.ts) on the phone, with nothing but a 2D canvas.
+
+- A place answers `stueck(p)` with what the phone of a traveller shows right now, and gets taps and turns in `vom(p, m)`. tv.ts asks every 120 ms and sends only changes.
+- Nobody loses and nothing gets stuck. One person alone holds all pieces, one after the other or side by side. Pieces of a sleeping phone move on, a latecomer takes one from somebody who has several, whoever does nothing is no longer waited for, and at last each puzzle solves itself.
+- There is no text. Help comes as light: the next stone glimmers, the next bell glows, the sound beats time.
+
 ## Place 1, the snowfield
 
 - Five stars fall one after the other: near the start, in the fir grove, in the stone circle, on the lake, in the tall grass. Whoever touches a star carries it, on the TV and on the phone.
-- The stone circle's star falls only when lanterns have woken all seven stones. The star in the grass hops away twice.
+- The stone circle's star falls only when all seven stones are awake. Each stone carries a sign that shows when a lantern is near. Each phone shows one sign and dots for its turn. A stone wakes when the owner of its sign stands there and it is its turn, otherwise it only flares. If it is the turn of somebody who has not walked for 20 seconds, their signs move to the others. After 30 seconds the next stone glimmers from afar, after 60 seconds anybody can wake it, after 100 seconds it wakes by itself. The star in the grass hops away twice.
 - When at least 60 % of the group is near the great tree, the stars fly into it and it lights up.
 - Drifting sparks point the way when nothing happens for a while. Glass baubles light up near a lantern and take on some of its color.
 - The land rises and falls with a breath of nine seconds. This is the first hint of the secret.
@@ -35,7 +43,8 @@ All six places are playable, about five minutes each. Each leads straight into t
 ## Place 3, the ear
 
 - A passage grown like a shell, 330 metres of mother-of-pearl. Every sound from outside (wind, bells, an owl) runs through it as a wave of light; fibres and walls answer.
-- A sleeping sound is a knot of light. Touching the wind wakes it, and it flies ahead of the group. Five small bells hide in the meadow of fibres; together they become the second sound and open the iris.
+- A sleeping sound is a knot of light. Touching the wind wakes it, and it flies ahead of the group. Five small bells hide in the meadow of fibres; together they become the second sound.
+- Then every phone is a bell. When all ring at the same moment, the iris opens a little; the third time it opens fully. Hurried taps are muffled. After 12 seconds the sound beats time, after 20 and 40 seconds less precision is enough. Whoever has not tapped for 15 seconds is not waited for.
 - Three sculptures of ivory hang over an abyss. Each one tips when everybody has walked past its middle (after 26 seconds, 60 % of the group is enough), and then its far end touches the next one. The owl waits on the other side.
 - The spiral hall: a path winds up around a moon in which whales swim. When 60 % of the group stands at the moon, waves climb the shell, at second 22 all of it shines, and everybody sinks through the skin of the moon into the dreams.
 - Christmas grows here too: old golden bells, glass baubles with frost, garlands of sleigh bells, lights in cups of ice that the passing sound lights up (`bauFest` in [ohr.ts](src/welt/ohr.ts)). A sleigh passes far away now and then.
@@ -45,7 +54,8 @@ All six places are playable, about five minutes each. Each leads straight into t
 ## Place 4, the dreams
 
 - An endless mirror of water. A town hangs upside down from the clouds, three sleeping whales carry dark lanterns, bells ring when somebody stands below.
-- Touching a lantern wakes its whale. It swims up to the town and lights a third of the windows.
+- A carol wakes the first two whales: the two halves of the first line of “Silent Night”. Bells hang in a bow around the whale, with rings of light on the water below. Whoever stands in a ring is that bell and rings it with a tap. Lights in the sky show the melody, high notes high, in the colors of the bells. Wrong notes do no harm. Bells that nobody can reach are also on the phones of those who stand. After 6 seconds the next bell glows, after 14 seconds it rings by itself.
+- A whale that is awake swims up to the town and lights a third of the windows.
 - The third whale flees off the edge of the TV and swims across the phones, one after the other. Whoever touches it there brings it back. After three rounds it comes back by itself.
 - When the town is lit, light appears under the water. When at least 60 % of the group stands there, the great whale rises below them, the world rolls over, and everybody glides above the town.
 
@@ -54,7 +64,7 @@ All six places are playable, about five minutes each. Each leads straight into t
 - A frozen hall inside the sleeper, 90 metres high. In the middle hangs a furnace shaped like a heart, nearly out.
 - Three coals as big as houses wait in chapels: right, left, behind the heart. Lanterns thaw a coal, the more the faster. A glowing coal rolls to the hearth as long as at least half of the group walks with it.
 - Each coal wakes a third of the pipes and three stained glass windows. The windows tell the journey.
-- Then every traveller finds a circle of light in their own color. When all stand in theirs (after a minute, half is enough), the heart ignites, the phones beat with it, and warm air carries everybody up.
+- Then every traveller finds a circle of light in their own color. In it the phone becomes one ring of a great round window that hovers in front of the heart: three rings, or one for each player if there are more. A finger turns the ring until it fits the picture, then it locks. A ring that nobody turns for 40 seconds finds its place by itself. When the window is whole, the heart ignites, the phones beat with it, and warm air carries everybody up.
 
 ## Place 6, the awakening
 
@@ -72,7 +82,7 @@ All six places are playable, about five minutes each. Each leads straight into t
 - One file in `src/welt/` with a class that implements `Ort` from [welt.ts](src/welt/welt.ts); [herz.ts](src/welt/herz.ts) is the best example. It owns its scene, story and camera (`stelle`), and lists the pictures and models it needs. `start()` sets every shared uniform it depends on, because the place before may have changed it.
 - `G.uOrt` tells the shaders where the group is (0 snowfield, 3 ear, 4 dreams, 5 heart, 6 awakening, 2 forest). `himmelWeich`, `himmel` and `nebel` in [glsl.ts](src/welt/glsl.ts) have one branch per place for its light and mist.
 - `REISE` in [tv.ts](src/tv.ts) holds the order and which sounds belong to a place; `klangbild` mixes its loops. When a place is over it sets `schwarz`, then calls `on('ende')`.
-- Every place needs: `weiter()` for the N key, `zielOrt()` for the simulated phones, scenes in tools/bilder.json, a way forward for one person alone, and one when a phone falls asleep.
+- Every place needs: `weiter()` for the N key, `zielOrt()` for the simulated phones, scenes in tools/bilder.json, a way forward for one person alone, and one when a phone falls asleep. Simulated phones also need `stationen` when everybody has to be somewhere else.
 
 ## Code
 
@@ -98,7 +108,7 @@ HDR=1 node games/unterm-schnee/tools/bilder.mjs /tmp/hdr . 240              # fa
 MESSEN=5 node games/unterm-schnee/tools/bilder.mjs /tmp/perf 'h3b|2-gehen' 480  # median warm frame, all passes, one scene at a time
 node games/unterm-schnee/tools/roh.mjs /tmp/raw                              # takes over raw pictures, models and sounds
 node games/unterm-schnee/tools/irren.mjs /tmp/stray 20                       # place 2 with 1, 3 and 8 people who wander off: 20 games by the real rules, 4 seconds each
-node games/unterm-schnee/tools/spielen.mjs http://localhost:8787 /tmp/play 3 4  # plays everything with 3 simulated phones at 4x speed; ORT=4 starts at the dreams
+node games/unterm-schnee/tools/spielen.mjs http://localhost:8787 /tmp/play 3 4  # plays everything with 3 simulated phones at 4x speed; ORT=4 starts at the dreams; it solves the puzzles, FAUL=3 leaves the first three phones untouched, KLEIN=1 is faster and takes no pictures
 ```
 
 HDR and MESSEN seed the random numbers for comparisons. HDR counts affected RGB pixels in the resolved half-float scene, with mirrors capped at the test picture size. MESSEN uses the regular mirrors and reports draw calls, triangles, allocated textures and milliseconds. Compare the same camera and width on an equally busy machine. Software times do not predict the TV frame rate.
