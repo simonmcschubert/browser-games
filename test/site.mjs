@@ -69,11 +69,14 @@ await Promise.all([
     await page.keyboard.press('Enter'); await page.waitForTimeout(700); ok(await mode() !== title && await page.evaluate(() => game.game.elapsed > 0), 'a battle runs');
     await page.keyboard.press('Escape'); await page.waitForTimeout(200); await page.evaluate(() => { game._action('quit'); game._action('quit'); }); await quit(page, ok);
   }),
-  open('unterm-schnee', 'unterm-schnee/?leicht&test=4', async (page, ok) => {
+  open('lanternfall', 'lanternfall/?leicht&test=4', async (page, ok) => {
     await page.click('#los'); await page.waitForFunction(() => spiel.code && document.querySelector('#tor.weg')); ok(true, 'the TV opens a room');
-    const phone = await page.context().newPage(); await phone.setViewportSize({ width: 390, height: 760 }); await phone.goto(url + 'unterm-schnee/handy#' + await page.evaluate(() => spiel.code)); await phone.click('#rein'); await phone.waitForSelector('body.drin'); ok(true, 'a phone joins');
+    const phone = await page.context().newPage(); await phone.setViewportSize({ width: 390, height: 760 }); await phone.goto(url + 'lanternfall/handy#' + await page.evaluate(() => spiel.code)); await phone.click('#rein'); await phone.waitForSelector('body.drin'); ok(true, 'a phone joins');
     await phone.click('#rein'); await page.waitForFunction(() => spiel.welt.phase === 'reise'); const place = () => page.evaluate(() => [...spiel.welt.leute.values()][0].z), before = await place();
     await phone.mouse.move(195, 420); await phone.mouse.down(); await phone.mouse.move(195, 360); await page.waitForFunction(z => [...spiel.welt.leute.values()][0].z < z - 2, before); ok(true, 'the phone steers');
+    const time = () => page.evaluate(() => spiel.welt.t); await page.keyboard.press('Space'); await phone.waitForSelector('body.pause'); const stop = await time(), text = await page.locator('#pause').innerText(); await page.waitForTimeout(700); ok(await time() === stop && /Paused/.test(text), 'Space pauses');
+    await page.keyboard.press('Space'); await phone.waitForSelector('body:not(.pause)'); await page.waitForFunction(t => spiel.welt.t > t, stop); ok(true, 'Space goes on');
+    await phone.goto(url + 'unterm-schnee/handy#ABCD'); ok(phone.url() === url + 'lanternfall/handy#ABCD', 'the old address leads to the new one'); await page.keyboard.press('Escape'); await page.waitForSelector('#los:enabled'); ok(await page.evaluate(() => !location.search), 'Esc exits to the start page'); await page.keyboard.press('Escape'); await quit(page, ok);
   }),
 ]);
 await browser.close(); if (server) process.kill(-server.pid);
