@@ -102,7 +102,6 @@ export class Sound {
       case 'lap': [523, 784].forEach((f, i) => this.tone(f, 0.18, { type: 'square', v: 0.09, ...T(i * 0.1) })); break;
       case 'final': [523, 523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.16, { type: 'square', v: 0.11, ...T(i * 0.09) })); break;
       case 'finish': [523, 659, 784, 1046, 1318].forEach((f, i) => { this.tone(f, 0.4, { type: 'square', v: 0.1, ...T(i * 0.11) }); this.tone(f / 2, 0.4, { type: 'triangle', v: 0.18, ...T(i * 0.11) }); }); break;
-      case 'candle': this.tone(784, 0.3, { type: 'triangle', v: 0.2, ...p }); this.tone(1175, 0.5, { type: 'triangle', v: 0.16, ...T(0.08) }); break;
       case 'up': this.tone(700, 0.07, { type: 'triangle', v: 0.1, to: 940, ...p }); break;
       case 'dodge': this.tone(1400, 0.16, { v: 0.14, to: 2000, ...p }); break;
     }

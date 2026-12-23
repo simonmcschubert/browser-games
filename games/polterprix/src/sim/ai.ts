@@ -34,7 +34,6 @@ export function drive(race: Race, r: Racer): Input {
   for (const p of race.puddles) dodge(p.s, p.x, 1.2);
   for (const d of race.drops) dodge(d.s, d.x, 1.4);
   if (r.cloudT > 0 && r.cloudCd <= 0) { const q = race.racers.filter(q => q !== r && Math.abs(q.dist - r.dist) < 14).sort((a, b) => Math.abs(a.dist - r.dist) - Math.abs(b.dist - r.dist))[0]; if (q) x = q.x; }
-  if (race.candle && !race.candle.free && race.candle.holder !== r.i) { const h = race.racers[race.candle.holder], d = h.dist - r.dist; if (d > -2 && d < 16) x = h.x; if (d < -14) o.brake = r.v > 14; }
   x = clamp(x, -hw + 1.8, hw - 1.8);
 
   // Steering: follow the bend, then close in on the target line

@@ -18,7 +18,7 @@ import { h, print } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
 import { CUPS, Pause, Podium, Results, Title, type Screen } from './ui/screens.ts';
 
-export interface Plan { players: number; mode: 'race' | 'cup' | 'trial' | 'candle'; cls: number; hexes: boolean; bots: boolean; last: string }
+export interface Plan { players: number; mode: 'race' | 'cup' | 'trial'; cls: number; hexes: boolean; bots: boolean; last: string }
 interface Cup { id: string; tracks: string[]; i: number; points: number[]; entries: Entry[]; last?: number[]; showTotal: boolean }
 type State = 'menu' | 'stage' | 'intro' | 'race' | 'paused' | 'results' | 'podium';
 const INTRO = 5.1, RUN_HZ = 12;
@@ -65,7 +65,7 @@ export class Game {
   restart() { this.begin(this.trackId, this.cup ? this.cup.entries : this.race!.cfg.entries); }
   private begin(id: string, e: Entry[]) {
     this.show(null); this.cut(() => {
-      this.leave(); this.stageOff(); const mode: Mode = this.plan.mode === 'trial' ? 'trial' : this.plan.mode === 'candle' ? 'candle' : 'race'; if (mode === 'trial' && this.plan.players === 2) e = e.slice(0, 2); this.build(id, mode, e, this.plan.players); this.note = ''; const T = TRACKS.find(t => t.id === id)!; if (mode === 'trial' && this.plan.players === 1) this.ghost(id);
+      this.leave(); this.stageOff(); const mode: Mode = this.plan.mode === 'trial' ? 'trial' : 'race'; if (mode === 'trial' && this.plan.players === 2) e = e.slice(0, 2); this.build(id, mode, e, this.plan.players); this.note = ''; const T = TRACKS.find(t => t.id === id)!; if (mode === 'trial' && this.plan.players === 1) this.ghost(id);
       this.intro = h('div', { cls: 'intro' }, print(T.name), h('p', null, this.cup ? `${CUPS.find(c => c.id === this.cup!.id)!.name}, race ${this.cup.i + 1} of ${this.cup.tracks.length}` : T.tag)); this.ui.append(this.intro); this.state = 'intro'; this.t = 0; sound.music(id); this.renderer.compile(this.view!.world.scene, this.view!.cams[0].cam);
     });
   }
@@ -133,8 +133,8 @@ export class Game {
   }
   private finish() {
     const race = this.race!, res = race.results(), hum = res.filter(r => r.racer.isHuman), multi = race.racers.length > 1; this.state = 'results'; save.stats.races++; const w = res[0].racer; this.note = '';
-    if (multi && w.isHuman) { if (race.cfg.mode !== 'candle' && race.racers.length > 2) { this.feat('FIRST_WIN'); if (race.cfg.cls === 2) this.feat('UNHINGED'); if (!this.hits[w.e.human]) this.feat('CLEAN'); } } if (hum.length > 1) { const a = hum[0].racer.e.human; save.stats.wins[a]++; this.note = `Player ${a + 1} wins the duel. All-time score ${save.stats.wins[0]} : ${save.stats.wins[1]}`; }
-    if (race.cfg.mode !== 'candle') for (const r of hum) { if (r.dnf) continue; const k = this.trackId + race.cfg.cls, b = save.best[k]; if (race.cfg.mode !== 'trial') continue; if (!b || r.time < b.time) { save.best[k] = { time: r.time, lap: Math.min(r.best, b?.lap ?? 1e9), ghost: r.racer.e.ghost, ride: r.racer.e.ride, run: this.rec[r.racer.e.human] }; this.note = b ? `New record, ${(b.time - r.time).toFixed(2)} s faster!` : 'First time on the board. Your ghost will race you next time.'; if (b) this.feat('GHOST'); } else if (!this.note) this.note = `The record stays at ${(b.time).toFixed(2)} s.`; }
+    if (multi && w.isHuman) { if (race.racers.length > 2) { this.feat('FIRST_WIN'); if (race.cfg.cls === 2) this.feat('UNHINGED'); if (!this.hits[w.e.human]) this.feat('CLEAN'); } } if (hum.length > 1) { const a = hum[0].racer.e.human; save.stats.wins[a]++; this.note = `Player ${a + 1} wins the duel. All-time score ${save.stats.wins[0]} : ${save.stats.wins[1]}`; }
+    if (race.cfg.mode === 'trial') for (const r of hum) { if (r.dnf) continue; const k = this.trackId + race.cfg.cls, b = save.best[k]; if (!b || r.time < b.time) { save.best[k] = { time: r.time, lap: Math.min(r.best, b?.lap ?? 1e9), ghost: r.racer.e.ghost, ride: r.racer.e.ride, run: this.rec[r.racer.e.human] }; this.note = b ? `New record, ${(b.time - r.time).toFixed(2)} s faster!` : 'First time on the board. Your ghost will race you next time.'; if (b) this.feat('GHOST'); } else if (!this.note) this.note = `The record stays at ${(b.time).toFixed(2)} s.`; }
     if (this.cup) { this.cup.last = []; res.forEach((r, i) => { this.cup!.points[r.racer.i] += POINTS[i] ?? 0; this.cup!.last![r.racer.i] = i; }); if (this.cup.i === this.cup.tracks.length - 1 && this.cup.entries.length > 2) { const b = this.standings().findIndex(q => q.e.human >= 0) + 1, k = this.cup.id + this.plan.cls; if (!save.cups[k] || b < save.cups[k]) save.cups[k] = b; if (b === 1) this.feat('CUP_' + this.cup.id.toUpperCase()); } }
     persist(); this.leave(); sound.music('menu'); this.show(new Results(this));
   }

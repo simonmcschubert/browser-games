@@ -10,7 +10,7 @@ const games = JSON.parse(readFileSync('games.json', 'utf8'));
 const digest = (data, how = 'hex') => createHash('sha256').update(data).digest(how);
 const used = new Set(['@fontsource/figtree']); // packages whose notices belong on the site
 
-// Names in assets/ change with their content, so browsers can keep the files forever.
+// Names in assets/ change with their content, so a file never gets stale.
 function save(folder, name, data) {
   const ext = extname(name), file = `assets/${basename(name, ext)}-${digest(data).slice(0, 8)}${ext}`;
   mkdirSync(`dist/${folder}/assets`, { recursive: true });
@@ -70,8 +70,10 @@ async function home() {
   writeFileSync('dist/404.html', text('404.html'));
   writeFileSync('dist/robots.txt', 'User-agent: *\nAllow: /\n');
   const policy = `default-src 'self'; script-src 'self' 'sha256-${digest(script, 'base64')}' 'sha256-${digest(rules, 'base64')}' 'inline-speculation-rules'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob: wss://games.simonmcschubert.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
-  const forever = path => `${path}/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n`;
-  writeFileSync('dist/_headers', `/*\n  Content-Security-Policy: ${policy}\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Cross-Origin-Opener-Policy: same-origin\n\n${['', ...games.map(g => '/' + g.id)].map(forever).join('\n')}`);
+  // Browsers use their copy at once and check it in the background. "immutable" would be wrong here: right after
+  // publishing, a new file can be missing for a few seconds, and browsers would remember that for a year.
+  const keep = path => `${path}/assets/*\n  Cache-Control: public, max-age=60, stale-while-revalidate=31536000\n`;
+  writeFileSync('dist/_headers', `/*\n  Content-Security-Policy: ${policy}\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Cross-Origin-Opener-Policy: same-origin\n\n${['', ...games.map(g => '/' + g.id)].map(keep).join('\n')}`);
 }
 
 rmSync('dist', { recursive: true, force: true });

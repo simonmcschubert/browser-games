@@ -26,7 +26,7 @@ The browser checks need Chromium once: `npx playwright install chromium-headless
 
 - `games/<id>/`: one folder per game. Every `*.html` file directly in it becomes a page. The page names its script, style and pictures with relative addresses, for example `src/page.js`.
 - `home/`: the page that shows all games. [games.json](games.json) sets their order and texts.
-- [build.mjs](build.mjs): packs everything into `dist`. File names there change with their content, so browsers keep the files and ask only for new pages. Fonts are cut down to the letters the game uses.
+- [build.mjs](build.mjs): packs everything into `dist`. File names there change with their content, so browsers use their stored copies at once. Fonts are cut down to the letters the game uses.
 
 Pictures are stored ready for the web (AVIF, or WebP where it is smaller). The larger originals and the older history are in the archived repositories [polterprix](https://github.com/simonmcschubert/polterprix), [thornkeep](https://github.com/simonmcschubert/thornkeep) and [overcommit](https://github.com/simonmcschubert/overcommit).
 
