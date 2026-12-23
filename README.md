@@ -16,11 +16,28 @@ npm ci
 npm run dev        # local site, rebuilds when a file changes
 npm test           # types and rules of all games
 npm run test:site  # opens every game in a browser and plays it
-npm run deploy     # build and publish, needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
 node test/site.mjs https://games.simonmcschubert.workers.dev/   # the same checks on the live site
 ```
 
 The browser checks need Chromium once: `npx playwright install chromium-headless-shell`.
+
+## Publishing
+
+`main` is what is online. Nobody publishes by hand:
+
+1. Every change gets its own branch, made from the newest `main`, and a pull request. GitHub runs all tests on it.
+2. Merging it into `main` tests again and publishes ([publish.yml](.github/workflows/publish.yml)), then plays the games on the live site.
+
+Merge often, also unfinished work: a game with `"hidden": true` in `games.json` is online without a card on the home page.
+
+[publish.mjs](publish.mjs) refuses a state that lacks something that is online already. `version.txt` on the site names the published commit. To undo a change, revert it on `main`.
+
+Publishing cuts the connection between phones and the big screen for a moment. To hold it back while people play:
+
+```sh
+gh variable set PUBLISHING --body paused   # merges are still tested
+gh variable delete PUBLISHING && gh workflow run publish.yml   # go on, and publish what has piled up
+```
 
 ## Structure
 
@@ -35,7 +52,5 @@ Pictures are stored ready for the web (AVIF, or WebP where it is smaller). The l
 1. Create `games/<id>/` with an `index.html` and add the game to `games.json`.
 2. Add `home/art/<id>.avif` and `home/art/<id>-logo.avif` or `.svg`, and a color block for the id in [style.css](home/style.css).
 3. Add a check to [test/site.mjs](test/site.mjs).
-
-`"hidden": true` in `games.json` publishes a game without showing it on the home page.
 
 Quitting a game opens `../`. All games share one browser storage, so each game's keys need their own prefix.

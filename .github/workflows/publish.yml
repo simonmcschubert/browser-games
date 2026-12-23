@@ -1,0 +1,49 @@
+name: Publish
+# Tests every pull request. Everything merged into main goes online.
+on:
+  pull_request:
+  push: { branches: [main] }
+  workflow_dispatch:
+    inputs:
+      live: { description: 'Commit that is online now. Only needed if the site does not say it itself.', required: false }
+permissions: { contents: read }
+concurrency: { group: '${{ github.workflow }}-${{ github.ref }}', cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium-headless-shell
+      - run: npm run test:site
+  publish:
+    needs: [rules, site]
+    # The repository variable PUBLISHING=paused holds everything back. A run started by hand publishes anyway.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name == 'workflow_dispatch' || vars.PUBLISHING != 'paused')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: b88d843ca95a0f8085813c5552e976b7
+          LIVE: ${{ inputs.live }}
+      - run: npx playwright install --with-deps chromium-headless-shell
+      - run: node test/site.mjs https://games.simonmcschubert.workers.dev/
