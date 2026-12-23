@@ -16,7 +16,7 @@ export function hole(re: RegExp) { if (ctx) for (const n of Object.keys(TON)) if
 /** Frees everything that is not needed any more: decoded music is large. */
 export function vergiss(bleibt: (n: string) => boolean) { for (const [n, l] of schleifen) if (!bleibt(n)) { const t = (ctx?.currentTime ?? 0) + 0.2; l.g.gain.setTargetAtTime(0, t, 0.3); try { l.q.stop(t + 2); } catch { /* already over */ } schleifen.delete(n); soll.delete(n); } for (const n of [...clips.keys()]) if (!bleibt(n)) clips.delete(n); }
 /** Layers of one place (m1-…) may only start together. */
-const bereit = (n: string) => clips.has(n) && (!/^m\d-/.test(n) || Object.keys(TON).every((k) => k.slice(0, 3) !== n.slice(0, 3) || /-(baum|flug|herz|auge|finale)$/.test(k) || clips.has(k)));
+const bereit = (n: string) => clips.has(n) && (!/^m\d-/.test(n) || Object.keys(TON).every((k) => k.slice(0, 3) !== n.slice(0, 3) || /-(baum|flug|herz|auge|finale|schauer)$/.test(k) || clips.has(k)));
 /** The music layers must start together; the breath runs with the world's clock. */
 function pflege() { if (!ctx) return; const t0 = ctx.currentTime + 0.1; for (const [n, v] of soll) if (!schleifen.has(n) && bereit(n) && (v > 0 || /^m\d-/.test(n))) { const q = ctx.createBufferSource(), g = ctx.createGain(); q.buffer = clips.get(n)!; q.loop = true; g.gain.value = 0; g.gain.setTargetAtTime(v, t0, 1.5); q.connect(g).connect(aus); q.start(t0); schleifen.set(n, { g, q }); } }
 export function schleife(n: string, v: number, s = 1.6) { if (soll.get(n) === v) return; soll.set(n, v); const l = schleifen.get(n); if (l && ctx) l.g.gain.setTargetAtTime(v, ctx.currentTime, s); else pflege(); }
