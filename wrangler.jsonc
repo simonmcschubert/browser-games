@@ -5,6 +5,8 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
+  // `npm run dev` rebuilds when a file changes.
+  "build": { "command": "node build.mjs", "watch_dir": ["games", "home"] },
   // Files only, no Worker code: requests for files are free and unlimited.
   "assets": { "directory": "dist", "not_found_handling": "404-page" }
 }

@@ -2,30 +2,37 @@
 
 One website for all browser games: https://games.simonmcschubert.workers.dev
 
-The home page shows the games. Each game runs below its own address, such as `/thornkeep/`. Everything is served as plain files by one Cloudflare Worker named `games`, so requests are free and unlimited.
+- [Polterprix](games/polterprix/README.md): split-screen racing with possessed furniture
+- [Thornkeep](games/thornkeep/README.md): tower defense
+- [Overcommit](games/overcommit/README.md): real-time strategy
 
-Every game stays in its own repository. [games.json](games.json) lists them with the exact commit to publish.
+One Cloudflare Worker named `games` serves everything as plain files, so requests are free and unlimited.
 
 ## Commands
 
 ```sh
 npm ci
-npm run build      # home page and all games into dist
-npm test           # plays every game on a local copy of the site
+npm run dev        # local site, rebuilds when a file changes
+npm test           # types and rules of all games
+npm run test:site  # opens every game in a browser and plays it
 npm run deploy     # build and publish, needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
-node test.mjs https://games.simonmcschubert.workers.dev/   # the same checks on the live site
+node test/site.mjs https://games.simonmcschubert.workers.dev/   # the same checks on the live site
 ```
 
-The tests need Chromium once: `npx playwright install chromium-headless-shell`.
+The browser checks need Chromium once: `npx playwright install chromium-headless-shell`.
 
-## Update a game
+## Structure
 
-Put the new commit in [games.json](games.json), then build, test and deploy. Unchanged games are reused from `.games/`.
+- `games/<id>/`: one folder per game. Every `*.html` file directly in it becomes a page. The page names its script, style and pictures with relative addresses, for example `src/page.js`.
+- `home/`: the page that shows all games. [games.json](games.json) sets their order and texts.
+- [build.mjs](build.mjs): packs everything into `dist`. File names there change with their content, so browsers keep the files and ask only for new pages. Fonts are cut down to the letters the game uses.
+
+Pictures are stored ready for the web (AVIF, or WebP where it is smaller). The larger originals and the older history are in the archived repositories [polterprix](https://github.com/simonmcschubert/polterprix), [thornkeep](https://github.com/simonmcschubert/thornkeep) and [overcommit](https://github.com/simonmcschubert/overcommit).
 
 ## Add a game
 
-1. Add an entry to `games.json`. `folder` is where `npm ci` and `npm run build` run, `output` is where the build lands in the repository. The build must use relative addresses and put hashed files in `assets/`.
-2. Add `art/<id>.avif` and `art/<id>-logo.avif` or `.svg`. [art.mjs](art.mjs) shows how the current ones were made.
-3. Add a color block for the id in [style.css](site/style.css) and a check in [test.mjs](test.mjs).
+1. Create `games/<id>/` with an `index.html` and add the game to `games.json`.
+2. Add `home/art/<id>.avif` and `home/art/<id>-logo.avif` or `.svg`, and a color block for the id in [style.css](home/style.css).
+3. Add a check to [test/site.mjs](test/site.mjs).
 
-Quitting a game should open `../`. All games share one browser storage, so its keys need a prefix for each game.
+Quitting a game opens `../`. All games share one browser storage, so each game's keys need their own prefix.
