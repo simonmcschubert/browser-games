@@ -26,8 +26,10 @@ export class StueckBild {
   }
   private richtung(e: PointerEvent) { const m = this.mitte(); return Math.atan2(e.clientY - m.y, e.clientX - m.x); }
   bewegt(e: PointerEvent) { if (this.griff?.id !== e.pointerId) return; const m = this.mitte(), a = this.richtung(e); if (Math.hypot(e.clientX - m.x, e.clientY - m.y) > 24) this.w = winkel(this.w + winkel(a - this.griff.a)); this.griff.a = a; }
+  /** The game pauses: the finger lets go of the ring. */
+  pausiere() { this.griff = null; }
   oben(e: PointerEvent) { if (this.griff?.id !== e.pointerId) return; this.meldeWinkel(true); this.griff = null; }
-  private meldeWinkel(ganz = false) { if (!this.griff || this.b?.b !== 'ring' || document.body.classList.contains('pause')) return; const s = this.w.toFixed(2), n = Date.now(); if (!ganz && s === this.alt && n - this.zuletzt < 900) return; this.alt = s; this.zuletzt = n; this.sende({ k: 'dreh', i: this.b.i, w: +s }); }
+  private meldeWinkel(ganz = false) { if (!this.griff || this.b?.b !== 'ring') return; const s = this.w.toFixed(2), n = Date.now(); if (!ganz && s === this.alt && n - this.zuletzt < 900) return; this.alt = s; this.zuletzt = n; this.sende({ k: 'dreh', i: this.b.i, w: +s }); }
 
   private schein(x: number, y: number, r: number, f: string, a: number) { const c = this.c!; c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, f); g.addColorStop(1, 'rgba(0,0,0,0)'); c.globalAlpha = Math.max(0, Math.min(1, a)); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); c.restore(); }
   private male(t: number) {

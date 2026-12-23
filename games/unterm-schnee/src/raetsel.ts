@@ -86,12 +86,12 @@ export const kante = (k: number, n: number) => (k <= 0 ? 0 : (k + 0.7) / (n + 0.
 export const RAND = 0.86;
 /** Place 5: a round window of rings. Every phone turns one ring; 0 is right. */
 export class Fenster {
-  ringe: { soll: number; w: number; fest: boolean; ruhe: number; nah: number }[]; teil = new Verteiler(); private selbst = new Set<string>();
+  ringe: { soll: number; hand: number; w: number; fest: boolean; ruhe: number; nah: number }[]; teil = new Verteiler(); private selbst = new Set<string>();
   static GENAU = 0.13; static SELBST = 40;
-  constructor(n: number, z: Zufall = Math.random) { this.ringe = Array.from({ length: Math.max(3, Math.min(8, n)) }, (_, i) => { const w = (i % 2 ? 1 : -1) * (0.9 + z() * 1.9); return { soll: w, w, fest: false, ruhe: 0, nah: 0 }; }); }
+  constructor(n: number, z: Zufall = Math.random) { this.ringe = Array.from({ length: Math.max(3, Math.min(8, n)) }, (_, i) => { const w = (i % 2 ? 1 : -1) * (0.9 + z() * 1.9); return { soll: w, hand: w, w, fest: false, ruhe: 0, nah: 0 }; }); }
   get fertig() { return this.ringe.every((r) => r.fest); }
   ring(id: string) { return this.teil.jetzt(id); }
-  dreh(id: string, w: number) { const i = this.ring(id), r = i === undefined ? null : this.ringe[i]; if (!r || r.fest) return; r.soll = winkel(w); r.ruhe = 0; this.selbst.delete(id); }
+  dreh(id: string, w: number) { const i = this.ring(id), r = i === undefined ? null : this.ringe[i]; if (!r || r.fest || Math.abs(winkel(w - r.hand)) < 0.02) return; /* A finger that only rests turns nothing. */ r.soll = r.hand = winkel(w); r.ruhe = 0; this.selbst.delete(id); }
   /** Returns the rings that have just become right. */
   schritt(dt: number, ids: string[]): number[] {
     this.teil.verteile(ids, this.ringe.map((_, i) => i).filter((i) => !this.ringe[i].fest)); const neu: number[] = [];
