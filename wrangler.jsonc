@@ -7,7 +7,7 @@
   "preview_urls": false,
   // `npm run dev` rebuilds when a file changes.
   "build": { "command": "node build.mjs", "watch_dir": ["games", "home"] },
-  // Files are free and unlimited. Only /api/* runs code: it connects the big screen and the phones in Unterm Schnee and Polterprix.
+  // Files are free and unlimited. Only /api/* runs code: it connects the big screen and the phones in Lanternfall and Polterprix.
   "main": "server/index.ts",
   "assets": { "directory": "dist", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
   "durable_objects": { "bindings": [{ "name": "SCHNEE", "class_name": "Schnee" }] },

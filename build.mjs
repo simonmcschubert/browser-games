@@ -33,8 +33,8 @@ function fonts(source) {
   };
 }
 
-async function game({ id }) {
-  const source = `games/${id}`, pages = readdirSync(source).filter(f => f.endsWith('.html')).map(name => ({ name, html: readFileSync(join(source, name), 'utf8') }));
+async function game({ id, folder = id }) {
+  const source = `games/${folder}`, pages = readdirSync(source).filter(f => f.endsWith('.html')).map(name => ({ name, html: readFileSync(join(source, name), 'utf8') }));
   const refs = [...new Set(pages.flatMap(p => [...p.html.matchAll(/\b(?:src|href)="((?!https?:|data:)[^"#]+\.\w+)"/g)].map(m => m[1])))];
   const code = refs.filter(f => /\.(js|ts|css)$/.test(f)), names = new Map();
   const { metafile } = await build({
@@ -71,6 +71,8 @@ async function home() {
   writeFileSync('dist/404.html', text('404.html'));
   writeFileSync('dist/robots.txt', 'User-agent: *\nAllow: /\n');
   const policy = `default-src 'self'; script-src 'self' 'sha256-${digest(script, 'base64')}' 'sha256-${digest(rules, 'base64')}' 'inline-speculation-rules'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob: wss://games.simonmcschubert.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+  // was: the former address of a renamed game, so old links keep working.
+  writeFileSync('dist/_redirects', games.filter(g => g.was).map(g => `/${g.was} /${g.id}/ 301\n/${g.was}/* /${g.id}/:splat 301\n`).join(''));
   // Browsers use their copy at once and check it in the background. "immutable" would be wrong here: right after
   // publishing, a new file can be missing for a few seconds, and browsers would remember that for a year.
   const keep = path => `${path}/assets/*\n  Cache-Control: public, max-age=60, stale-while-revalidate=31536000\n`;

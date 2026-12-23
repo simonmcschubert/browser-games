@@ -10,6 +10,8 @@ export function start() {
     const n = Math.round(ctx.sampleRate * 3.2), b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let t = 0; for (let i = 0; i < n; i++) { const w = Math.random() * 2 - 1, a = i / n; t += (w - t) * (0.5 - a * 0.4); d[i] = t * (1 - a) ** 3.2; } } hall = ctx.createConvolver(); hall.buffer = b; const h = ctx.createGain(); h.gain.value = 0.5; hall.connect(h).connect(k); void ctx.resume();
   } catch (e) { ctx = null; melde('Ton', e); }
 }
+/** Holds every sound where it is. */
+export const pause = (an: boolean) => { if (ctx) void (an ? ctx.suspend() : ctx.resume()); };
 async function lade(n: string) { offen++; try { const r = await fetch(TON[n]); if (!r.ok) throw new Error(String(r.status)); clips.set(n, await ctx!.decodeAudioData(await r.arrayBuffer())); } catch (e) { console.warn('Klang fehlt', n, e); } offen--; pflege(); }
 /** Loads the sounds of one place. */
 export function hole(re: RegExp) { if (ctx) for (const n of Object.keys(TON)) if (re.test(n) && !clips.has(n)) void lade(n); }

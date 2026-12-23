@@ -5,9 +5,9 @@ One website for all browser games: https://games.simonmcschubert.workers.dev
 - [Polterprix](games/polterprix/README.md): split-screen racing with possessed furniture
 - [Thornkeep](games/thornkeep/README.md): tower defense
 - [Overcommit](games/overcommit/README.md): real-time strategy
-- [Unterm Schnee](games/unterm-schnee/README.md): exploring together, one TV and up to eight phones (in progress, not on the home page yet)
+- [Lanternfall](games/unterm-schnee/README.md): exploring together, one TV and up to eight phones (in progress, not on the home page yet)
 
-One Cloudflare Worker named `games` serves everything as plain files, so requests are free and unlimited. Only `/api/*` runs code ([server/index.ts](server/index.ts)): it passes messages between the big screen and the phones of Unterm Schnee and Polterprix through a Durable Object. The free plan allows 100,000 requests a day for both games together; 20 messages from a phone count as one request.
+One Cloudflare Worker named `games` serves everything as plain files, so requests are free and unlimited. Only `/api/*` runs code ([server/index.ts](server/index.ts)): it passes messages between the big screen and the phones of Lanternfall and Polterprix through a Durable Object. The free plan allows 100,000 requests a day for both games together; 20 messages from a phone count as one request.
 
 ## Commands
 
@@ -49,7 +49,7 @@ Pictures are stored ready for the web (AVIF, or WebP where it is smaller). The l
 
 ## Add a game
 
-1. Create `games/<id>/` with an `index.html` and add the game to `games.json`.
+1. Create `games/<id>/` with an `index.html` and add the game to `games.json`. For a renamed game, `folder` names its source folder and `was` its former address, which then redirects.
 2. Add `home/art/<id>.avif` and `home/art/<id>-logo.avif` or `.svg`, and a color block for the id in [style.css](home/style.css).
 3. Add a check to [test/site.mjs](test/site.mjs).
 

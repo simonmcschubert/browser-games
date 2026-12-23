@@ -1,6 +1,14 @@
-# Unterm Schnee
+# Lanternfall
 
 A quiet adventure for 1 to 8 people in one room. The world is on the TV or a laptop, every phone is a lantern and steers one traveller. There is no voice, no text and no explanation: the group finds out together. **Spoilers below.**
+
+## Keys on the TV
+
+- Space pauses and goes on: world, sound and phones wait.
+- Esc exits to the start page; there it leads to all games. The browser's back button returns to the place the group was in.
+- In Firefox and Safari the first Esc only leaves full screen.
+
+The source folder still has the working title `unterm-schnee` (`folder` in games.json); the former address leads to the new one (`was`).
 
 ## State
 
@@ -54,7 +62,7 @@ All six places are playable, about five minutes each. Each leads straight into t
 - When at least 60 % of the group stands at the lake (after a while, one person is enough), everything goes quiet. The lake was a closed eyelid. The eye opens, mirrors the forest, the northern lights and every lantern, and its gaze goes from one traveller to the next. The pupil narrows when somebody comes close.
 - The head rises above the clouds. Every traveller finds an antler branch in their own color and walks out to light a star at its tip. Any free branch works; it takes on the color of whoever comes. After 45 seconds, half of the group is enough; after 90 seconds, the stars light by themselves.
 - Stars fill the antlers, the northern lights flow from them, and the giant walks through the dawn, seen as a whole for the first time. It carries the stars of the travellers.
-- The last picture stays as long as somebody watches: the giant breathes and looks over from time to time. Each phone shows its own star. There is no text and no way back to a menu; reload the page to begin again.
+- The last picture stays as long as somebody watches: the giant breathes and looks over from time to time. Each phone shows its own star. There is no text; Esc leads back to the start page.
 - The place is one scene with three parts that take turns behind snow and clouds: [auge.ts](src/welt/auge.ts), [krone.ts](src/welt/krone.ts), [weite.ts](src/welt/weite.ts). [erwachen.ts](src/welt/erwachen.ts) tells the story. One unit in `weite.ts` is about 12 metres. The number of lights never changes, so no shader compiles during the story. [stege.ts](src/welt/stege.ts) holds the walkable branches as pure functions with tests.
 - When the automatic quality goes down, `fein()` also takes away hairs around the eye and on the head, and layers of the giant's coat. They do not come back while the place runs.
 - `augeT` and `finT` in erwachen.ts are the clocks of the music `m6-auge` and `m6-finale`. Move both together.

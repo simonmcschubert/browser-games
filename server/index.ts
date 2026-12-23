@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-/** Only /api/* runs this code; every other address is a plain file. A room passes messages between one big screen and up to eight phones: /api/schnee/* for Unterm Schnee, /api/pads/* for Polterprix. */
+/** Only /api/* runs this code; every other address is a plain file. A room passes messages between one big screen and up to eight phones: /api/schnee/* for Lanternfall, /api/pads/* for Polterprix. */
 interface Env { SCHNEE: DurableObjectNamespace<Schnee>; ASSETS: Fetcher }
 const LETTERS = 'BCDFGHJKLMNPRSTVWXZ', KEEP_MS = 24 * 60 * 60 * 1000;
 export default {

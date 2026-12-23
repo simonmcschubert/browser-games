@@ -14,34 +14,40 @@ import * as ton from './ton.ts';
 /** The TV runs the whole game. Phones only steer. */
 const $ = (id: string) => document.getElementById(id)!, frag = new URLSearchParams(location.search), TEST = Number(frag.get('test')) || 0, KENN = 'unterm-schnee-raum'; document.body.classList.add('tor');
 let welt: Welt; const los = $('los') as HTMLButtonElement;
-try { welt = new Welt($('welt') as HTMLCanvasElement, frag.has('leicht')); } catch (e) { melde('3D auf dem Fernseher', e); $('satz').textContent = 'Dieser Browser kann keine 3D-Bilder zeigen. Bitte in Chrome, Edge oder Firefox auf einem Laptop öffnen.'; los.remove(); throw e; }
+try { welt = new Welt($('welt') as HTMLCanvasElement, frag.has('leicht')); } catch (e) { melde('3D auf dem Fernseher', e); $('satz').textContent = 'This browser cannot show 3D. Please use Chrome, Edge or Firefox on a laptop.'; los.remove(); throw e; }
 /** The journey in order. ?ort=4 starts at a later place, for tests. */
 const REISE: [string, OrtKlasse, RegExp][] = [['1', Schneefeld, /^(m1|a-(wind|eis|fell)|kugel|schnee|schauer|eis-|schritt-[1-9]|schritt-eis|stern)/],
   ['2', Fellwald, /^(m2|a2|2)-/],
   ['3', Ohr, /^(m3|a3|3-|schritt-[1-9]|schritt-stein)/],
   ['4', Traum, /^(m4|a-(traum|glocken)|wal|wasser|fenster-|auftauchen|drehung)/], ['5', Herz, /^(m5|a-(halle|feuer)|kohle|rohr|fensterglut|herz|zuendung|aufwind|schritt-stein)/],
   ['6', Erwachen, /^(6-|m6-|a6-|a-(wind|fell)|kugel|schnee|schritt-[1-9])/]], IMMER = /^(laterne-an|stern-nimm|atem|stein-klang)$/; let hier = Math.max(0, REISE.findIndex(([n]) => n === frag.get('ort'))), weiter: Promise<Ort> | null = null;
-const handys = new Map<string, { id: string; nr: number; da: boolean; p: Person; alt: string; wal?: boolean }>(); let code = '', laden: Promise<void> | null = null, laeuft = false;
-const lade = () => (laden ??= welt.bereite(REISE[hier][1], (k) => los.style.setProperty('--k', String(k))).then((o) => welt.betrete(o))); lade().catch((e) => { melde('Laden', e); laden = null; $('satz').textContent = 'Das Laden hat nicht geklappt. Bitte die Seite neu laden.'; });
+const handys = new Map<string, { id: string; nr: number; da: boolean; p: Person; alt: string; wal?: boolean }>(); let code = '', laden: Promise<void> | null = null, laeuft = false, pausiert = false;
+const lade = () => (laden ??= welt.bereite(REISE[hier][1], (k) => los.style.setProperty('--k', String(k))).then((o) => welt.betrete(o))); lade().catch((e) => { melde('Laden', e); laden = null; $('satz').textContent = 'Loading did not work. Please reload the page.'; });
 
 /** The next place is built while everybody is still walking through this one. */
 function voraus() { const n = REISE[hier + 1]; if (n && !weiter) { ton.hole(n[2]); weiter = welt.bereite(n[1]); weiter.catch((e) => { melde('Naechster Ort', e); weiter = null; }); } }
-async function naechster() { const n = REISE[hier + 1]; if (!n) { (window as any).fertig = true; return; } const w = Date.now(); voraus(); try { const o = await weiter!; await new Promise((r) => setTimeout(r, Math.max(0, (TEST ? 200 : 2600) - (Date.now() - w)))); hier++; weiter = null; welt.betrete(o); ton.vergiss((k) => IMMER.test(k) || REISE[hier][2].test(k)); setTimeout(voraus, TEST ? 0 : 8000); welt.groesse(); vor = performance.now(); welt.schwarz = 0; ton.lautstaerke(1, 1.5); zeig(); klangbild(); } catch (e) { melde('Naechster Ort', e); setTimeout(naechster, 3000); } }
+async function naechster() { const n = REISE[hier + 1]; if (!n) { (window as any).fertig = true; return; } const w = Date.now(); voraus(); try { const o = await weiter!; await new Promise((r) => setTimeout(r, Math.max(0, (TEST ? 200 : 2600) - (Date.now() - w)))); hier++; adresse(REISE[hier][0]); weiter = null; welt.betrete(o); ton.vergiss((k) => IMMER.test(k) || REISE[hier][2].test(k)); setTimeout(voraus, TEST ? 0 : 8000); welt.groesse(); vor = performance.now(); welt.schwarz = 0; ton.lautstaerke(1, 1.5); zeig(); klangbild(); } catch (e) { melde('Naechster Ort', e); setTimeout(naechster, 3000); } }
+/** The address remembers the place: going back or reloading after an exit by mistake starts there again. */
+function adresse(ort: string) { const u = new URL(location.href); u.searchParams.set('ort', ort); history.replaceState(null, '', u); }
+/** Timers that wait while the game is paused. */
+interface Uhr { ms: number; f: () => void }
+const uhren = new Set<Uhr>(), nach = (f: () => void, ms: number) => { const u = { ms, f }; uhren.add(u); return u; };
+function pause() { if (!laeuft || welt.phase === 'lobby') return; pausiert = !pausiert; $('pause').hidden = !pausiert; ton.pause(pausiert); for (const h of handys.values()) if (h.da) anHandy(h.id, { b: 'pause', an: pausiert }); }
 /** The third whale leaves the TV and swims across the phones, one after the other, until somebody touches it. */
-let walUhr: ReturnType<typeof setTimeout>[] = [];
+let walUhr: Uhr[] = []; const walStopp = () => { walUhr.forEach((u) => uhren.delete(u)); walUhr = []; };
 function walLos() {
-  const l = [...handys.values()].filter((h) => h.da).sort((a, b) => a.nr - b.nr), takt = 2600, runde = Math.max(l.length * takt, 5200) + 900; walUhr.forEach(clearTimeout); walUhr = [];
-  for (let r = 0; r < 3; r++) l.forEach((h, i) => { const t = r * runde + i * takt; walUhr.push(setTimeout(() => { if (!h.da) return; h.wal = true; anHandy(h.id, { b: 'wal', hell: false }); ton.klang('wal-ruf-3', 0.25, { rate: 1.25, echo: 0.9 }); }, t), setTimeout(() => { h.wal = false; h.alt = ''; zeig(); }, t + 5300)); });
-  walUhr.push(setTimeout(() => walZu(null), 3 * runde + 600));
+  const l = [...handys.values()].filter((h) => h.da).sort((a, b) => a.nr - b.nr), takt = 2600, runde = Math.max(l.length * takt, 5200) + 900; walStopp();
+  for (let r = 0; r < 3; r++) l.forEach((h, i) => { const t = r * runde + i * takt; walUhr.push(nach(() => { if (!h.da) return; h.wal = true; anHandy(h.id, { b: 'wal', hell: false }); ton.klang('wal-ruf-3', 0.25, { rate: 1.25, echo: 0.9 }); }, t), nach(() => { h.wal = false; h.alt = ''; zeig(); }, t + 5300)); });
+  walUhr.push(nach(() => walZu(null), 3 * runde + 600));
 }
-function walZu(h: { id: string; p: Person; wal?: boolean } | null) { const o = welt.ort; if (!(o instanceof Traum) || o.wale[2].z !== 'handy') return; walUhr.forEach(clearTimeout); walUhr = []; for (const x of handys.values()) { x.alt = ''; x.wal = x === h; } if (h) { anHandy(h.id, { b: 'wal', hell: true }); ton.klang('wal-licht', 1); setTimeout(() => { h.wal = false; zeig(); }, 3400); } zeig(); setTimeout(() => o.walZurueck(h?.p ?? null), h ? 1500 : 0); }
-function zeig() { for (const h of handys.values()) { if (!h.da || h.wal) continue; const b: Bild = welt.phase === 'ende' ? (welt.ort instanceof Erwachen ? { b: 'stern', c: FARBEN[h.nr] } : { b: 'dunkel' }) : welt.phase === 'finale' && welt.ort instanceof Herz && welt.phaseT < 62 ? { b: 'herz' } : { b: 'laterne', c: FARBEN[h.nr], los: welt.phase === 'lobby', an: true, stern: h.p.sterne }, s = JSON.stringify(b); if (s !== h.alt) { h.alt = s; anHandy(h.id, b); } } $('tun').textContent = [...handys.values()].some((h) => h.da) ? 'Sind alle da? Dann auf einem Handy losgehen.' : 'Mit dem Handy scannen'; }
+function walZu(h: { id: string; p: Person; wal?: boolean } | null) { const o = welt.ort; if (!(o instanceof Traum) || o.wale[2].z !== 'handy') return; walStopp(); for (const x of handys.values()) { x.alt = ''; x.wal = x === h; } if (h) { anHandy(h.id, { b: 'wal', hell: true }); ton.klang('wal-licht', 1); nach(() => { h.wal = false; zeig(); }, 3400); } zeig(); nach(() => o.walZurueck(h?.p ?? null), h ? 1500 : 0); }
+function zeig() { for (const h of handys.values()) { if (!h.da || h.wal) continue; const b: Bild = welt.phase === 'ende' ? (welt.ort instanceof Erwachen ? { b: 'stern', c: FARBEN[h.nr] } : { b: 'dunkel' }) : welt.phase === 'finale' && welt.ort instanceof Herz && welt.phaseT < 62 ? { b: 'herz' } : { b: 'laterne', c: FARBEN[h.nr], los: welt.phase === 'lobby', an: true, stern: h.p.sterne }, s = JSON.stringify(b); if (s !== h.alt) { h.alt = s; anHandy(h.id, b); } } $('tun').textContent = [...handys.values()].some((h) => h.da) ? 'Everyone here? Then set off on one phone.' : 'Scan with your phone'; }
 function kommt(id: string) {
   let h = handys.get(id); if (!h) { const nr = [0, 1, 2, 3, 4, 5, 6, 7].find((n) => ![...handys.values()].some((x) => x.nr === n && x.da)) ?? 0; for (const [k, x] of handys) if (x.nr === nr) { handys.delete(k); welt.weg(k); } h = { id, nr, da: true, p: welt.neu(id, nr), alt: '' }; handys.set(id, h); ton.klang('laterne-an', 0.8); } else if (!h.da) ton.klang('laterne-an', 0.6);
-  h.da = h.p.da = true; h.alt = ''; zeig();
+  h.da = h.p.da = true; h.alt = ''; zeig(); anHandy(id, { b: 'pause', an: pausiert });
 }
 function geht(id: string) { const h = handys.get(id); if (!h) return; h.da = false; welt.schlaeft(h.p); if (welt.phase === 'lobby') { handys.delete(id); welt.weg(id); } zeig(); }
-function vom(id: string, m: VomHandy) { const h = handys.get(id); if (!h) return; if (m.k === 'joy') { h.p.ix = Math.max(-1, Math.min(1, +m.x || 0)); h.p.iz = Math.max(-1, Math.min(1, +m.y || 0)); } else if (m.k === 'wal') walZu(h); else if (m.k === 'los' && welt.phase === 'lobby') { welt.los(); setTimeout(voraus, TEST ? 0 : 6000); $('lobby').classList.add('weg'); ton.klang('stern-nimm', 0.4); } }
+function vom(id: string, m: VomHandy) { const h = handys.get(id); if (!h) return; if (m.k === 'joy') { h.p.ix = Math.max(-1, Math.min(1, +m.x || 0)); h.p.iz = Math.max(-1, Math.min(1, +m.y || 0)); } else if (m.k === 'wal') { if (!pausiert) walZu(h); } else if (m.k === 'los' && welt.phase === 'lobby') { welt.los(); setTimeout(voraus, TEST ? 0 : 6000); $('lobby').classList.add('weg'); ton.klang('stern-nimm', 0.4); } }
 
 const seite = (x?: number) => (x === undefined ? 0 : Math.max(-0.7, Math.min(0.7, (x - welt.mitte.x) / 16))); let kn = 0, letzte = 0;
 welt.on = (e, a = 0, _wer, x) => {
@@ -78,16 +84,17 @@ function klangbild() {
 }
 let atem = -1, vor = 0, uhr = 0;
 function bild(jetzt: number) {
-  requestAnimationFrame(bild); const ms = jetzt - vor; vor = jetzt; if (ms <= 0 || !laeuft) return; let dt = Math.min(0.1, ms / 1000) * (TEST || 1); while (dt > 0.0005) { const d = Math.min(0.05, dt); welt.schritt(d); dt -= d; }
+  requestAnimationFrame(bild); const ms = jetzt - vor; vor = jetzt; if (ms <= 0 || !laeuft || pausiert) return; for (const u of uhren) if ((u.ms -= ms) <= 0) { uhren.delete(u); u.f(); } let dt = Math.min(0.1, ms / 1000) * (TEST || 1); while (dt > 0.0005) { const d = Math.min(0.05, dt); welt.schritt(d); dt -= d; }
   const a = Math.floor(welt.t / ATEM_S); if (a !== atem) { atem = a; if (!(welt.ort instanceof Herz) && !(welt.ort instanceof Erwachen && (welt.ort.augeT > 0 || welt.ort.akt !== 'feld'))) ton.klang('atem', welt.ort instanceof Traum ? 0.22 : 0.75 + Math.min(1, welt.tiefe - 1) * 0.5, { echo: 0 }); } if ((uhr += ms) > 400) { uhr = 0; klangbild(); } welt.male(document.hidden ? 0 : ms);
 }
 los.addEventListener('click', async () => {
-  if (los.disabled) return; los.disabled = true; ton.start(); ton.hole(IMMER); ton.hole(REISE[hier][2]); if (!TEST) document.documentElement.requestFullscreen?.().catch(() => {}); try { void (navigator as any).wakeLock?.request('screen').catch(() => {}); } catch { /* not offered */ }
-  try { await lade(); code = sessionStorage.getItem(KENN) ?? ''; if (!code) { const r = await fetch('/api/schnee/raum', { method: 'POST' }); if (!r.ok) throw new Error('Raum ' + r.status); code = ((await r.json()) as any).code; sessionStorage.setItem(KENN, code); } } catch (e) { melde('Raum', e); los.disabled = false; $('satz').textContent = 'Keine Verbindung zum Spiel. Bitte noch einmal versuchen.'; return; }
-  const link = new URL('handy#' + code, location.href.split('?')[0]).href, svg = renderSVG(link, { border: 1 }); $('qr').innerHTML = $('mini').innerHTML = svg; welt.groesse(); addEventListener('resize', () => welt.groesse()); vor = performance.now(); laeuft = true; welt.schwarz = 0; requestAnimationFrame(bild); $('tor').classList.add('weg'); document.body.classList.remove('tor'); setTimeout(() => $('lobby').classList.remove('weg'), TEST ? 0 : 2600);
+  if (los.disabled) return; los.disabled = true; ton.start(); ton.hole(IMMER); ton.hole(REISE[hier][2]); if (!TEST) document.documentElement.requestFullscreen?.().then(() => (navigator as any).keyboard?.lock?.(['Escape'])).catch(() => {}); // Without the lock, the first Esc only leaves full screen.
+  try { void (navigator as any).wakeLock?.request('screen').catch(() => {}); } catch { /* not offered */ }
+  try { await lade(); code = sessionStorage.getItem(KENN) ?? ''; if (!code) { const r = await fetch('/api/schnee/raum', { method: 'POST' }); if (!r.ok) throw new Error('Raum ' + r.status); code = ((await r.json()) as any).code; sessionStorage.setItem(KENN, code); } } catch (e) { melde('Raum', e); los.disabled = false; $('satz').textContent = 'No connection to the game. Please try again.'; return; }
+  const link = new URL('handy#' + code, location.href.split('?')[0]).href, svg = renderSVG(link, { border: 1 }); $('qr').innerHTML = $('mini').innerHTML = svg; welt.groesse(); addEventListener('resize', () => { welt.groesse(); if (pausiert) welt.male(); }); vor = performance.now(); laeuft = true; welt.schwarz = 0; requestAnimationFrame(bild); $('tor').classList.add('weg'); document.body.classList.remove('tor'); setTimeout(() => $('lobby').classList.remove('weg'), TEST ? 0 : 2600);
   verbinde(code, 'tv=1', (m) => { if (m.t === 'alle') m.ids.forEach(kommt); else if (m.t === 'da') kommt(m.id); else if (m.t === 'weg') geht(m.id); else if (m.t === 'h') vom(m.id, m.m); }, (s) => { $('netz').hidden = s === 'ok'; if (s === 'kein-raum') { sessionStorage.removeItem(KENN); location.reload(); } });
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && laeuft) try { void (navigator as any).wakeLock?.request('screen').catch(() => {}); } catch { /* not offered */ } });
-addEventListener('keydown', (e) => { if (!laeuft || e.repeat) return; if (e.key === 'n') { if (welt.phase === 'lobby') $('lobby').classList.add('weg'); welt.weiter(); zeig(); } if (e.key === 'q') $('mini').hidden = !$('mini').hidden; if (e.key === 'R') { sessionStorage.removeItem(KENN); location.reload(); } });
+addEventListener('keydown', (e) => { if (e.repeat) return; if (e.key === 'Escape') { location.href = laeuft ? location.pathname : '../'; return; } if (!laeuft) return; if (e.key === ' ') { e.preventDefault(); pause(); } if (pausiert) return; if (e.key === 'n') { if (welt.phase === 'lobby') $('lobby').classList.add('weg'); welt.weiter(); zeig(); } if (e.key === 'q') $('mini').hidden = !$('mini').hidden; if (e.key === 'R') { adresse('1'); sessionStorage.removeItem(KENN); location.reload(); } });
 addEventListener('error', (e) => melde('Fernseher', e.message)); setInterval(() => { if (laeuft) zeig(); }, 1500);
 (window as any).spiel = { welt, handys, get code() { return code; } };

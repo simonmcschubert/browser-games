@@ -43,3 +43,6 @@ button:active{background:#fff3d6;color:#14100c}
 #morgen b:after{transform:rotate(90deg)}
 @keyframes atmen{0%,100%{transform:scale(.86);opacity:.24}44%{transform:scale(1.1);opacity:.4}}
 @keyframes funkeln{0%,100%{transform:scale(1)}18%{transform:scale(1.22)}31%{transform:scale(.88)}52%{transform:scale(1.12)}74%{transform:scale(.94)}}
+#pause{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(5,8,15,.72);font-size:36px}
+.pause #pause{display:flex}
+.pause *{animation-play-state:paused!important}
