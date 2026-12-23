@@ -3,8 +3,8 @@ import { hazardPose, SHOULDER, Track } from './track.ts';
 import { BLOOM, CLASSES, EMBER, type HexId, HEX_IDS, RIDES, type SpellId, spellFor, TIDE, VOID } from './data.ts';
 import { drive } from './ai.ts';
 
-export interface Input { steer: number; gas: boolean; brake: boolean; drift: boolean; cast: boolean }
-export const noInput = (): Input => ({ steer: 0, gas: false, brake: false, drift: false, cast: false });
+export interface Input { steer: number; gas: boolean; brake: boolean; cast: boolean }
+export const noInput = (): Input => ({ steer: 0, gas: false, brake: false, cast: false });
 export type Mode = 'race' | 'trial';
 export interface Entry { human: number; ghost: number; ride: number; assist?: boolean }
 export interface RaceConfig { track: Track; laps: number; cls: number; mode: Mode; entries: Entry[]; seed: number; hexes: boolean; grip?: number; gravity?: number }
@@ -14,17 +14,21 @@ export interface Ev { t: string; r: number; d?: any }
 export const DT = 1 / 60;
 export const COUNTDOWN = 3.6;
 export const DRIFT_LEVELS = [0.55, 1.2, 2.1];
+/** A drift turns this much tighter than plain steering. */
+export const DRIFT_TURN = 1.2;
+/** A tidal wave leaves one side of the road free, from this share of its half width outwards. */
+export const WAVE_END = 0.2;
 export const HEX_TIME = 14;
 
 export class Racer {
   dist = 0; x = 0; h = 0; vh = 0; v = 0; a = 0; slide = 0; steer = 0;
-  grounded = true; driftDir = 0; charge = 0; driftVis = 0; armed = false; air = 0; fromRamp = false; trick = false; trickT = 0; armedT = 0;
+  grounded = true; driftDir = 0; charge = 0; driftVis = 0; hardT = 0; easeT = 0; air = 0; fromRamp = false; trick = false; trickT = 0;
   boostT = 0; boostP = 0; draft = 0; launch = 0;
   spinT = 0; tumbleT = 0; squashT = 0; duckT = 0; giantT = 0; cometT = 0; jarT = 0; invT = 0; cloudT = 0; cloudCd = 0; fallT = 0; portalCd = 0;
   runes: number[] = []; runeFlash = 0;
   rank = 0; lap = 0; lapStart = 0; lapTimes: number[] = []; done = false; time = 0;
-  prevDrift = false; prevCast = false; warp = false; leg = 0; wallCd = 0; hazardCd = 0; rampCd = 0;
-  ai = { lane: 0, castAt: 2, skill: 1, wob: 0, driftHold: 0, hop: 0 };
+  prevCast = false; warp = false; leg = 0; wallCd = 0; hazardCd = 0; rampCd = 0;
+  ai = { lane: 0, castAt: 2, skill: 1, wob: 0 };
   stats: { top: number; acc: number; turn: number; mass: number };
   i: number; e: Entry; constructor(i: number, e: Entry) { this.i = i; this.e = e;
     const r = RIDES[e.ride];
@@ -36,7 +40,7 @@ export class Racer {
 }
 
 export interface Puddle { id: number; s: number; x: number; ttl: number; owner: number; age: number }
-export interface Wave { id: number; dist: number; ttl: number; owner: number; hit: number[] }
+export interface Wave { id: number; dist: number; ttl: number; owner: number; hit: number[]; /** The free side, -1 or 1. */ side: number; warned: number[] }
 export interface Moth { id: number; dist: number; x: number; h: number; ttl: number; owner: number; target: number; wob: number }
 export interface Drop { id: number; s: number; x: number; t: number; kind: number }
 
@@ -115,8 +119,7 @@ export class Race {
     const wasGiant = r.giantT > 0;
     dec('spinT'); dec('tumbleT'); dec('squashT'); dec('duckT'); dec('giantT'); dec('cometT'); dec('jarT'); dec('invT'); dec('cloudCd'); dec('portalCd'); dec('runeFlash'); dec('wallCd'); dec('hazardCd'); dec('trickT'); dec('rampCd');
     if (wasGiant && r.giantT <= 0) this.emit('shrink', r.i);
-    const press = inp.drift && !r.prevDrift, release = !inp.drift && r.prevDrift, castP = inp.cast && !r.prevCast;
-    r.prevDrift = inp.drift; r.prevCast = inp.cast;
+    const castP = inp.cast && !r.prevCast; r.prevCast = inp.cast;
 
     if (this.time < 0) {
       // Holding the gas at the right moment of the countdown gives a rocket start.
@@ -149,16 +152,16 @@ export class Race {
     r.steer = damp(r.steer, stunned ? 0 : clamp(inp.steer, -1, 1), (inp.steer === 0 ? 14 : 9) * (0.4 + 0.6 * slip), dt);
     const k = tr.kAt(r.dist);
     const sp = clamp(r.v / 14, 0, 1), maxTurn = lerp(1.75, 1.12, clamp(r.v / 36, 0, 1)) * r.stats.turn * sp * (r.duckT > 0 ? 0.8 : 1);
-    if (press && !stunned) {
-      if (r.grounded) { r.vh = this.hex?.id === 'moon' ? 8.5 : 6.2; r.grounded = false; r.armed = true; r.fromRamp = false; r.h += 0.01; this.emit('hop', r.i); }
-      else if (r.fromRamp && !r.trick) { r.trick = true; r.trickT = 0.6; this.emit('trick', r.i); }
-    }
-    if (r.grounded && r.armed && inp.drift && !stunned && Math.abs(inp.steer) > 0.2 && r.v > 12 && !r.driftDir) { r.driftDir = Math.sign(inp.steer); r.charge = 0; r.armed = false; this.emit('drift', r.i); }
-    // A key that is simply held down must not turn into a drift at the next bend.
-    if (!inp.drift || (r.grounded && r.armed && (r.armedT += dt) > 0.3)) r.armed = false; if (!r.grounded) r.armedT = 0;
+    if (r.fromRamp && !r.trick && !stunned && r.air > 0.15) { r.trick = true; r.trickT = 0.6; this.emit('trick', r.i); }
+    // Drifting starts by itself when somebody steers hard through a bend. On a straight, hard steering only changes the lane.
+    const bend = k * r.v / Math.max(0.1, maxTurn), side = Math.sign(inp.steer);
+    r.hardT = r.grounded && !stunned && r.v > 12 && Math.abs(inp.steer) > 0.55 && bend * side > 0.3 ? r.hardT + dt : 0;
+    if (!r.driftDir && r.hardT > 0.1) { r.driftDir = side; r.charge = r.easeT = 0; this.emit('drift', r.i); }
     let rate = r.steer * maxTurn;
     if (r.driftDir) {
-      rate = r.driftDir * maxTurn * (1.02 + 0.68 * r.steer * r.driftDir);
+      rate *= DRIFT_TURN;
+      // Straightening out ends it. A short moment is allowed: players tap keys, and lift the finger to cast.
+      r.easeT = inp.steer * r.driftDir < 0.2 || bend * r.driftDir < 0.12 ? r.easeT + dt : 0; const release = r.easeT > 0.3 || inp.steer * r.driftDir < -0.5;
       if (r.grounded) {
         const lv = r.driftLevel;
         r.charge += dt * (1 + 0.45 * Math.max(0, r.steer * r.driftDir)) * (this.hex?.id === 'butter' ? 2 : 1);
@@ -173,7 +176,7 @@ export class Race {
     const airK = r.grounded ? 1 : 0.55;
     r.a += rate * airK * dt;
     // Gentle help: straighten when nobody steers, and lean away from the edge.
-    if (Math.abs(inp.steer) < 0.1 && !r.driftDir) r.a = damp(r.a, 0, r.e.assist || !r.isHuman ? 2.6 : 0.7, dt);
+    if (Math.abs(inp.steer) < 0.1) r.a = damp(r.a, 0, r.e.assist || !r.isHuman ? 2.6 : 0.7, dt);
     const hw = tr.hwAt(r.dist);
     if (r.e.assist && r.isHuman && !r.done) {
       const edge = hw - 1.6 - Math.abs(r.x), out = Math.sign(r.x) * r.a;
@@ -247,7 +250,7 @@ export class Race {
   private respawn(r: Racer) {
     // Never set anybody down in or just before a gap: they could not gain enough speed.
     for (const g of this.track.f.gaps) { const d = this.track.delta(r.dist, g.s1); if (d > -1 && d < 34) { r.dist += d + 4; break; } }
-    r.x = clamp(this.track.lineAt(r.dist), -2, 2); r.h = 5; r.vh = 0; r.v = 10; r.a = 0; r.slide = 0; r.grounded = false; r.fromRamp = false; r.trick = false; r.armed = false;
+    r.x = clamp(this.track.lineAt(r.dist), -2, 2); r.h = 5; r.vh = 0; r.v = 10; r.a = 0; r.slide = 0; r.grounded = false; r.fromRamp = false; r.trick = false;
     r.invT = 2; r.warp = true; this.emit('respawn', r.i);
   }
 
@@ -317,7 +320,7 @@ export class Race {
       case 'jar': r.jarT = 9; break;
       case 'comet': r.cometT = 3; r.spinT = 0; r.duckT = 0; r.squashT = 0; break;
       case 'giant': r.giantT = 6; r.squashT = 0; r.duckT = 0; break;
-      case 'wave': this.waves.push({ id: this.uid++, dist: r.dist + 4, ttl: 5, owner: r.i, hit: [r.i] }); break;
+      case 'wave': this.waves.push({ id: this.uid++, dist: r.dist + 4, ttl: 5, owner: r.i, hit: [r.i], side: this.rng.next() < 0.5 ? -1 : 1, warned: [r.i] }); break;
       case 'moths': {
         const t = this.ahead(r); for (let i = 0; i < 3; i++) this.moths.push({ id: this.uid++, dist: r.dist + 2, x: r.x + (i - 1) * 1.6, h: 1.4, ttl: 5.5 + i * 0.3, owner: r.i, target: t[Math.min(i, t.length - 1)]?.i ?? -1, wob: i * 2 });
         break;
@@ -388,7 +391,8 @@ export class Race {
       for (const r of this.racers) {
         if (w.hit.includes(r.i)) continue;
         const a = tr.delta(d0, r.dist), b = tr.delta(w.dist, r.dist);
-        if (a >= -1.5 && b <= 0.5) { w.hit.push(r.i); if (r.h > 1.0) this.emit('dodge', r.i); else this.hit(r, 'tumble', w.owner); }
+        if (b > 0 && b < 34 && !w.warned.includes(r.i)) { w.warned.push(r.i); this.emit('wave', r.i, w.side); }
+        if (a >= -1.5 && b <= 0.5) { w.hit.push(r.i); if (r.h > 1.0 || r.x * w.side > WAVE_END * tr.hwAt(r.dist)) this.emit('dodge', r.i); else this.hit(r, 'tumble', w.owner); }
       }
     }
     this.waves = this.waves.filter(w => w.ttl > 0);
@@ -396,7 +400,7 @@ export class Race {
       m.ttl -= dt; m.dist += 47 * dt; m.wob += dt * 9;
       const t = m.target >= 0 ? this.racers[m.target] : null;
       let goal = tr.lineAt(m.dist);
-      if (t && t.fallT <= 0) { const d = t.dist - m.dist; if (d < 45 && d > 0) goal = t.x; if (d < -6) m.target = -1; m.h = damp(m.h, d < 20 ? 0.9 : 2.2, 3, dt); }
+      if (t && t.fallT <= 0) { const d = t.dist - m.dist; if (d < 45 && d > 0) goal = t.x; if (d < -4) { m.target = -1; if (d > -9 && t.invT <= 0) this.emit('dodge', t.i); } m.h = damp(m.h, d < 20 ? 0.9 : 2.2, 3, dt); }
       m.x += clamp(goal - m.x, -1, 1) * 9 * dt;
       for (const r of this.racers) if (r.i !== m.owner && m.ttl > 0 && Math.abs(tr.delta(m.dist, r.dist)) < 1.6 && Math.abs(m.x - r.x) < 1.6) {
         if (r.h > 1.5) { if (r.i === m.target) { m.target = -1; this.emit('dodge', r.i); } } else { this.hit(r, 'tumble', m.owner); m.ttl = 0; }

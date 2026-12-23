@@ -1,5 +1,5 @@
 import { describe, Link, peer } from './link.ts';
-import { BEAT, CAST, follow, type FromPhone, HOP, type PadAct, startAt, type ToPhone, type View } from './pads.ts';
+import { BEAT, CAST, Finger, type FromPhone, type PadAct, type ToPhone, type View } from './pads.ts';
 import { runeSvg } from './ui/runes.ts';
 /** The phone is only a controller. It must never need 3D, sound, web fonts or a direct line: some iPhones block them. */
 const $ = (id: string) => document.getElementById(id)!, body = document.body, clean = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
@@ -22,7 +22,7 @@ function hear(m: ToPhone) {
 }
 function show(w: View) {
   if (w.s === 'full') { view = null; return note('Two phones are playing already.'); } const old = view; view = w; if (old?.s !== w.s) { release(); body.dataset.s = w.s; }
-  body.style.setProperty('--c', w.c); $('who').textContent = w.two ? `Player ${w.p + 1}` : 'Player'; $('name').textContent = w.name; body.toggleAttribute('data-trial', w.trial); $('cast').classList.toggle('full', !!w.spell); $('spell').textContent = w.spell; $('runes').innerHTML = w.runes.map(runeSvg).join(''); send(true);
+  body.style.setProperty('--c', w.c); $('who').textContent = w.two ? `Player ${w.p + 1}` : 'Player'; $('name').textContent = w.name; body.toggleAttribute('data-trial', w.trial); $('hand').classList.toggle('full', !!w.spell); $('spell').textContent = w.spell; $('runes').innerHTML = w.runes.map(runeSvg).join(''); send(true);
 }
 const status = () => { $('bad').textContent = view && !linked && !quick() ? 'Connection lost …' : ''; };
 
@@ -36,7 +36,7 @@ function send(now = false) {
   repeat = fresh ? 2 : Math.max(0, repeat - 1); if (!quick() && !fresh && !now && t - at < BEAT) return; sent = s; at = t; const m: FromPhone = { k: 'i', n: ++n, x: Math.round(x * 20) / 20, b, v: view?.v ?? -1 };
   if (dc?.readyState === 'open') try { dc.send(JSON.stringify(m)); } catch { /* closing */ } if (!quick()) link.send({ t: 'h', m });
 }
-setInterval(() => { send(); status(); }, 16);
+setInterval(() => { aim(); send(); status(); }, 16);
 const menu = (a: PadAct) => link?.send({ t: 'h', m: { k: 'm', a } satisfies FromPhone });
 /** Asks for a direct line between phone and computer. In the same Wi-Fi it answers much faster than the way over the internet. */
 async function direct() {
@@ -46,24 +46,25 @@ async function direct() {
   try { const sdp = await describe(mine); if (sdp && pc === mine) link?.send({ t: 'h', m: { k: 'rtc', sdp } satisfies FromPhone }); } catch { /* the room works too */ }
 }
 
-// --- Thumbs
-let thumb: number | null = null, origin = 0; const R = 46, steer = $('steer'), knob = $('knob'), keys = new Map<number, { el: HTMLElement; bit: number; timer: number }>();
-const place = () => { knob.style.transform = `translateX(${x * Math.min(70, steer.clientWidth / 2 - 50)}px)`; };
-function release() { thumb = null; x = b = 0; for (const k of keys.values()) { k.el.classList.remove('on'); clearInterval(k.timer); } keys.clear(); steer.classList.remove('down'); place(); send(); }
+// --- Fingers: the whole screen steers in a race, the menus have buttons.
+const finger = new Finger(), race = $('race'), knob = $('knob'), ring = $('ring'), keys = new Map<number, { el: HTMLElement; timer: number }>();
+function aim() {
+  x = finger.steer(performance.now()); b = finger.casting ? CAST : 0; race.classList.toggle('down', finger.down); if (!finger.down) { knob.style.transform = ring.style.transform = ''; return; }
+  ring.style.transform = `translate(${finger.origin}px, ${finger.y}px)`; knob.style.transform = `translate(${finger.origin + x * Finger.R}px, ${finger.y}px)`;
+}
+function release() { finger.release(); for (const k of keys.values()) { k.el.classList.remove('on'); clearInterval(k.timer); } keys.clear(); aim(); send(); }
 document.addEventListener('pointerdown', e => {
-  const el = (e.target as Element).closest<HTMLElement>('#steer, .key'); if (!el) return; e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { /* already gone */ }
-  if (el === steer) { if (thumb !== null) return; thumb = e.pointerId; const r = el.getBoundingClientRect(); origin = startAt(e.clientX, r.left, r.width, R); el.classList.add('down'); turn(e.clientX); send(true); return; }
-  const bit = el.id === 'hop' ? HOP : el.id === 'cast' ? CAST : 0, a = el.dataset.a as PadAct | undefined; let timer = 0; el.classList.add('on'); navigator.vibrate?.(8);
-  if (bit) { b |= bit; send(true); } else if (a) { menu(a); if (a !== 'ok' && a !== 'back') { let k = 0; timer = window.setInterval(() => { if (++k > 2) menu(a); }, 130); } } keys.set(e.pointerId, { el, bit, timer });
+  const el = (e.target as Element).closest<HTMLElement>('#race, .key'); if (!el) return; e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { /* already gone */ }
+  if (el === race) { if (finger.press(e.pointerId, e.clientX, e.clientY, performance.now()) && view?.spell) { navigator.vibrate?.(15); $('hand').classList.remove('cast'); void $('hand').offsetWidth; $('hand').classList.add('cast'); } aim(); send(true); return; }
+  const a = el.dataset.a as PadAct; let timer = 0; el.classList.add('on'); navigator.vibrate?.(8); menu(a); if (a !== 'ok' && a !== 'back') { let k = 0; timer = window.setInterval(() => { if (++k > 2) menu(a); }, 130); } keys.set(e.pointerId, { el, timer });
 });
-const turn = (px: number) => { origin = follow(origin, px, R); x = Math.max(-1, Math.min(1, (px - origin) / R)); if (Math.abs(x) < 0.08) x = 0; place(); };
-addEventListener('pointermove', e => { if (e.pointerId === thumb) { turn(e.clientX); send(); } });
+addEventListener('pointermove', e => { finger.move(e.pointerId, e.clientX, e.clientY); aim(); send(); });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, ev => {
-  const e = ev as PointerEvent; if (t === 'pointerup') void awake(); if (e.pointerId === thumb) { thumb = null; x = 0; steer.classList.remove('down'); place(); send(true); return; }
-  const k = keys.get(e.pointerId); if (!k) return; keys.delete(e.pointerId); clearInterval(k.timer); if ([...keys.values()].some(q => q.el === k.el)) return; k.el.classList.remove('on'); if (k.bit) { b &= ~k.bit; send(true); }
+  const e = ev as PointerEvent; if (t === 'pointerup') void awake(); finger.lift(e.pointerId, performance.now()); aim(); send(true);
+  const k = keys.get(e.pointerId); if (!k) return; keys.delete(e.pointerId); clearInterval(k.timer); if (![...keys.values()].some(q => q.el === k.el)) k.el.classList.remove('on');
 });
 $('pause').addEventListener('click', () => menu('pause')); document.addEventListener('contextmenu', e => e.preventDefault());
-// Keeps iPhones from scrolling, zooming or going back while a thumb steers.
+// Keeps iPhones from scrolling, zooming or going back while a finger steers.
 for (const t of ['touchstart', 'touchmove']) document.addEventListener(t, e => { if (e.cancelable && !(e.target as Element).closest('button, input')) e.preventDefault(); }, { passive: false });
 
 /** Keeps the screen on, and hides the address bar where the phone allows it. */

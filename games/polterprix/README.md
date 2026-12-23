@@ -5,13 +5,14 @@ Two-player split-screen racing with possessed, galloping furniture. Pick a ghost
 One hand per player is enough. Two ways to steer, chosen on the title page:
 
 - **Keyboard**: both players share it. Gamepads work too.
-- **Smartphones**: each player scans the code on the screen with their phone. The left thumb steers, the right thumb hops and casts, and the phone also moves through the menus. If a phone locks or loses its connection, the race pauses until it is back.
+- **Smartphones**: each player scans the code on the screen with their phone. The whole screen steers: slide one finger left or right, and tap twice to cast. The phone also moves through the menus. If a phone locks or loses its connection, the race pauses until it is back.
 
 | | Player 1 | Player 2 |
 | --- | --- | --- |
 | Steer | A, D | ←, → |
-| Hop, hold to drift | W or Space | ↑ or / (`-` on German keyboards) |
-| Cast a spell | S or E | ↓ or . |
+| Cast a spell | S or Space | ↓ or / (`-` on German keyboards) |
+
+Steering hard through a bend starts a drift by itself, and straightening out gives a boost.
 
 The furniture gallops on its own and has no brake. **Settings** has classic controls with a gas key for each player, all keys, and the picture quality.
 

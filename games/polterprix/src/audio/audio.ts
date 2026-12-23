@@ -65,7 +65,6 @@ export class Sound {
       case 'back': this.tone(420, 0.1, { type: 'triangle', v: 0.16, to: 240 }); break;
       case 'count': this.tone(330, 0.24, { type: 'square', v: 0.14, lp: 1800 }); this.tone(165, 0.3, { type: 'triangle', v: 0.3 }); break;
       case 'go': for (const f of [330, 415, 494, 660]) this.tone(f, 0.6, { type: 'sawtooth', v: 0.08, lp: 3000 }); this.tone(250, 0.8, { v: 0.2, to: 1100, vib: 0.03 }); this.noise(0.5, { f: 3000, v: 0.12, type: 'highpass' }); break;
-      case 'hop': this.tone(210, 0.12, { type: 'triangle', v: 0.17, to: 430, ...p }); break;
       case 'land': this.tone(110, 0.12, { v: 0.35, to: 48, ...p }); this.noise(0.1, { f: 420, v: 0.14, ...p }); break;
       case 'thud': this.tone(70, 0.3, { v: 0.5, to: 30, ...p }); break;
       case 'charge': this.tone(440 * x, 0.12, { type: 'square', v: 0.07, to: 660 * x, ...p }); break;

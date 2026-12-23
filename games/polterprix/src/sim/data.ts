@@ -32,7 +32,7 @@ export const SPELLS: Record<SpellId, { name: string; text: string }> = {
   tea: { name: 'Spilled Tea', text: 'A slippery puddle behind you' },
   jar: { name: 'Bell Jar', text: 'A glass dome that blocks one hit' },
   comet: { name: 'Comet', text: 'Blaze through everything' },
-  wave: { name: 'Bath Time', text: 'A tidal wave rolls ahead. Hop over it!' },
+  wave: { name: 'Bath Time', text: 'A tidal wave rolls ahead, open on one side' },
   giant: { name: 'Overgrown', text: 'Become enormous and flatten rivals' },
   cloud: { name: 'Hot Potato Cloud', text: 'A storm that jumps to whoever is touched' },
   moths: { name: 'Moth Squad', text: 'Three burning moths hunt the racers ahead' },

@@ -1,4 +1,4 @@
-import { CAST, HOP } from './pads.ts';
+import { CAST } from './pads.ts';
 import { Phones } from './phones.ts';
 import { clamp } from './sim/math.ts';
 import { noInput, type Input } from './sim/race.ts';
@@ -9,7 +9,7 @@ export type Device = 'keys' | 'pad' | 'phone';
 /** Keyboard, gamepads and phones. One pad belongs to player 2 (player 1 has the keyboard); two pads take one player each. */
 export class Controls {
   held = new Set<string>(); tapped = new Set<string>(); players = 2; onMenu: (p: number, a: MenuAct) => void = () => {}; capture: ((code: string) => void) | null = null; onAny: () => void = () => {};
-  /** Before the start, galloping alone must not count as holding the gas: that would be a false start. */ countdown: number | null = null; /** What each player used last, for the keys shown on screen. */ by: Device[] = ['keys', 'keys']; phones = new Phones(); private gasAt: (number | null)[] = [null, null, null, null]; /** While racing, Ctrl and Alt are ordinary keys. */ playing = false; private padPrev = new Map<number, Record<string, boolean>>(); private rep = new Map<string, number>();
+  /** Before the start, galloping alone must not count as holding the gas: that would be a false start. */ countdown: number | null = null; /** What each player used last, for the keys shown on screen. */ by: Device[] = ['keys', 'keys']; phones = new Phones(); private castAt: (number | null)[] = [null, null, null, null]; private castWas = [false, false, false, false]; /** While racing, Ctrl and Alt are ordinary keys. */ playing = false; private padPrev = new Map<number, Record<string, boolean>>(); private rep = new Map<string, number>();
   constructor() {
     addEventListener('keydown', e => {
       if (e.metaKey || ((e.ctrlKey || e.altKey) && !this.playing && !this.capture && !/^(Control|Alt)/.test(e.code)) || /^F\d+$/.test(e.key)) return;
@@ -22,7 +22,7 @@ export class Controls {
   private menuKey(c: string, rep: boolean) {
     const K = save.settings.keys, dir: [keyof typeof K[0], MenuAct][] = [['left', 'left'], ['right', 'right'], ['gas', 'up'], ['down', 'down']];
     if (c === 'Escape') return void (!rep && this.onMenu(-1, 'pause')); if (c === 'Backspace') return void (!rep && this.onMenu(-1, 'back'));
-    for (const p of [0, 1]) { for (const [k, a] of dir) if (K[p][k] === c) return this.onMenu(this.players === 1 ? 0 : p, a); if (!rep && (K[p].drift === c || K[p].cast === c)) return this.onMenu(this.players === 1 ? 0 : p, 'ok'); }
+    for (const p of [0, 1]) { for (const [k, a] of dir) if (K[p][k] === c) return this.onMenu(this.players === 1 ? 0 : p, a); if (!rep && K[p].cast === c) return this.onMenu(this.players === 1 ? 0 : p, 'ok'); }
     if (!rep && (c === 'Enter' || c === 'NumpadEnter')) this.onMenu(this.players === 1 ? 0 : 1, 'ok');
   }
   private pads() { return (navigator.getGamepads?.() ?? []).filter((p): p is Gamepad => !!p && p.connected && p.buttons.length >= 8); }
@@ -36,8 +36,8 @@ export class Controls {
       this.padPrev.set(g.index, s);
     });
   }
-  /** Flying start with the hop key: counts as gas when held for less than 1.1 s before the start. */
-  private launch(i: number, on: boolean) { if (this.countdown === null || !on) { this.gasAt[i] = null; return false; } return this.countdown - (this.gasAt[i] ??= this.countdown) < 1.1; }
+  /** Flying start: casting in the last second before the start counts as gas from then on. A double tap on a phone cannot be held. */
+  private launch(i: number, on: boolean) { const was = this.castWas[i]; this.castWas[i] = on; if (this.countdown === null) { this.castAt[i] = null; return false; } if (on && !was) this.castAt[i] = this.countdown; return (this.castAt[i] ?? -9) > -1.1; }
   /** The player who holds this phone. */
   whose(slot: number) { return this.players === 1 ? 0 : slot; }
   hasPhone(p: number) { return this.phones.slots.some((s, i) => s?.on && this.whose(i) === p); }
@@ -47,16 +47,14 @@ export class Controls {
       const i = this.players === 1 ? 0 : p, o = out[i], k = K[p], one = save.settings.auto[i];
       // Left and right together: the key pressed last wins, so changing direction is instant.
       let side = 0; for (const c of this.held) if (c === k.left || c === k.right) side = c === k.right ? 1 : -1; o.steer += side || (dn(k.right) ? 1 : 0) - (dn(k.left) ? 1 : 0);
-      o.drift ||= dn(k.drift); o.cast ||= dn(k.cast) || dn(k.down);
+      o.cast ||= dn(k.cast) || dn(k.down);
       if (!one) { o.gas ||= dn(k.gas); continue; }
-      // One hand is enough while the furniture gallops alone: up hops and drifts, down casts. There is no brake.
-      o.drift ||= dn(k.gas);
-      // Flying start. Holding the key too early only wastes it, it is no false start.
-      o.gas ||= this.launch(p, dn(k.gas) || dn(k.drift));
+      // One hand is enough while the furniture gallops alone. There is no brake. Casting too early before the start is no false start.
+      o.gas ||= this.launch(p, dn(k.cast) || dn(k.down));
     }
-    const pads = this.pads(); pads.forEach((g, i) => { const q = this.padPlayer(i, pads.length), o = out[q], b = (k: number) => !!g.buttons[k]?.pressed, x = g.axes[0] ?? 0, dz = 0.16; if (Math.abs(x) > dz) o.steer += Math.sign(x) * ((Math.abs(x) - dz) / (1 - dz)) ** 1.25; o.steer += (b(15) ? 1 : 0) - (b(14) ? 1 : 0); o.gas ||= b(0) || (g.buttons[7]?.value ?? 0) > 0.2; o.drift ||= b(5) || b(4); o.cast ||= b(1) || b(2) || b(3); if (g.buttons.some(z => z.pressed) || Math.abs(x) > 0.5) this.by[q] = 'pad'; });
+    const pads = this.pads(); pads.forEach((g, i) => { const q = this.padPlayer(i, pads.length), o = out[q], b = (k: number) => !!g.buttons[k]?.pressed, x = g.axes[0] ?? 0, dz = 0.16; if (Math.abs(x) > dz) o.steer += Math.sign(x) * ((Math.abs(x) - dz) / (1 - dz)) ** 1.25; o.steer += (b(15) ? 1 : 0) - (b(14) ? 1 : 0); o.gas ||= b(0) || (g.buttons[7]?.value ?? 0) > 0.2; o.cast ||= [1, 2, 3, 4, 5].some(b); if (g.buttons.some(z => z.pressed) || Math.abs(x) > 0.5) this.by[q] = 'pad'; });
     // A phone always works like one hand on the keyboard.
-    this.phones.slots.forEach((s, i) => { if (!s?.on) return; const p = this.whose(i), o = out[p], b = s.b | s.taps; o.steer += s.x; o.drift ||= !!(b & HOP); o.cast ||= !!(b & CAST); o.gas ||= this.launch(2 + i, !!(b & HOP)) || (this.countdown === null && this.by[p] === 'phone'); });
+    this.phones.slots.forEach((s, i) => { if (!s?.on) return; const p = this.whose(i), o = out[p], b = s.b | s.taps; o.steer += s.x; o.cast ||= !!(b & CAST); o.gas ||= this.launch(2 + i, !!(b & CAST)) || (this.countdown === null && this.by[p] === 'phone'); });
     out.forEach((o, i) => { o.steer = clamp(o.steer, -1, 1); if (save.settings.auto[i] && this.countdown === null) o.gas = true; });
     return out;
   }
@@ -64,8 +62,8 @@ export class Controls {
   consumed() { this.tapped.clear(); for (const s of this.phones.slots) if (s) s.taps = 0; }
   rumble(p: number, strong: number, ms: number) { this.phones.slots.forEach((_, i) => { if (this.whose(i) === p) this.phones.buzz(i, Math.round(ms * strong)); }); const pads = this.pads(); pads.forEach((g, i) => { if (this.padPlayer(i, pads.length) === p) void (g as any).vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: strong * 0.6 })?.catch?.(() => {}); }); }
 }
-/** All keys of a player that do this. With one-hand control the up and down keys come first. */
-export function keysFor(p: number, a: Act) { const k = save.settings.keys[p], one = save.settings.auto[p]; return a === 'drift' && one ? [k.gas, k.drift] : a === 'cast' ? [k.down, k.cast] : a === 'gas' && one ? [] : [k[a]]; }
+/** All keys of a player that do this. The one next to the arrows comes first. */
+export function keysFor(p: number, a: Act) { const k = save.settings.keys[p], one = save.settings.auto[p]; return a === 'cast' ? [k.down, k.cast] : a === 'gas' && one ? [] : [k[a]]; }
 const NAMES: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space', Enter: 'Enter', Slash: '/', Period: '.', Comma: ',', Backspace: 'Backspace', ShiftRight: 'Right shift', ShiftLeft: 'Left shift', ControlRight: 'Right ctrl', ControlLeft: 'Left ctrl', AltLeft: 'Left alt', AltRight: 'Right alt', Minus: '-', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']' };
 let layout: Map<string, string> | null = null;
 // The build keeps these letters in the fonts, because keyboards name their keys with them: ÄÖÜẞÅÆØÉÈÇÀÙÑŁäöüßåæøéèçàùñł§°´¨²µ£¿¡
