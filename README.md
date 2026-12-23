@@ -5,7 +5,7 @@ One website for all browser games: https://games.simonmcschubert.workers.dev
 - [Polterprix](games/polterprix/README.md): split-screen racing with possessed furniture
 - [Thornkeep](games/thornkeep/README.md): tower defense
 - [Overcommit](games/overcommit/README.md): real-time strategy
-- [Lanternfall](games/unterm-schnee/README.md): exploring together, one TV and up to eight phones (in progress, not on the home page yet)
+- [Lanternfall](games/unterm-schnee/README.md): exploring together, one TV and up to eight phones
 
 One Cloudflare Worker named `games` serves everything as plain files, so requests are free and unlimited. Only `/api/*` runs code ([server/index.ts](server/index.ts)): it passes messages between the big screen and the phones of Lanternfall and Polterprix through a Durable Object. The free plan allows 100,000 requests a day for both games together; 20 messages from a phone count as one request.
 
