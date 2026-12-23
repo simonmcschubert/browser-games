@@ -12,35 +12,54 @@ export class Boden {
     const ring = new T.RingGeometry(1, 2, 200, 44); { const p = ring.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y), a = Math.atan2(y, x), k = 126 * (1000 / 126) ** (r - 1); p.setXYZ(i, Math.cos(a) * k, 0, Math.sin(a) * k); } const q = ring.index!.array as any; for (let i = 0; i < q.length; i += 3) { const t = q[i]; q[i] = q[i + 1]; q[i + 1] = t; } fern.push(ring); }
     const m = stoff(new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.86, metalness: 0 }), {
       weich: 0.22, vertex: 'w.y += atem(w.xz);', kopf: `varying float vFell;
-        float spurH(vec2 p) { vec2 u = p / ${SPUR_M.toFixed(1)} + .5; return texture2D(uSpur, vec2(u.x, 1. - u.y)).r; }`, vorn: 'varying float vFell;',
+        float spurH(vec2 p) { vec2 u = p / ${SPUR_M.toFixed(1)} + .5; return textureLod(uSpur, vec2(u.x, 1. - u.y), 0.).r; }`, vorn: 'varying float vFell;',
       farbe: `float entf = length(cameraPosition - vW); float fk = (1. - smoothstep(uFell.z * .55, uFell.z, length(vW.xz - uFell.xy) + (fbm(vW.xz * .5) - .5) * 7.)); float spurT = entf < 70. ? spurH(vW.xz) : 0.;
         diffuseColor.rgb = mix(vec3(.80, .86, .95), vec3(.70, .79, .93), fbm(vW.xz * .13)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.10, .072, .05), fk); diffuseColor.rgb *= 1. - spurT * .38;`,
       normale: `{ vec3 nWe = inverseTransformDirection(normal, viewMatrix); vec2 p = vW.xz; float nahe = exp(-entf * .028), mitt = exp(-entf * .009); vec2 e = vec2(.35, 0.);
-        vec2 g = vec2(texture2D(uSchneeH, (p + e.xy) * .052).r - texture2D(uSchneeH, (p - e.xy) * .052).r, texture2D(uSchneeH, (p + e.yx) * .052).r - texture2D(uSchneeH, (p - e.yx) * .052).r) * 1.15 * mitt; vec2 e2 = vec2(2.2, 0.);
+        vec2 flug = vec2(dot(p, vec2(.80, .60)), dot(p, vec2(-.60, .80)));
+        p += vec2(.87, .64) * sin(flug.y * .37 + sin(flug.x * .21)) + vec2(.64, -.42) * sin(flug.x * .46);
+        vec2 g = vec2(texture2D(uSchneeH, (p + e.xy) * .052).r - texture2D(uSchneeH, (p - e.xy) * .052).r, texture2D(uSchneeH, (p + e.yx) * .052).r - texture2D(uSchneeH, (p - e.yx) * .052).r) * .86 * mitt; vec2 e2 = vec2(2.2, 0.);
         g += vec2(texture2D(uSchneeH, (p + e2.xy) * .011).r - texture2D(uSchneeH, (p - e2.xy) * .011).r, texture2D(uSchneeH, (p + e2.yx) * .011).r - texture2D(uSchneeH, (p - e2.yx) * .011).r) * .38;
-        vec3 d1 = texture2D(uSchneeN, p * .33).xyz * 2. - 1., d2 = texture2D(uSchneeN, p.yx * 1.1).xyz * 2. - 1.; g -= (d1.xy * .17 + d2.xy * .13) * nahe;
-        if (entf < 70.) { float s = .10; g -= vec2(spurH(p + vec2(s, 0.)) - spurH(p - vec2(s, 0.)), spurH(p + vec2(0., s)) - spurH(p - vec2(0., s))) * 1.5 * exp(-entf * .02); }
+        vec3 d1 = texture2D(uSchneeN, p * .33).xyz * 2. - 1., d2 = texture2D(uSchneeN, p.yx * 1.1).xyz * 2. - 1.; g -= (d1.xy * .23 + d2.xy * .14) * nahe;
+        p = vW.xz; if (entf < 70.) { float s = .10; g -= vec2(spurH(p + vec2(s, 0.)) - spurH(p - vec2(s, 0.)), spurH(p + vec2(0., s)) - spurH(p - vec2(0., s))) * 1.5 * exp(-entf * .02); }
         nWe = normalize(nWe - vec3(g.x, 0., g.y) * (1. - fk)); normal = normalize((viewMatrix * vec4(nWe, 0.)).xyz); }`,
       licht: `{ vec3 V = richtung(cameraPosition - vW); float gegen = pow(max(dot(-V, uMond), 0.), 3.); outgoingLight += vec3(.016, .028, .048) * gegen * (1. - fk) * uHell; outgoingLight += diffuseColor.rgb * aurora(normalize(vec3(nW.x * .5, .75, -.45 + nW.z * .4))) * .24;
-        vec3 gl = vec3(0.); for (int k = 0; k < 2; k++) { float s = k == 0 ? 60. : 30.; vec3 q = vec3(vW.xz * s, 0.), i = floor(q), h = hsh3(i + float(k) * 13.); vec2 f = fract(q.xy) - .5 - (h.xy - .5) * .6; vec3 mn = normalize(vec3(h.x - .5, .75, h.y - .5)); float an = pow(max(dot(reflect(-V, mn), uMond), 0.), 34.); gl += vec3(.75, .88, 1.) * an * (1. - smoothstep(.05, .34, length(f))) * (1. - smoothstep(2., k == 0 ? 9. : 20., entf)) * step(.80, h.z) * 1.6;
-          gl += lampen(vW, nW, .6) * (1. - smoothstep(.05, .3, length(f))) * (1. - smoothstep(3., 13., entf)) * step(.93, h.z) * pow(max(0., sin(dot(V, h * 90.) + h.x * 30.)), 8.) * 3.5; } outgoingLight += gl * (1. - fk) * (1. - spurT); }`,
+        // Light breaks on the windward crests, with a blue shadow in the troughs.
+        vec3 halb = richtung(uMond + V);
+        float glanz = pow(max(dot(halb, nW), 0.), 46.);
+        float rand = 1. - clamp(dot(V, nW), 0., 1.);
+        outgoingLight += vec3(.044, .064, .093) * (glanz * .46 + rand * rand * .13) * (1. - fk) * uHell * (1. - spurT);
+        vec3 gl = vec3(0.);
+        if (entf < 20.) {
+          vec3 licht = lampen(vW, nW, .6);
+          for (int k = 0; k < 2; k++) { float s = k == 0 ? 60. : 30.; vec3 q = vec3(vW.xz * s, 0.), i = floor(q), h = hsh3(i + float(k) * 13.); vec2 f = fract(q.xy) - .5 - (h.xy - .5) * .6; vec3 mn = normalize(vec3(h.x - .5, .75, h.y - .5)); float an = pow(max(dot(reflect(-V, mn), uMond), 0.), 34.); gl += vec3(.75, .88, 1.) * an * (1. - smoothstep(.05, .34, length(f))) * (1. - smoothstep(2., k == 0 ? 9. : 20., entf)) * step(.80, h.z) * 1.6;
+            gl += licht * (1. - smoothstep(.05, .3, length(f))) * (1. - smoothstep(3., 13., entf)) * step(.93, h.z) * pow(max(0., sin(dot(V, h * 90.) + h.x * 30.)), 8.) * 3.5;
+          }
+        }
+        outgoingLight += gl * (1. - fk) * (1. - spurT); }`,
     });
     for (const g of [nah, ...fern]) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, hoehe(x, z)); } g.computeVertexNormals(); const n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), e = 0.6, v = new T.Vector3(hoehe(x - e, z) - hoehe(x + e, z), 2 * e, hoehe(x, z - e) - hoehe(x, z + e)).normalize(); n.setXYZ(i, v.x, v.y, v.z); } const o = new T.Mesh(g, m); o.receiveShadow = true; o.frustumCulled = false; this.o.add(o); }
     // The two meshes overlap a little; the far one lies slightly deeper there.
     { const p = ring.attributes.position; for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getZ(i)); if (r < 190) p.setY(i, p.getY(i) - 1.2 * Math.max(0, 1 - (r - 126) / 60)); } }
     this.baueEis(tex.eis); this.baueFell(tex.fell);
     const ortho = (s: number) => { const c = new T.OrthographicCamera(-s / 2, s / 2, s / 2, -s / 2, 0.1, 10); c.position.y = 5; c.up.set(0, 0, -1); c.lookAt(0, 0, 0); return c; }; this.spurC = ortho(SPUR_M); this.karteC = ortho(KARTE_M);
-    const q = new T.PlaneGeometry(1, 1); q.rotateX(-Math.PI / 2); this.tritt = new T.InstancedMesh(q, new T.ShaderMaterial({ transparent: true, depthTest: false, blending: T.CustomBlending, blendEquation: T.MaxEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, vertexShader: 'varying vec2 u; varying float k; void main() { u = uv * 2. - 1.; k = instanceColor.r; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 u; varying float k; void main() { float r = length(u); gl_FragColor = vec4((1. - smoothstep(.35, 1., r)) * k, 0., 0., 1.); }' }), 64); this.tritt.instanceColor = new T.InstancedBufferAttribute(new Float32Array(192), 3); this.tritt.frustumCulled = false; this.spurS.add(this.tritt);
+    const q = new T.PlaneGeometry(1, 1); q.rotateX(-Math.PI / 2); this.tritt = new T.InstancedMesh(q, new T.ShaderMaterial({ transparent: true, depthTest: false, blending: T.CustomBlending, blendEquation: T.MaxEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor, vertexShader: 'varying vec2 u; varying float k; void main() { u = uv * 2. - 1.; k = instanceColor.r; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 u; varying float k; void main() { vec2 p = vec2(u.x * (1.26 + .18 * u.y), u.y); float r = length(vec2(p.x, max(abs(p.y) - .32, 0.) * 1.32)); float heel = smoothstep(.08, .18, abs(p.y - .26)); gl_FragColor = vec4((1. - smoothstep(.43, .97, r)) * (.72 + .28 * heel) * k, 0., 0., 1.); }' }), 64); this.tritt.instanceColor = new T.InstancedBufferAttribute(new Float32Array(192), 3); this.tritt.frustumCulled = false; this.spurS.add(this.tritt);
     this.licht = new T.InstancedMesh(q.clone(), new T.ShaderMaterial({ transparent: true, depthTest: false, blending: T.AdditiveBlending, uniforms: { m: { value: glanz() } }, vertexShader: 'varying vec2 u; varying vec3 c; void main() { u = uv * 2. - 1.; c = instanceColor; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 u; varying vec3 c; void main() { float r = dot(u, u); gl_FragColor = vec4(c * pow(max(0., 1. - r), 2.) / (1. + r * 7.), 1.); }' }), 256); this.licht.instanceColor = new T.InstancedBufferAttribute(new Float32Array(768), 3); this.licht.frustumCulled = false; this.karteS.add(this.licht);
   }
   private baueEis(tex: T.Texture) {
     const g = new T.CircleGeometry(SEE.r + 6, 72); g.rotateX(-Math.PI / 2); const m = stoff(new T.MeshStandardMaterial({ color: '#05080d', roughness: 0.3 }), { vertex: 'w.y += atem(uSee.xy);', uni: { uEis: { value: tex }, uTief: { value: this.eisLicht } }, kopf: 'uniform sampler2D uEis; uniform vec4 uTief;', weich: 0.1,
       licht: `{ vec3 V = richtung(cameraPosition - vW), N = normalize(vec3((texture2D(uSchneeN, vW.xz * .09).xy - .5) * .06, 1.).xzy); vec3 e1 = texture2D(uEis, vW.xz * .055).rgb, e2 = texture2D(uEis, (vW.xz + V.xz / max(V.y, .25) * -.55) * .031 + .37).rgb; float fr = .05 + .95 * pow(1. - clamp(dot(N, V), 0., 1.), 4.2); vec3 R = reflect(-V, N); R.y = abs(R.y);
-        vec3 tief = vec3(.004, .012, .022); float w = exp(-dot(vW.xz + V.xz / max(V.y, .25) * -2.5 - uTief.xy, vW.xz + V.xz / max(V.y, .25) * -2.5 - uTief.xy) / (uTief.z * uTief.z + .01)) * uTief.w; tief += vec3(.10, .62, .55) * w * (.55 + .9 * e2.g) + vec3(.9, .7, .35) * pow(max(w, 0.), 4.) * .7;
-        vec3 L = lampen(vW, vec3(0., 1., 0.), .8); float r1 = smoothstep(.03, .20, dot(e1, vec3(.33))), r2 = smoothstep(.04, .24, dot(e2, vec3(.33))); vec3 sp = himmel(R); for (int i = 0; i < ${LAMPEN}; i++) if (uKap[i].w > 0.) { vec3 a = uKap[i].xyz - vW, b = vec3(0., 1.2, 0.); float k = clamp(dot(R.xz, a.xz) / max(dot(R.xz, R.xz), .001), 0., 30.); vec3 q = R * k; float dh = length(q.xz - a.xz), y = q.y; sp *= 1. - .92 * (1. - smoothstep(.2, .36, dh)) * (1. - smoothstep(1.5, 1.75, y)); }
+        vec3 tief = vec3(.004, .012, .022); float w = exp(-dot(vW.xz + V.xz / max(V.y, .25) * -2.5 - uTief.xy, vW.xz + V.xz / max(V.y, .25) * -2.5 - uTief.xy) / (uTief.z * uTief.z + .01)) * uTief.w; tief += vec3(.068, .56, .57) * w * (.53 + 1.34 * e2.g) + vec3(.9, .7, .35) * pow(max(w, 0.), 4.) * .7;
+        vec3 L = lampen(vW, vec3(0., 1., 0.), .8); float r1 = smoothstep(.009, .12, dot(e1, vec3(.33))), r2 = smoothstep(.014, .19, dot(e2, vec3(.33))); vec3 sp = himmel(R); for (int i = 0; i < ${LAMPEN}; i++) if (uKap[i].w > 0.) { vec3 a = uKap[i].xyz - vW, b = vec3(0., 1.2, 0.); float k = clamp(dot(R.xz, a.xz) / max(dot(R.xz, R.xz), .001), 0., 30.); vec3 q = R * k; float dh = length(q.xz - a.xz), y = q.y; sp *= 1. - .92 * (1. - smoothstep(.2, .36, dh)) * (1. - smoothstep(1.5, 1.75, y)); }
         outgoingLight = tief + (r1 * vec3(.55, .75, .85) + r2 * vec3(.16, .26, .32)) * (vec3(.03, .05, .08) * uHell + L * .8 + aurora(vec3(0., .8, -.6)) * .4) + L * vec3(.010, .016, .02) + sp * fr * 1.2;
         for (int i = 0; i < ${LAMPEN}; i++) if (uL[i].w > 0.) { vec3 l = richtung(uL[i].xyz - vW); vec3 rr = normalize(vec3(R.x, R.y * .55, R.z)), ll = normalize(vec3(l.x, l.y * .55, l.z)); outgoingLight += uLC[i] * uL[i].w * pow(max(dot(rr, ll), 0.), 900.) * 2.2 * exp(-distance(uL[i].xyz, vW) * .08); }
-        float s = smoothstep(.62, .95, fbm(vW.xz * .28 + 4.) * .95 + smoothstep(uSee.z - 6., uSee.z + 1., length(vW.xz - uSee.xy)) * .7); outgoingLight = mix(outgoingLight, vec3(.72, .8, .92) * (vec3(.016, .028, .048) * uHell + L + aurora(vec3(0., .8, -.6)) * .34), s * .85); }` });
+        float rand = smoothstep(uSee.z - 9., uSee.z - 3.5, length(vW.xz - uSee.xy));
+        float wolke = fbm(vW.xz * .28 + 4.);
+        float s = smoothstep(.58, .92, wolke * .85 + (.54 + .46 * e1.r) * rand);
+        outgoingLight += vec3(.066,.14,.21) * (r1 + r2 * .39) * (.25 + w + .45 * rand);
+        outgoingLight += vec3(.009,.021,.028) * wolke * (.76 + .54 * w);
+        outgoingLight += vec3(.021,.036,.055) * (1. - smoothstep(.015,.13,abs(wolke + .49 * rand - .75))) * rand;
+        outgoingLight = mix(outgoingLight, vec3(.72, .8, .92) * (vec3(.016, .028, .048) * uHell + L + aurora(vec3(0., .8, -.6)) * .34), s * .85); }` });
     const o = new T.Mesh(g, m); o.position.set(SEE.x, EIS_Y, SEE.z); o.receiveShadow = true; this.o.add(o);
   }
   /** Long hair that melts out of the snow and sways with the breath. People think it is grass. */

@@ -14,8 +14,22 @@ export class Wald {
     const M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
     const nadel = stoff(new T.MeshStandardMaterial({ map: tex['tanne-ast'], alphaTest: 0.42, side: T.DoubleSide, roughness: 0.82, vertexColors: true }), { atem: true, weich: 0.7,
       vertex: '{ float h = max(w.y - instanceMatrix[3].y, 0.); w.xz += uWind * (sin(uT * .9 + instanceMatrix[3].x * .3 + h * .25) * .012 + ns(w.xz * .5 - uWind * uT) * .012) * h; }',
-      farbe: 'if (imWeg(vW, gl_FragCoord.xy)) discard; { float l = dot(diffuseColor.rgb, vec3(.33)), weiss = smoothstep(.42, .7, min(diffuseColor.r, diffuseColor.b)); vec3 gr = mix(vec3(l), diffuseColor.rgb, .5) * vec3(.55, .80, .86); float auf = smoothstep(.38, .62, fbm(vW.xz * 1.7 + vW.y * .9)) * .55; diffuseColor.rgb = mix(gr, vec3(.74, .82, .94), clamp(weiss + auf * (1. - weiss) * smoothstep(.1, .3, l), 0., 1.)); }',
-      licht: 'outgoingLight += diffuseColor.rgb * (aurora(vec3(0., .75, -.66)) * .3 + vec3(.020, .032, .055) * (.5 + .5 * nW.y)) * vColor.r; { vec3 V = normalize(vW - cameraPosition); outgoingLight += diffuseColor.rgb * vec3(.03, .05, .08) * pow(max(dot(V, uMond), 0.), 4.) * uHell * 1.6; }' });
+      farbe: `if (imWeg(vW, gl_FragCoord.xy)) discard;
+        // The texture has snow already. Extend it in patches so neighbouring
+        // trees carry different amounts and needles show through the frost.
+        float hell = dot(diffuseColor.rgb, vec3(.33));
+        float weiss = smoothstep(.16, .53, min(diffuseColor.r, diffuseColor.b));
+        vec3 gruen = mix(vec3(hell), diffuseColor.rgb, .63) * vec3(.44, .77, .77);
+        float flocke = fbm(vW.xz * 1.27 + vW.y * .83);
+        float eis = smoothstep(.36, .68, flocke) * smoothstep(.032, .18, hell);
+        diffuseColor.rgb = mix(gruen, vec3(.73, .84, .98) * (.63 + .43 * hell), max(weiss, eis));`,
+      licht: `{
+        vec3 V = richtung(vW - cameraPosition);
+        float rand = pow(max(dot(V, uMond), 0.), 4.);
+        vec3 kante = vec3(.048, .071, .105) * rand * uHell;
+        outgoingLight += diffuseColor.rgb * (aurora(vec3(0., .75, -.66)) * .39
+          + vec3(.019, .032, .055) * (.64 + .36 * nW.y) + kante) * vColor.r;
+      }` });
     const rinde = (o: Parameters<typeof stoff>[1] = {}) => stoff(new T.MeshStandardMaterial({ map: tex.rinde, normalMap: tex['rinde-normal'], roughness: 0.92, vertexColors: true }), { atem: true, weich: 0.35, ...o });
     const stammM = rinde({ farbe: 'if (imWeg(vW, gl_FragCoord.xy)) discard; diffuseColor.rgb *= vec3(.42, .40, .42);' }), punkte: Kugel[] = [];
     for (let a = 0; a < 3; a++) {
@@ -24,8 +38,8 @@ export class Wald {
       l.forEach((b) => { const s = b.s * (a === 1 ? 1.12 : 1); this.hart.push({ x: b.x, z: b.z, r: 0.75 * s }); M.compose(P.set(b.x, hoehe(b.x, b.z) - 0.12, b.z), Q.setFromAxisAngle(Y, b.dreh), new T.Vector3(s, s, s)); if (!b.kugeln) return; const tn: Tanne = { x: b.x, z: b.z, r: 0, an: -1, kugeln: [], c: BERNSTEIN.clone(), licht: 0 };
         ko.forEach((k, i) => { const q = k.clone().applyMatrix4(M), z = { x: q.x, y: q.y - 0.16, z: q.z, c: BERNSTEIN.clone(), k: 0, ziel: 0, ab: 0, nr: i % 8 }; tn.kugeln.push(z); punkte.push(z); }); this.tannen.push(tn); });
     }
-    this.alle = punkte; const kg = new T.SphereGeometry(0.11, 18, 14); this.kugeln = new T.InstancedMesh(kg, stoff(new T.MeshStandardMaterial({ color: '#0a0f16', roughness: 0.15 }), { atem: true, vorn: 'attribute float an; attribute vec3 kf; varying float vAn; varying vec3 vKf;', vertex: 'vAn = an; vKf = kf;', kopf: 'varying float vAn; varying vec3 vKf;', farbe: 'if (imWeg(vW, gl_FragCoord.xy)) discard;', weich: 0.6,
-      licht: '{ vec3 V = richtung(cameraPosition - vW); float nv = max(dot(nW, V), 0.), fr = .06 + .94 * pow(max(1. - nv, 0.), 3.); vec3 R = reflect(-V, nW); outgoingLight = himmel(R) * fr * 1.6 + vec3(.012, .02, .03) + lampen(vW, nW, .2) * .10; float fro = smoothstep(.45, .8, fbm(nW.xy * 5. + vKf.xy * 9.) + nW.y * .35); outgoingLight = mix(outgoingLight, vec3(.10, .13, .18) + lampen(vW, nW, .5) * .4, fro * .6); outgoingLight += vKf * vAn * (pow(max(nv, 0.), 2.2) * 1.5 + .35); }' }), punkte.length);
+    this.alle = punkte; const kg = new T.SphereGeometry(0.11, 12, 9); this.kugeln = new T.InstancedMesh(kg, stoff(new T.MeshStandardMaterial({ color: '#0a0f16', roughness: 0.15 }), { atem: true, vorn: 'attribute float an; attribute vec3 kf; varying float vAn; varying vec3 vKf;', vertex: 'vAn = an; vKf = kf;', kopf: 'varying float vAn; varying vec3 vKf;', farbe: 'if (imWeg(vW, gl_FragCoord.xy)) discard;', weich: 0.6,
+      licht: '{ vec3 V = richtung(cameraPosition - vW); float nv = max(dot(nW, V), 0.), fr = .06 + .94 * pow(max(1. - nv, 0.), 3.); vec3 R = reflect(-V, nW); outgoingLight = himmel(R) * fr * 1.6 + vec3(.012, .02, .03) + lampen(vW, nW, .2) * .10; float fro = smoothstep(.45, .8, fbm(nW.xy * 5. + vKf.xy * 9.) + nW.y * .35); outgoingLight = mix(outgoingLight, vec3(.10, .13, .18) + lampen(vW, nW, .5) * .4, fro * .6); outgoingLight += mix(vKf, vec3(1.,.51,.17),.16) * vAn * (pow(max(nv, 0.), 2.2) * 1.55 + .35); outgoingLight += vec3(1., .86, .65) * pow(max(dot(R, uMond),0.), 72.) * (.36 + vAn); }' }), punkte.length);
     this.kAn = new T.InstancedBufferAttribute(new Float32Array(punkte.length), 1); this.kFarbe = new T.InstancedBufferAttribute(new Float32Array(punkte.length * 3), 3); kg.setAttribute('an', this.kAn); kg.setAttribute('kf', this.kFarbe); punkte.forEach((k, i) => this.kugeln.setMatrixAt(i, M.makeScale(1, 1, 1).setPosition(k.x, k.y, k.z))); this.kugeln.frustumCulled = false; this.o.add(this.kugeln); this.schein = new Funken(punkte.length, px); this.o.add(this.schein.o);
     // Stones. Their carved spirals stay hidden: every stone has its own sign, see stueckwerk.ts.
     STEINE.forEach((s, i) => { const o = m.steine?.getObjectByName('stein_' + (i + 1)); if (!o) return; const an = { value: 0 }, da = { value: 1 }, y = hoehe(s.x, s.z), g = new T.Group(); g.position.set(s.x, y - 0.15, s.z); g.rotation.y = s.dreh;
