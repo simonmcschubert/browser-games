@@ -20,7 +20,7 @@ The furniture gallops on its own and has no brake. **Settings** has classic cont
 
 - [sim/](src/sim) holds the rules without any graphics: tracks, racing, computer drivers. It runs at 60 steps per second.
 - [render/](src/render) builds all models and rooms from code with three.js and prints them in ink. No picture files are loaded.
-- [audio/](src/audio) plays music and effects from code. [ui/](src/ui) has the menus and the race display.
+- [audio/](src/audio) plays music and effects from code. [ui/](src/ui) has the menus, the race display and the messages for new achievements.
 - [game.ts](src/game.ts) connects the parts and lowers the resolution when pictures take too long.
 
 - [phone.html](phone.html) with [phone.ts](src/phone.ts) is the controller page for phones, [phones.ts](src/phones.ts) the game's side of it, and [pads.ts](src/pads.ts) the rules both share.

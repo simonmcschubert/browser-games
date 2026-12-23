@@ -15,8 +15,10 @@ import { clamp, damp, Rng } from './sim/math.ts';
 import { COUNTDOWN, DT, Race, type Entry, type Ev, type Input, type Mode } from './sim/race.ts';
 import { getTrack, TRACKS } from './sim/tracks.ts';
 import { load, persist, save } from './store.ts';
+import { FEATS } from './feats.ts';
 import { h, print } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
+import { Toast } from './ui/toast.ts';
 import { CUPS, Pause, Podium, Results, Title, type Screen } from './ui/screens.ts';
 
 export interface Plan { players: number; mode: 'race' | 'cup' | 'trial'; cls: number; hexes: boolean; bots: boolean; last: string }
@@ -27,7 +29,7 @@ const INTRO = 5.1, RUN_HZ = 12;
 export class Game {
   sound = sound; input = new Controls(); renderer: THREE.WebGLRenderer; printer: Printer; ui = document.getElementById('ui')!; screen: Screen | null = null; hud: Hud | null = null; race: Race | null = null; view: RaceView | null = null; state: State = 'menu';
   plan: Plan = { players: 2, mode: 'race', cls: 0, hexes: true, bots: true, last: 'manor' }; cup: Cup | null = null; trackId = 'manor'; note = ''; bot = false;
-  private last = 0; private acc = 0; private t = 0; private scale = 1; private frames: number[] = []; private fpsEl: HTMLElement | null = null; private fpsT = 0; private fade = 1; private fadeTo = 0; private after: (() => void) | null = null; private stage: Stage | null = null; private intro: HTMLElement | null = null; private feet = [0, 0]; private hits = [0, 0]; private rec: number[][] = [[], []]; private lost = false; private seed = (Date.now() % 1e6) | 0; private hold = 0; private wait = false;
+  private last = 0; private acc = 0; private t = 0; private scale = 1; private frames: number[] = []; private fpsEl: HTMLElement | null = null; private fpsT = 0; private fade = 1; private fadeTo = 0; private after: (() => void) | null = null; private stage: Stage | null = null; private intro: HTMLElement | null = null; private feet = [0, 0]; private hits = [0, 0]; private rec: number[][] = [[], []]; private lost = false; private seed = (Date.now() % 1e6) | 0; private hold = 0; private wait = false; private toast = new Toast();
 
   constructor(canvas: HTMLCanvasElement) {
     load(); this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', depth: false, stencil: false }); this.renderer.autoClear = false; this.renderer.setClearColor(0x140a33, 1); this.printer = new Printer(this.renderer, 4);
@@ -39,7 +41,7 @@ export class Game {
     ph.onGone = i => { const p = this.input.whose(i); if (this.input.by[p] !== 'phone' || this.input.hasPhone(p)) return; away(); }; ph.onBack = () => { if (document.hasFocus()) this.wait = false; };
     this.input.onMenu = (p, a) => this.menu(p, a); this.input.onAny = () => sound.start(); this.input.players = this.plan.players; this.applySettings(); this.resize();
   }
-  boot() { if (save.settings.controls === 'phones' && this.input.phones.known) void this.input.phones.open(); this.home(true); requestAnimationFrame(t => { this.last = t; this.frame(t); }); }
+  boot() { this.ui.append(this.toast.el); if (save.settings.controls === 'phones' && this.input.phones.known) void this.input.phones.open(); this.home(true); requestAnimationFrame(t => { this.last = t; this.frame(t); }); }
   resize() { this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); this.renderer.setSize(innerWidth, innerHeight, false); }
   applySettings() {
     const s = save.settings; Object.assign(sound.vol, { master: s.master, music: s.music, sfx: s.sfx }); sound.apply(); const dpr = Math.min(devicePixelRatio || 1, 2), cap = 1.5 / dpr; this.scale = s.quality === 'low' ? 0.6 : s.quality === 'medium' ? Math.min(1, 1 / dpr) : Math.min(1, cap); this.printer.setSamples(s.quality === 'low' ? 0 : 4); this.printer.mat.uniforms.uShift.value = s.motion === 'calm' ? 0.4 : 1;
@@ -84,7 +86,9 @@ export class Game {
   isFull() { return !!document.fullscreenElement; }
   /** Back to the page with all games. */
   quit() { location.href = '../'; }
-  feat(id: string) { if (save.feats.includes(id)) return; save.feats.push(id); persist(); }
+  /** `p`: the player who earned it. The message shows in that player's view. */
+  feat(id: string, p = 0) { if (save.feats.includes(id)) return; save.feats.push(id); persist(); this.toast.add(FEATS.find(f => f.id === id)!, p); }
+  private place = (p: number) => (!this.hud ? 'corner' : this.hud.panels.length > 1 ? this.hud.split + p : 'one');
 
   // --- Selection stage
   stageOn() { this.stage ??= new Stage(); this.state = 'stage'; }
@@ -111,7 +115,7 @@ export class Game {
   };
   tick(dt: number) {
     this.input.poll(); this.input.phones.tick(this.look); this.input.playing = this.state === 'race'; this.t += dt; this.fade = clamp(this.fade + Math.sign(this.fadeTo - this.fade) * dt * 4.5, 0, 1); if (this.fadeTo === 1 && this.fade >= 1) { const f = this.after; this.after = null; this.fadeTo = 0; f?.(); }
-    this.screen?.update?.(dt); if (this.stage) { this.stage.update(dt); return; } if (!this.race || !this.view) return;
+    this.toast.update(dt, this.state === 'paused' ? null : this.place); this.screen?.update?.(dt); if (this.stage) { this.stage.update(dt); return; } if (!this.race || !this.view) return;
     if (this.state === 'intro' && this.t >= INTRO) { this.intro?.remove(); this.intro = null; this.state = 'race'; this.hud = new Hud(this.race, save.settings.split, this.input.by); this.ui.prepend(this.hud.el); if (!save.seen && this.plan.mode !== 'trial') { save.seen = true; persist(); } if (this.wait) { this.wait = false; this.pause(); } }
     if (this.state === 'race' || this.state === 'results' || this.state === 'menu') {
       this.acc = Math.min(this.acc + dt, 0.12); let inp: Input[] | null = null;
@@ -131,11 +135,11 @@ export class Game {
     const race = this.race!, S = sound, r = race.racers[e.r], me = r?.isHuman, p = this.pan(e.r), hum = r?.e.human ?? -1; switch (e.t) { case 'count': S.play('count'); return; case 'go': S.play('go'); return; case 'hex': S.play('hex'); S.dip(); return; case 'hexEnd': S.play('hexEnd'); return; case 'crash': S.play('crash'); return; case 'over': return; }
     if (e.t === 'cast' && race.racers.some(q => q.isHuman && Math.abs(q.dist - r.dist) < 60)) S.play({ hotseat: 'boost', tea: 'tea', jar: 'jar', comet: 'comet', wave: 'wave', giant: 'giant', cloud: 'cloud', moths: 'moths', quack: 'duck' }[e.d.sp as string]!, p);
     if (r?.done && e.t !== 'finish') return; // The computer drives on after the finish: no sounds, rumble or achievements for that.
-    if (e.t === 'hit' && e.d.by >= 0 && race.racers[e.d.by].isHuman && !me) S.play(e.d.k, 0); if (e.t === 'cloud' && e.d >= 0 && race.racers[e.d].isHuman && !me && race.time > 1 && race.racers[e.d].cloudCd > 0) this.feat('HOT_POTATO'); if (!me) return;
+    if (e.t === 'hit' && e.d.by >= 0 && race.racers[e.d.by].isHuman && !me) S.play(e.d.k, 0); if (e.t === 'cloud' && e.d >= 0 && race.racers[e.d].isHuman && !me && race.time > 1 && race.racers[e.d].cloudCd > 0) this.feat('HOT_POTATO', race.racers[e.d].e.human); if (!me) return;
     switch (e.t) {
-      case 'hit': S.play(e.d.k, p); this.input.rumble(hum, 0.9, 260); this.hits[hum]++; break; case 'boost': if (e.d !== 'spell') S.play('boost', p); this.input.rumble(hum, 0.35, 120); if (e.d === 'drift3') this.feat('DRIFT3'); break; case 'rune': S.play('rune', p, e.d); break; case 'charge': S.play('charge', p, [1, 1.26, 1.5][e.d - 1]); break;
-      case 'wall': if (e.d > 4) { S.play('wall', p); this.input.rumble(hum, 0.4, 90); } break; case 'jarBreak': S.play('glass', p); break; case 'final': S.play('final'); if (race.cfg.mode === 'race') S.music(this.trackId, true); break; case 'finish': S.play('finish'); break; case 'rankUp': S.play('up', p); break; case 'dodge': S.play('dodge', p); this.feat('DODGE'); break; case 'portal': S.play('portal', p); this.feat('PORTAL'); break; case 'drift': break;
-      case 'cast': if (e.d.sp === 'quack' && race.events.filter(q => q.t === 'hit' && q.d.k === 'duck' && q.d.by === e.r).length >= 2) this.feat('QUACK2'); break; default: S.play(e.t, p);
+      case 'hit': S.play(e.d.k, p); this.input.rumble(hum, 0.9, 260); this.hits[hum]++; break; case 'boost': if (e.d !== 'spell') S.play('boost', p); this.input.rumble(hum, 0.35, 120); if (e.d === 'drift3') this.feat('DRIFT3', hum); break; case 'rune': S.play('rune', p, e.d); break; case 'charge': S.play('charge', p, [1, 1.26, 1.5][e.d - 1]); break;
+      case 'wall': if (e.d > 4) { S.play('wall', p); this.input.rumble(hum, 0.4, 90); } break; case 'jarBreak': S.play('glass', p); break; case 'final': S.play('final'); if (race.cfg.mode === 'race') S.music(this.trackId, true); break; case 'finish': S.play('finish'); break; case 'rankUp': S.play('up', p); break; case 'dodge': S.play('dodge', p); this.feat('DODGE', hum); break; case 'portal': S.play('portal', p); this.feat('PORTAL', hum); break; case 'drift': break;
+      case 'cast': if (e.d.sp === 'quack' && race.events.filter(q => q.t === 'hit' && q.d.k === 'duck' && q.d.by === e.r).length >= 2) this.feat('QUACK2', hum); break; default: S.play(e.t, p);
     }
   }
   private noises() {
