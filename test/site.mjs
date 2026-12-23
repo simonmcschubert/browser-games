@@ -2,11 +2,14 @@
 // Without an address it serves dist the way Cloudflare does.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { chromium } from 'playwright';
 let url = process.argv[2], server, bad = 0;
 if (!url) {
-  url = 'http://localhost:8797/';
-  server = spawn('node_modules/.bin/wrangler', ['dev', '--port', '8797'], { stdio: 'ignore', detached: true });
+  // A free port each time, so two checks at once don't end each other.
+  const port = await new Promise(r => { const s = createServer().listen(0, () => { const { port } = s.address(); s.close(() => r(port)); }); });
+  url = `http://localhost:${port}/`;
+  server = spawn('node_modules/.bin/wrangler', ['dev', '--port', String(port)], { stdio: 'ignore', detached: true });
   for (let i = 0; i < 80; i++) { if (await fetch(url).then(r => r.ok, () => false)) break; await new Promise(r => setTimeout(r, 250)); }
 }
 const games = JSON.parse(readFileSync('games.json', 'utf8')).filter(g => !g.hidden);
