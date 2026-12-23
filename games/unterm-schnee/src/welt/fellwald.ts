@@ -3,9 +3,9 @@ import { stufe, zug } from '../regeln.ts';
 import { G, GLSL, stoff } from './glsl.ts';
 import { F, Haare } from './haare.ts';
 import { Blueten, Dunst, Falter, Flaum, boden, landBild, schneeAn, stapfe, tor } from './felldinge.ts';
-import { BLUETEN, GLOCKE, LICHTUNG, MULDE, S, SCHLAF, TOR, WEG, abS, amWeg, bleibe, halme, halmPunkt, hoeheF, zumWeg, type Halm } from './fellland.ts';
+import { BLUETEN, GLOCKE, LICHTUNG, MULDE, S, SCHLAF, TOR, WEG, amWeg, bleibe, halme, halmPunkt, hoeheF, wegS, ziel, zumWeg, type Halm } from './fellland.ts';
 import { GOLD, V, WARM, misch, type Ort, type Person, type Schein, type Setz, type Welt } from './welt.ts';
-const EIS = new T.Color('#a9c8ee'), PERLE = new T.Color('#ffe6bd'), STOSS = 10, DAUER = 70, BLUETE_R = 6.4;
+const EIS = new T.Color('#a9c8ee'), PERLE = new T.Color('#ffe6bd'), KUEHL = new T.Color('#8fb4ff'), STOSS = 10, DAUER = 70, BLUETE_R = 6.4;
 /** Forgotten glass: metres along the way, side, height, size, form. Height 0 lies on the ground. */
 const GLAS = [[22, 6, 3.4, 1.3, 0], [33, -5.5, 5.6, 0.9, 2], [58, 6.5, 4.2, 1.5, 1], [69, -5, 2.6, 0.7, 3], [80, 6, 6.6, 1.2, 2], [108, 6.5, 0, 2.7, 0], [118, -6, 4.8, 1.2, 3], [128, 5.5, 3.2, 0.8, 1], [139, -6.5, 6.2, 1.6, 0], [168, 6, 3.8, 1.1, 2], [176, -6, 5.6, 1.5, 1], [193, 5.5, 3.0, 0.9, 3], [233, -6, 4.4, 1.2, 0], [241, 5.5, 3.1, 0.8, 2]];
 interface Glas { o: T.Object3D; h: T.Vector3; p: T.Vector3; r: number; an: number; ziel: number; k: { value: number }; f: { value: T.Color }; nr: number; hart: boolean }
@@ -64,8 +64,7 @@ export class Fellwald implements Ort {
   private ring(x: number, z: number, c: T.Color) { this.ringe.push({ x, z, r: 0, c, l: this.haare.naechste(x, z, 62).map((i) => ({ i, d: Math.hypot(this.haare.l[i].x - x, this.haare.l[i].z - z) })).sort((a, b) => b.d - a.d) }); }
   /** The next thing that waits for the group. */
   zielOrt(): T.Vector3 {
-    const w = this.w; if (w.nr === 0) return V(SCHLAF.x, 0, SCHLAF.z); if (w.nr === 1) return V(GLOCKE.x + 2.6, 0, GLOCKE.z + 2.2); if (w.nr === 2) { const l = this.offen(), M = w.mitte; if (l.length) return l.map((i) => V(BLUETEN[i].x, 0, BLUETEN[i].z)).sort((a, b) => a.distanceTo(V(M.x, 0, M.z)) - b.distanceTo(V(M.x, 0, M.z)))[0]; }
-    if (w.nr <= 3) { if (this.s < S.lichtung - 14) { const p = amWeg(this.s + 9); return V(p.x, 0, p.z); } return V(LICHTUNG.x, 0, LICHTUNG.z); } const p = amWeg(Math.min(WEG.length - 3, this.s + 9)); return V(p.x, 0, p.z);
+    const z = ziel(this.w.nr, this.s, this.offen(), this.w.mitte); return V(z.x, 0, z.z);
   }
   private offen() { return [0, 1, 2].filter((i) => this.blueten.mitten.value[i].w < 0); }
   /** For the sound: is the great moment on, and how close (0 to 6) is the opening? */
@@ -73,9 +72,12 @@ export class Fellwald implements Ort {
   /** Which state the tests see. */
   zustand() { return ['schlaf', 'glocke', 'blueten' + this.offen().length, 'lichtung', 'tor'][this.w.nr] + (this.flug >= 0 ? '-schauer' + Math.floor(this.flug / 12) : ''); }
 
+  private guete = 1;
   schritt(dt: number, wach: Person[]) {
+    // The automatic quality also thins out hairs, down, mist and moths. It never brings them back: that would be seen.
+    const gu = Math.max(0, Math.min(1, (this.w.q - 0.45) / 0.45)); if (gu < this.guete - 0.02) { this.guete = gu; this.haare.fein(gu); this.flaum.fein(gu); this.dunst.fein(gu); this.falter.fein(gu); }
     const w = this.w, M = w.mitte, alle = [...w.leute.values()]; G.uZug.value = zug(w.t) * w.tiefe; for (const s of this.spaeter.filter((q) => q.t <= w.t)) s.f(); this.spaeter = this.spaeter.filter((q) => q.t > w.t); this.anfang += dt;
-    const z = zumWeg(M.x, M.z, Math.max(abS(w.nr), this.s - 30), this.s + 30); this.s += (z.s - this.s) * Math.min(1, dt * 4); this.hart = this.alleHart.filter((h) => Math.abs(h.x - M.x) < 32 && Math.abs(h.z - M.z) < 32); if (w.phase !== 'lobby') this.geschichte(dt, wach);
+    const z = wegS(M, this.s, w.nr); this.s += (z.s - this.s) * Math.min(1, dt * 4); this.hart = this.alleHart.filter((h) => Math.abs(h.x - M.x) < 32 && Math.abs(h.z - M.z) < 32); if (w.phase !== 'lobby') this.geschichte(dt, wach);
     const W = this.falter.weck.value; for (let i = 0; i < 4; i++) { const v = W.getComponent(i); if (v >= 0) W.setComponent(i, v + dt); } const f = this.falter.fluss.value, sz = [S.schlaf, S.glocke, S.mulde, S.lichtung, S.tor + 14][w.nr]; f.x = this.s; const teil = [1, 0.5, 0.36, 0.22, 0.24][w.nr]; f.w += ((this.flug >= 0 && this.flug < DAUER ? 0.13 : teil) - f.w) * Math.min(1, dt * 0.4); f.y += (sz - f.y) * Math.min(1, dt * 0.8);
     const fw = V(Math.sin(w.gier), 0, -Math.cos(w.gier)), hoch = stufe(10, 20, this.flug) * (1 - stufe(56, 64, this.flug)); this.haare.schritt(dt, w.phase === 'lobby' ? [] : alle, w.cam, M, fw, w.phase === 'lobby' ? 0.4 : hoch > 0.1 ? 0 : 1); this.flaum.schritt(misch(M.x - fw.x * 1.5, LICHTUNG.x, hoch), misch(M.z - fw.z * 1.5, LICHTUNG.z, hoch), alle); this.dunst.schritt(V(w.cam.position.x + fw.x * 18, M.y, w.cam.position.z + fw.z * 18)); this.dunst.staerke.value = (w.nr === 4 ? stufe(TOR.z + 4, TOR.z + 40, M.z) : 1) * (1 - stufe(8, 20, this.flug) * 0.85 * (1 - stufe(54, 68, this.flug)));
     for (const r of this.ringe) { r.r += dt * 17; while (r.l.length && r.l[r.l.length - 1].d < r.r) { const q = r.l.pop()!; this.haare.leuchte(q.i, r.c, 0.95 * (1 - q.d / 70)); this.haare.schuettle(q.i); if (Math.random() < 0.16) { const p = halmPunkt(this.haare.l[q.i], 0.4 + Math.random() * 0.4); for (let k = 0; k < 4; k++) w.funke(V(p.x, p.y - k, p.z), V(Math.random() - 0.5, -1.6 - Math.random() * 2, Math.random() - 0.5), EIS, 3 + Math.random() * 2, 0.16, 0.4); } } } this.ringe = this.ringe.filter((r) => r.l.length);
@@ -122,7 +124,7 @@ export class Fellwald implements Ort {
     this.blueten.mitten.value.forEach((m, i) => { const h = this.blueten.hin.value[i].w, p = V(m.x, m.y + atem(m.x, m.z) + Math.max(0, m.w) * 0.5, m.z), k = m.w < 0 ? 0.10 + h * 0.5 : 1.2 * Math.exp(-m.w * 0.3); if (w.nr >= 2 && k > 0.02) { if (k > 0.2) setz(p, this.blueten.farbe.value[i], k * 1.8, null); schein(p, m.w < 0 ? EIS.clone().lerp(this.blueten.farbe.value[i], h) : this.blueten.farbe.value[i], k * 0.09, 20); } });
     // The river of moths carries its own light through the forest.
     if (this.falter.weck.value.x > 3 && w.nr > 0 && (this.flug < 0 || this.flug >= DAUER)) for (const d of [7, 17]) { const s = Math.min(this.falter.fluss.value.y, this.s + d), p = amWeg(s), l = V(p.x, hoeheF(p.x, p.z) + 3.2 + Math.sin(w.t * 0.7 + d) * 0.6, p.z); setz(l, PERLE, 1.3, null); schein(l, PERLE, 0.05, 15); }
-    if (w.nr === 4) schein(V(TOR.x + 7, TOR.boden + 2, TOR.z - 40), WARM, 0.05 + 0.05 * G.uZug.value, 40); if (this.flug > STOSS && this.flug < 40) { const p = V(LICHTUNG.x, M.y + 3, LICHTUNG.z), d = w.cam.position.clone().sub(p), l = d.length(); schein(p.addScaledVector(d, Math.min(l * 0.5, Math.max(0, d.y)) / l), GOLD, 0.25 * Math.exp(-(this.flug - STOSS) * 0.35), 60); }
+    if (w.nr === 4) schein(V(TOR.x + 15, TOR.boden + 1, TOR.z - 48), KUEHL, 0.07 + 0.07 * G.uZug.value, 34); if (this.flug > STOSS && this.flug < 40) { const p = V(LICHTUNG.x, M.y + 3, LICHTUNG.z), d = w.cam.position.clone().sub(p), l = d.length(); schein(p.addScaledVector(d, Math.min(l * 0.5, Math.max(0, d.y)) / l), GOLD, 0.25 * Math.exp(-(this.flug - STOSS) * 0.35), 60); }
   }
   kamera(dt: number) {
     const w = this.w, M = w.mitte, fl = this.flug >= 0 && this.flug < DAUER ? this.flug : 0; this.blick = Math.max(0, this.blick - dt); let ziel = w.gier; const p = amWeg(Math.min(WEG.length - 1, this.s + (w.nr === 4 ? 12 : 15))); let zx = p.x, zz = p.z; const z = this.zielOrt(), dz = Math.hypot(z.x - M.x, z.z - M.z);

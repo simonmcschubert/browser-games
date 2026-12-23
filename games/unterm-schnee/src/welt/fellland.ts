@@ -47,7 +47,16 @@ export function halme(leicht = false): Halm[] {
 export function halmPunkt(h: Halm, s: number) { const t = (u: number) => { const k = h.art >= 4 ? 1 + 0.35 * u : 0.12 + 0.88 * u * (0.45 + 0.55 * u), x = h.nx * k, z = h.nz * k, w = Math.hypot(x, z) || 1e-6, m = Math.sin(w) / w; return [x * m, Math.cos(w), z * m]; }, a = t(s * 0.1127), b = t(s * 0.5), c = t(s * 0.8873), f = h.l * s, q = (i: number) => (a[i] * 5 + b[i] * 8 + c[i] * 5) / 18; return { x: h.x + q(0) * f, y: h.y + q(1) * f, z: h.z + q(2) * f }; }
 /** The group never falls back behind what it has already done: the first point of the way that counts for each part of the story. */
 export const abS = (nr: number) => [0, S.schlaf, S.glocke, S.mulde, S.lichtung][nr] - (nr ? 12 : 0);
+/** And the last one: the way passes close to its own later parts, and whoever strays there must be able to turn back. */
+export const bisS = (nr: number) => [S.glocke, S.mulde, S.lichtung, S.tor, WEG.length - 1][nr];
+/** Where the group is on the way, looked for near its last place s. */
+export const wegS = (p: { x: number; z: number }, s: number, nr: number, weit = 30) => { const v = abS(nr), b = bisS(nr), m = Math.max(v, Math.min(b, s)); return zumWeg(p.x, p.z, Math.max(v, m - weit), Math.min(b, m + weit)); };
 /** Keeps a person near the way. The middle of the forest is free, so one can also cut straight across. */
 export function bleibe(p: { x: number; z: number }, s: number, nr: number, weit: number) {
-  const q = zumWeg(p.x, p.z, Math.max(abS(nr) - 8, s - 45), s + 45), eng = (p.z < TOR.z + 12 ? 15 - 9.5 * stufe(TOR.z + 12, TOR.z, p.z) : weit) + 34 * stufe(62, 38, Math.hypot(p.x, p.z)); if (q.d > eng) { const m = WEG[q.s], k = 1 - (q.d - eng) / q.d; p.x = m.x + (p.x - m.x) * k; p.z = m.z + (p.z - m.z) * k; }
+  const q = wegS(p, s, nr, 45), eng = (p.z < TOR.z + 12 ? 15 - 9.5 * stufe(TOR.z + 12, TOR.z, p.z) : weit) + 34 * stufe(62, 38, Math.hypot(p.x, p.z)); if (q.d > eng) { const m = WEG[q.s], k = 1 - (q.d - eng) / q.d; p.x = m.x + (p.x - m.x) * k; p.z = m.z + (p.z - m.z) * k; }
+}
+/** The next thing that waits for the group. offen: the flowers that are still whole. */
+export function ziel(nr: number, s: number, offen: number[], m: { x: number; z: number }): { x: number; z: number } {
+  if (nr === 0) return SCHLAF; if (nr === 1) return { x: GLOCKE.x + 2.6, z: GLOCKE.z + 2.2 }; if (nr === 2 && offen.length) return offen.map((i) => BLUETEN[i]).sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))[0];
+  return nr <= 3 && s >= S.lichtung - 14 ? LICHTUNG : amWeg(nr <= 3 ? s + 9 : Math.min(WEG.length - 3, s + 9));
 }
