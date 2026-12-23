@@ -16,18 +16,21 @@ if (!url) {
 const games = JSON.parse(readFileSync('games.json', 'utf8')).filter(g => !g.hidden);
 const ok = (part, good, what) => { console.log(`${good ? 'ok  ' : 'FAIL'} ${part}: ${what}`); if (!good) bad++; };
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// One lost connection is not a broken site.
+const get = async (address, tries = 3) => { try { return await fetch(address); } catch (e) { if (tries < 2) throw e; await new Promise(r => setTimeout(r, 1500)); return get(address, tries - 1); } };
 // Without a graphics card a game needs about two processors. More games at once only run into time limits.
 let free = Math.max(1, Math.floor(availableParallelism() / 2)); const queue = [];
 async function open(...part) { if (free > 0) free--; else await new Promise(r => queue.push(r)); await play(...part); const next = queue.shift(); if (next) next(); else free++; }
 async function play(part, path, work) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 760 } }), page = await context.newPage(), errors = []; let bytes = 0;
+  context.setDefaultTimeout(process.env.CI ? 120000 : 45000); // GitHub's machine has two slow processors.
   page.on('console', m => m.type() === 'error' && errors.push(m.text())); page.on('pageerror', e => errors.push(e.message));
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
   page.on('requestfinished', async r => { bytes += await r.sizes().then(s => s.responseBodySize, () => 0); });
   try { await page.goto(url + path); await work(page, (good, what) => ok(part, good, what)); } catch (e) { ok(part, false, e.message.split('\n')[0]); }
   ok(part, !errors.length, 'no errors ' + errors.join(' | ').slice(0, 400)); console.log(`     ${part}: ${(bytes / 1e6).toFixed(2)} MB sent`); await context.close();
 }
-const quit = async (page, ok) => { await page.waitForURL(url, { timeout: 5000 }).catch(() => {}); ok(page.url() === url, 'quitting returns to all games'); };
+const quit = async (page, ok) => { await page.waitForURL(url, { timeout: process.env.CI ? 30000 : 5000 }).catch(() => {}); ok(page.url() === url, 'quitting returns to all games'); };
 await Promise.all([
   open('home', '', async (page, ok) => {
     ok(await page.locator('main a').count() === games.length, 'all games are there'); const ids = [];
@@ -39,20 +42,20 @@ await Promise.all([
     await page.waitForSelector('html[data-ready=yes]'); ok(page.url() === url + 'thornkeep/', 'a click opens the game');
   }),
   open('headers', '', async (page, ok) => {
-    const html = await (await fetch(url)).text(), head = async p => (await fetch(url + p)).headers;
+    const html = await (await get(url)).text(), head = async p => (await get(url + p)).headers;
     ok(/stale-while-revalidate/.test((await head(/assets\/[^"]+\.avif/.exec(html)[0])).get('cache-control')), 'files with a hash stay cached');
-    const script = /assets\/page-\w+\.js/.exec(await (await fetch(url + 'overcommit/')).text())[0]; ok(/stale-while-revalidate/.test((await head('overcommit/' + script)).get('cache-control')), 'also inside the games');
-    ok((await fetch(url + 'overcommit')).url === url + 'overcommit/', 'an address without the slash works'); ok((await fetch(url + 'nothing')).status === 404, 'unknown pages say so'); ok(!/immutable/.test((await head('overcommit/assets/none.js')).get('cache-control')), 'browsers forget a missing file soon');
+    const script = /assets\/page-\w+\.js/.exec(await (await get(url + 'overcommit/')).text())[0]; ok(/stale-while-revalidate/.test((await head('overcommit/' + script)).get('cache-control')), 'also inside the games');
+    ok((await get(url + 'overcommit')).url === url + 'overcommit/', 'an address without the slash works'); ok((await get(url + 'nothing')).status === 404, 'unknown pages say so'); ok(!/immutable/.test((await head('overcommit/assets/none.js')).get('cache-control')), 'browsers forget a missing file soon');
   }),
   open('polterprix', 'polterprix/', async (page, ok) => {
     await page.waitForSelector('.menu .btn'); await page.getByRole('button', { name: /Quick race/ }).click(); await page.waitForSelector('.setup'); ok(true, 'the setup opens');
-    for (const k of ['Space', 'Space', 'Space', 'Slash', 'Slash', 'Slash']) await page.keyboard.press(k); await page.waitForSelector('.tracks', { timeout: 20000 }); ok(true, 'both players join on one keyboard');
+    for (const k of ['Space', 'Space', 'Space', 'Slash', 'Slash', 'Slash']) await page.keyboard.press(k); await page.waitForSelector('.tracks'); ok(true, 'both players join on one keyboard');
     await page.keyboard.press('Space'); await page.waitForTimeout(2500); ok(!await page.locator('.tracks').count(), 'a race starts');
     await page.reload(); await page.getByRole('button', { name: 'Quit' }).click(); await quit(page, ok);
   }),
   open('polterprix-phone', 'polterprix/', async (page, ok) => {
     await page.click('text=Smartphones'); await page.waitForSelector('.qr svg'); const code = await page.locator('.code').innerText(), phone = await page.context().newPage(); await phone.setViewportSize({ width: 390, height: 760 }); await phone.goto(url + 'polterprix/phone#' + code);
-    await phone.waitForSelector('body[data-s=menu]', { timeout: 20000 }); ok(true, 'a phone joins'); await phone.locator('[data-a=ok]').click(); await page.waitForSelector('.setup, .title', { timeout: 20000 }); ok(true, 'the phone presses OK');
+    await phone.waitForSelector('body[data-s=menu]'); ok(true, 'a phone joins'); await phone.locator('[data-a=ok]').click(); await page.waitForSelector('.setup, .title'); ok(true, 'the phone presses OK');
   }),
   open('thornkeep', 'thornkeep/', async (page, ok) => {
     await page.waitForSelector('html[data-ready=yes]'); await page.click('#campaign'); await page.locator('[data-map]').nth(5).click(); await page.click('#begin');
@@ -67,10 +70,10 @@ await Promise.all([
     await page.keyboard.press('Escape'); await page.waitForTimeout(200); await page.evaluate(() => { game._action('quit'); game._action('quit'); }); await quit(page, ok);
   }),
   open('unterm-schnee', 'unterm-schnee/?leicht&test=4', async (page, ok) => {
-    await page.click('#los'); await page.waitForFunction(() => spiel.code && document.querySelector('#tor.weg'), null, { timeout: 60000 }); ok(true, 'the TV opens a room');
+    await page.click('#los'); await page.waitForFunction(() => spiel.code && document.querySelector('#tor.weg')); ok(true, 'the TV opens a room');
     const phone = await page.context().newPage(); await phone.setViewportSize({ width: 390, height: 760 }); await phone.goto(url + 'unterm-schnee/handy#' + await page.evaluate(() => spiel.code)); await phone.click('#rein'); await phone.waitForSelector('body.drin'); ok(true, 'a phone joins');
     await phone.click('#rein'); await page.waitForFunction(() => spiel.welt.phase === 'reise'); const place = () => page.evaluate(() => [...spiel.welt.leute.values()][0].z), before = await place();
-    await phone.mouse.move(195, 420); await phone.mouse.down(); await phone.mouse.move(195, 360); await page.waitForFunction(z => [...spiel.welt.leute.values()][0].z < z - 2, before, { timeout: 30000 }); ok(true, 'the phone steers');
+    await phone.mouse.move(195, 420); await phone.mouse.down(); await phone.mouse.move(195, 360); await page.waitForFunction(z => [...spiel.welt.leute.values()][0].z < z - 2, before); ok(true, 'the phone steers');
   }),
 ]);
 await browser.close(); if (server) process.kill(-server.pid);
