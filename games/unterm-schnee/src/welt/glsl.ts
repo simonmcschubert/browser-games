@@ -40,20 +40,20 @@ vec3 morgen(vec3 d) { float w = winkel(d.x * uOsten.y - d.z * uOsten.x, dot(d.xz
 vec3 himmelWeich(vec3 d) {
   if (abs(uOrt - 2.) < .5) return himmelWeich2(d);
   if (abs(uOrt - 3.) < .5) return ohrWeich(d);
-  if (abs(uOrt - 5.) < .5) return mix(vec3(.0125, .0195, .0360), vec3(.0042, .0068, .0150), clamp(d.y * .6 + .4, 0., 1.)) + vec3(.052, .018, .010) * min(uGlut, 1.) * (.70 - .55 * d.y); if (abs(uOrt - 4.) < .5) { float h = abs((uDreh * d).y); return (vec3(.150, .070, .058) * exp(-h * 15.) + vec3(.040, .026, .092) * exp(-h * 3.6) + vec3(.005, .005, .020)) * uHell; } float h = max(d.y, 0.), m = max(dot(richtung(vec3(d.x, d.y * .6, d.z)), normalize(vec3(uMond.x, uMond.y * .6, uMond.z))), 0.);
+  if (abs(uOrt - 7.) < .5) return vec3(.030, .0195, .0125) * (.75 + .5 * d.y) + vec3(.030, .019, .010) * pow(max(dot(d, vec3(.27, .62, .74)), 0.), 3.) + vec3(.004, .006, .012);
+  if (abs(uOrt - 5.) < .5) return mix(vec3(.022, .029, .060), vec3(.0075, .0100, .0260), clamp(d.y * .6 + .4, 0., 1.)) + vec3(.034, .016, .020) * exp(-abs(d.y) * 4.5) + vec3(.020, .026, .040) * pow(max(dot(d, uMond), 0.), 5.); if (abs(uOrt - 4.) < .5) { float h = abs((uDreh * d).y); return (vec3(.150, .070, .058) * exp(-h * 15.) + vec3(.040, .026, .092) * exp(-h * 3.6) + vec3(.005, .005, .020)) * uHell; } float h = max(d.y, 0.), m = max(dot(richtung(vec3(d.x, d.y * .6, d.z)), normalize(vec3(uMond.x, uMond.y * .6, uMond.z))), 0.);
   vec3 c = mix(vec3(.0085, .0185, .044), vec3(.0011, .0028, .0100), pow(h, .40)); c += vec3(.020, .031, .052) * pow(m, 5.) + vec3(.045, .056, .072) * pow(m, 40.) * .8;
   if (abs(uOrt - 6.) < .5) return (c + vec3(.003, .022, .016) * uAurK * exp(-h * 2.2) * (.55 + .45 * -d.z)) * uHell + vec3(.035, .019, .007) * uWarm * exp(-h * 3.) * max(0., -d.z) + morgenWeich(d);
   c += vec3(.003, .022, .016) * uAurK * exp(-h * 2.2) * (.55 + .45 * -d.z); return c * uHell + vec3(.035, .019, .007) * uWarm * exp(-h * 3.) * max(0., -d.z); }
 /** Everything in the sky except the moon disc and the stars. */
 vec3 aurora(vec3 d) { return d.y > .004 ? textureLod(uAurora, vec2(winkel(d.z, d.x) * .15915494 + .5, sqrt(clamp(d.y, 0., 1.))), 0.).rgb * uAurK : vec3(0.); }
 vec3 himmel(vec3 d) {
+  if (abs(uOrt - 7.) < .5) return himmelWeich(d);
   if (abs(uOrt - 2.) < .5) return himmelWeich2(d) + pow(ohneNaht(uMilch, rund(d)).rgb, vec3(1.5)) * .42 * uSchlag * smoothstep(-.02, .4, d.y);
   if (abs(uOrt - 6.) < .5 && uMorgen > .001) return himmelWeich(d) * .75 + pow(ohneNaht(uMilch, rund(d)).rgb, vec3(1.7)) * .20 * smoothstep(-.02, .5, d.y) * uHell + aurora(d) * mix(1., .35, uMorgen * (1. - smoothstep(.1, .6, d.y))) + morgen(d);
-  if (abs(uOrt - 5.) < .5) return himmelWeich(d); if (abs(uOrt - 4.) < .5) { vec3 D = uDreh * d; return ohneNaht(uPano, rund(D)).rgb * uHell; } vec3 c = himmelWeich(d); c += pow(ohneNaht(uMilch, rund(d)).rgb, vec3(1.7)) * .20 * smoothstep(-.02, .5, d.y) * uHell; return c + aurora(d); }
+  if (abs(uOrt - 5.) < .5) { vec3 t = ohneNaht(uPano, rund(d)).rgb; return t * 1.25 + t * t * 1.6 + himmelWeich(d) * .22; } if (abs(uOrt - 4.) < .5) { vec3 D = uDreh * d; return ohneNaht(uPano, rund(D)).rgb * uHell; } vec3 c = himmelWeich(d); c += pow(ohneNaht(uMilch, rund(d)).rgb, vec3(1.7)) * .20 * smoothstep(-.02, .5, d.y) * uHell; return c + aurora(d); }
 /** Firs between camera and group melt away, so that nobody is ever hidden. */
 bool imWeg(vec3 p, vec2 px) { if (uFrei.w <= 0.) return false; vec3 a = uFrei.xyz - cameraPosition; float l = max(length(a), .001), t = dot(p - cameraPosition, a) / l; if (t > l - 1.5) return false; float d = length(p - cameraPosition - a * (t / l)), r = mix(1.2, uFrei.w, clamp(t / l, 0., 1.)); return d < r * (.86 + .22 * hsh(floor(px))); }
-/** Light of the great heart and its hearth, only in place 5. */
-vec3 herz(vec3 p, vec3 n) { if (abs(uOrt - 5.) > .5) return vec3(0.); vec3 v = vec3(0., 21., 0.) - p, h = vec3(0., 3.5, 0.) - p; float d = max(length(v), .001), e = max(length(h), .001); return vec3(1., .40, .13) * ((dot(n, v / d) * .7 + .3 > 0. ? dot(n, v / d) * .7 + .3 : 0.) * (.035 * uSchlag + uGlut * (.85 + .60 * uSchlag)) / (1. + d * d * .0024) + max(0., dot(n, h / e) * .8 + .2) * uGlut * 1.7 / (1. + e * e * .022)); }
 /** Lanterns and stars: wrapped light that also shines a little into snow and cloth. Every lantern throws the soft shadow of the person who carries it. */
 // Soften the pool of light immediately under each coat. The calculation
 // uses the existing lantern loop and follows slopes, water and moving floors.
@@ -72,7 +72,8 @@ vec3 nebel2(vec3 c, vec3 p, vec3 eye) { vec3 v = p - eye; float d = length(v); v
 vec3 nebel(vec3 c, vec3 p, vec3 eye) {
   if (abs(uOrt - 2.) < .5) return nebel2(c, p, eye);
   if (abs(uOrt - 3.) < .5) return ohrNebel(c, p, p - eye);
-  vec3 v = p - eye; float d = length(v); vec3 r = v / max(d, .001); if (abs(uOrt - 5.) < .5) { vec3 h = vec3(0., 20., 0.) - eye; float t = clamp(dot(h, r), 0., d), a = length(h - r * t), b = length(vec3(0., 3., 0.) - eye - r * clamp(dot(vec3(0., 3., 0.) - eye, r), 0., d)); vec3 g = vec3(1., .33, .085) * ((.010 * uSchlag + uGlut * (.050 + .040 * uSchlag)) * exp(-a * .085) + uGlut * .050 * exp(-b * .20)) * smoothstep(0., 30., d); return mix(c, himmelWeich(r) * 1.15, 1. - exp(-d * .0052 - exp(-max(p.y, 0.) * .10) * d * .0030)) + g; }
+  if (abs(uOrt - 7.) < .5) return mix(c, vec3(.020, .0135, .0090), 1. - exp(-length(p - eye) * uDunst.x));
+  vec3 v = p - eye; float d = length(v); vec3 r = v / max(d, .001); if (abs(uOrt - 5.) < .5) return mix(c, himmelWeich(r) * 1.5, 1. - exp(-d * uDunst.x));
   if (abs(uOrt - 6.) < .5 && uAkt > .5) { float t = (1. - exp(-d * uDunst.y)) * exp(-max(p.y, 0.) * uDunst.z); return mix(c, himmelWeich(normalize(vec3(r.x, abs(r.y) * .5 + .02, r.z))) * 1.08, clamp(1. - exp(-d * uDunst.x) * (1. - t), 0., 1.)); }
   if (abs(uOrt - 4.) < .5) return mix(c, himmelWeich(r) * 1.25, 1. - exp(-d * .0014 - pow(d * .0017, 2.))); float h = max(p.y, -2.), f = 1. - exp(-d * .0016 - pow(d * .0028, 2.2)), tief = (1. - exp(-d * .0085)) * exp(-max(h - 1., 0.) * .11) * .55;
   float q = fbm(p.xz * .045 - uWind * uT * .22) , schleier = smoothstep(.42, .8, q) * (1. - exp(-d * .02)) * exp(-max(h - 1., 0.) * .2) * .35; f = clamp(1. - (1. - f) * (1. - tief) * (1. - schleier), 0., 1.);
@@ -89,7 +90,7 @@ export function stoff<M extends T.Material>(m: M, o: { atem?: boolean; vorn?: st
     vs(s); s.vertexShader = s.vertexShader.replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(vW, 1.);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${GLSL}\n${o.kopf ?? ''}`)
       .replace('#include <color_fragment>', `${o.schatten ? 'diffuseColor.rgb *= vColor.r;' : '#include <color_fragment>'}\n${o.farbe ?? ''}`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.normale ?? ''}`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${o.rauh ?? ''}`)
-      .replace('#include <opaque_fragment>', `vec3 nW = inverseTransformDirection(normal, viewMatrix);\n outgoingLight += diffuseColor.rgb * (lampen(vW, nW, ${(o.weich ?? 0.35).toFixed(2)}) + herz(vW, nW) + karte(vW) * (.55 + .45 * nW.y) * exp(-max(vW.y - 14., 0.) * .1));\n ${o.licht ?? ''}\n #include <opaque_fragment>`)
+      .replace('#include <opaque_fragment>', `vec3 nW = inverseTransformDirection(normal, viewMatrix);\n outgoingLight += diffuseColor.rgb * (lampen(vW, nW, ${(o.weich ?? 0.35).toFixed(2)}) + karte(vW) * (.55 + .45 * nW.y) * exp(-max(vW.y - 14., 0.) * .1));\n ${o.licht ?? ''}\n #include <opaque_fragment>`)
       .replace('#include <fog_fragment>', '').replace('#include <tonemapping_fragment>', `gl_FragColor.rgb = max(nebel(gl_FragColor.rgb * kontakt, vW, cameraPosition), 0.);\n${o.leuchten ?? ''}\n#include <tonemapping_fragment>`);
   };
   m.customProgramCacheKey = () => JSON.stringify([o.atem, o.vorn, o.lokal, o.vertex, o.kopf, o.farbe, o.normale, o.rauh, o.licht, o.weich, o.leuchten, o.schatten]);
