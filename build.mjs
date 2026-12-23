@@ -1,5 +1,6 @@
 // Builds the whole site into dist: the home page plus every game in games.json.
 // Each *.html file directly in a game's folder becomes a page of that game.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, globSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
@@ -79,6 +80,8 @@ async function home() {
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist');
 await Promise.all([home(), ...games.map(game)]);
+// Tells publish.mjs which state is online.
+writeFileSync('dist/version.txt', execFileSync('git', ['rev-parse', 'HEAD']));
 // The libraries and fonts inside the build ask for their notices to come along.
 const notice = pack => { const file = readdirSync(`node_modules/${pack}`).find(f => /^licen[sc]e/i.test(f)); if (!file) throw new Error(`No notice found for ${pack}`); return `${pack}\n${'='.repeat(pack.length)}\n${readFileSync(`node_modules/${pack}/${file}`, 'utf8').trim()}\n`; };
 writeFileSync('dist/third-party.txt', 'The games use this third-party work:\n\n' + [...used].sort().map(notice).join('\n\n'));
