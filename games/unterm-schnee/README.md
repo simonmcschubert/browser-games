@@ -25,7 +25,7 @@ In places 1, 3, 4 and 5 the TV shows a riddle and every phone shows one piece of
 ## Place 1, the snowfield
 
 - Five stars fall one after the other: near the start, in the fir grove, in the stone circle, on the lake, in the tall grass. Whoever touches a star carries it, on the TV and on the phone.
-- The stone circle's star falls only when all seven stones are awake. Each stone carries a sign that shows when a lantern is near. Each phone shows one sign and dots for its turn. A stone wakes when the owner of its sign stands there and it is its turn, otherwise it only flares. After 30 seconds the next stone glimmers from afar, after 60 seconds anybody can wake it, after 100 seconds it wakes by itself. The star in the grass hops away twice.
+- The stone circle's star falls only when all seven stones are awake. Each stone carries a sign that shows when a lantern is near. Each phone shows one sign and dots for its turn. A stone wakes when the owner of its sign stands there and it is its turn, otherwise it only flares. If it is the turn of somebody who has not walked for 20 seconds, their signs move to the others. After 30 seconds the next stone glimmers from afar, after 60 seconds anybody can wake it, after 100 seconds it wakes by itself. The star in the grass hops away twice.
 - When at least 60 % of the group is near the great tree, the stars fly into it and it lights up.
 - Drifting sparks point the way when nothing happens for a while. Glass baubles light up near a lantern and take on some of its color.
 - The land rises and falls with a breath of nine seconds. This is the first hint of the secret.

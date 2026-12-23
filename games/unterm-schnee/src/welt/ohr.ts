@@ -256,7 +256,7 @@ export class Ohr implements Ort {
   get zust() { return [...this.klaenge.map((k) => ({ z: k.wach ? 'wach' : 'still' })), ...this.beine.map((b) => ({ z: b.z }))]; }
   /** The next thing to do, as a distance on the way. */
   private ziel(): number { if (!this.klaenge[0].wach) return S.wind; if (!this.klaenge[1].wach) { const g = this.glocken.filter((q) => q.z === 'still').sort((a, b) => Math.abs(a.s - this.sg) - Math.abs(b.s - this.sg))[0]; return g ? g.s : S.glocken + 8; } const b = this.beine.find((q) => q.z !== 'ruht'); if (b) return b.s + 8; if (!this.klaenge[2].wach) return S.drueben + 7; return S.ende; }
-  zielOrt() { const z = this.ziel(); if (Math.abs(z - this.sg) > 9) return this.punkt(klemm(0, S.ende, this.sg + Math.sign(z - this.sg) * 8), 0); if (!this.klaenge[0].wach) return this.punkt(S.wind, 2); if (!this.klaenge[1].wach) { const g = this.glocken.find((q) => q.z === 'still' && q.s === z); if (g) return g.p.clone(); } return this.punkt(z, 0); }
+  zielOrt() { const z = this.ziel(), vorn = Math.max(this.sg, ...this.w.wach().map((p) => this.wo.get(p) ?? 0)); if (Math.abs(z - vorn) > 9) return this.punkt(klemm(0, S.ende, vorn + Math.sign(z - vorn) * 8), 0); if (!this.klaenge[0].wach) return this.punkt(S.wind, 2); if (!this.klaenge[1].wach) { const g = this.glocken.find((q) => q.z === 'still' && q.s === z); if (g) return g.p.clone(); } return this.punkt(z, 0); }
 
   schritt(dt: number, wach: Person[]) {
     const w = this.w, puls = zug(w.t); this.blick = Math.max(0, this.blick - dt); if (wach.length) { let s = 0; for (const p of wach) s += this.wo.get(p) ?? suche(p.x, p.z).s; s /= wach.length; this.sg += (s - this.sg) * Math.min(1, dt * 2.2); } else this.sg = klemm(this.sMin, this.sMax, this.sg);

@@ -1,5 +1,6 @@
 /** The rules of the four puzzles. Pure logic without pictures, used by the TV and the tests. Every puzzle is solved with 1 to 8 people and also when nobody touches a phone: it helps first and then goes on by itself. */
-export interface Wer { id: string; x: number; z: number }
+/** `still`: seconds since this person last walked. */
+export interface Wer { id: string; x: number; z: number; still?: number }
 export type Zufall = () => number;
 export const gemischt = (n: number, z: Zufall = Math.random) => { const l = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const k = Math.floor(z() * (i + 1)); [l[i], l[k]] = [l[k], l[i]]; } return l; };
 
@@ -21,8 +22,8 @@ export class Verteiler {
 
 /** Place 1: every phone knows the sign of a stone and when its turn is. `folge[k]` is the stone that wakes as number k. */
 export class SteinRaetsel {
-  folge: number[]; dran = 0; ruhe = 0; teil = new Verteiler(); private orte: { x: number; z: number }[]; private steht: number[]; private pause: number[];
-  static NAH = 3.1; static WINK = 30; static JEDER = 60; static SELBST = 100;
+  folge: number[]; dran = 0; ruhe = 0; teil = new Verteiler(); private orte: { x: number; z: number }[]; private steht: number[]; private pause: number[]; private ruht = new Set<string>();
+  static NAH = 3.1; static STILL = 20; static WINK = 30; static JEDER = 60; static SELBST = 100;
   constructor(orte: { x: number; z: number }[], z: Zufall = Math.random) { this.orte = orte; this.folge = gemischt(orte.length, z); this.steht = orte.map(() => 0); this.pause = orte.map(() => 0); }
   get fertig() { return this.dran >= this.folge.length; }
   /** Number k of the sign a phone shows. */
@@ -30,7 +31,10 @@ export class SteinRaetsel {
   /** How strongly the next stone calls, 0 to 1. */
   get wink() { return this.fertig ? 0 : Math.min(1, Math.max(0, (this.ruhe - SteinRaetsel.WINK) / 8)); }
   schritt(dt: number, wach: Wer[], hier: boolean): { wacht?: number; falsch?: number } {
-    if (this.fertig) return {}; this.teil.verteile(wach.map((p) => p.id), this.folge.map((_, k) => k).filter((k) => k >= this.dran)); if (hier) this.ruhe += dt; let falsch: number | undefined;
+    if (this.fertig) return {};
+    // It is the turn of somebody who has put the phone down: all their signs move on until they walk again.
+    const wer = wach.find((p) => p.id === this.teil.wer(this.dran)); if (wer && this.ruhe > SteinRaetsel.STILL && (wer.still ?? 0) > SteinRaetsel.STILL) this.ruht.add(wer.id); for (const p of wach) if (!p.still) this.ruht.delete(p.id); const spielt = wach.filter((p) => !this.ruht.has(p.id));
+    this.teil.verteile((spielt.length ? spielt : wach).map((p) => p.id), this.folge.map((_, k) => k).filter((k) => k >= this.dran)); if (hier) this.ruhe += dt; let falsch: number | undefined;
     for (let i = 0; i < this.orte.length; i++) {
       const k = this.folge.indexOf(i); if (k < this.dran) continue; this.pause[i] = Math.max(0, this.pause[i] - dt);
       const nah = wach.filter((p) => Math.hypot(p.x - this.orte[i].x, p.z - this.orte[i].z) < SteinRaetsel.NAH), sein = nah.some((p) => this.teil.hat.get(p.id)?.includes(k)); this.steht[i] = sein || (k === this.dran && this.ruhe > SteinRaetsel.JEDER && nah.length) ? this.steht[i] + dt : 0;
