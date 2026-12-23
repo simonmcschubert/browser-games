@@ -16,6 +16,8 @@ if (!url) {
 const games = JSON.parse(readFileSync('games.json', 'utf8')).filter(g => !g.hidden);
 const ok = (part, good, what) => { console.log(`${good ? 'ok  ' : 'FAIL'} ${part}: ${what}`); if (!good) bad++; };
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// One lost connection is not a broken site.
+const get = async (address, tries = 3) => { try { return await fetch(address); } catch (e) { if (tries < 2) throw e; await new Promise(r => setTimeout(r, 1500)); return get(address, tries - 1); } };
 // Without a graphics card a game needs about two processors. More games at once only run into time limits.
 let free = Math.max(1, Math.floor(availableParallelism() / 2)); const queue = [];
 async function open(...part) { if (free > 0) free--; else await new Promise(r => queue.push(r)); await play(...part); const next = queue.shift(); if (next) next(); else free++; }
@@ -40,10 +42,10 @@ await Promise.all([
     await page.waitForSelector('html[data-ready=yes]'); ok(page.url() === url + 'thornkeep/', 'a click opens the game');
   }),
   open('headers', '', async (page, ok) => {
-    const html = await (await fetch(url)).text(), head = async p => (await fetch(url + p)).headers;
+    const html = await (await get(url)).text(), head = async p => (await get(url + p)).headers;
     ok(/stale-while-revalidate/.test((await head(/assets\/[^"]+\.avif/.exec(html)[0])).get('cache-control')), 'files with a hash stay cached');
-    const script = /assets\/page-\w+\.js/.exec(await (await fetch(url + 'overcommit/')).text())[0]; ok(/stale-while-revalidate/.test((await head('overcommit/' + script)).get('cache-control')), 'also inside the games');
-    ok((await fetch(url + 'overcommit')).url === url + 'overcommit/', 'an address without the slash works'); ok((await fetch(url + 'nothing')).status === 404, 'unknown pages say so'); ok(!/immutable/.test((await head('overcommit/assets/none.js')).get('cache-control')), 'browsers forget a missing file soon');
+    const script = /assets\/page-\w+\.js/.exec(await (await get(url + 'overcommit/')).text())[0]; ok(/stale-while-revalidate/.test((await head('overcommit/' + script)).get('cache-control')), 'also inside the games');
+    ok((await get(url + 'overcommit')).url === url + 'overcommit/', 'an address without the slash works'); ok((await get(url + 'nothing')).status === 404, 'unknown pages say so'); ok(!/immutable/.test((await head('overcommit/assets/none.js')).get('cache-control')), 'browsers forget a missing file soon');
   }),
   open('polterprix', 'polterprix/', async (page, ok) => {
     await page.waitForSelector('.menu .btn'); await page.getByRole('button', { name: /Quick race/ }).click(); await page.waitForSelector('.setup'); ok(true, 'the setup opens');
