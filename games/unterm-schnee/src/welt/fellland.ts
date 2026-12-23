@@ -23,7 +23,7 @@ export function hoeheF(x: number, z: number): number {
   // A steep bank behind the opening, and a trench that leads into it.
   h += 31 * stufe(TOR.z + 1, TOR.z - 12, z) * Math.exp(-(((x - TOR.x) / 62) ** 2)); const mx = TOR.x + 18 * stufe(-90, -56, z), breit = 5 * stufe(TOR.z + 10, TOR.z - 3, z), t = (1 - stufe(8 + breit, 15 + breit + 9 * stufe(-88, -66, z), Math.abs(x - mx))) * stufe(-54, -92, z) * stufe(TOR.z - 34, TOR.z - 20, z); return h + (TOR.boden - h) * t;
 }
-/** One hair: root, length, lean of its tip in radians, radius. art 0 to 2 colours, 3 rigid and thick, 4 grows out of a surface and starts in its lean. */
+/** One hair: root, length, lean of its tip in radians, radius. art 0 to 2 colours, 3 rigid and thick, 4 grows out of a surface and starts in its lean, 5 is thick and starts in its lean. */
 export interface Halm { x: number; y: number; z: number; l: number; nx: number; nz: number; r: number; art: number; zu: number }
 const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
 /** The direction in which the coat is combed. */
@@ -33,7 +33,7 @@ export function halme(leicht = false): Halm[] {
   const setze = (x: number, z: number, k: number, o: Partial<Halm> = {}) => { const a = hash(n), b = hash(n + 0.37), c = hash(n + 0.71), q = strich(x, z), nei = 0.55 + b * 0.55, f = rausch(x / 26, z / 26 + 40) * 0.5 + (c - 0.5) * 1.1, art = f < -0.12 ? 0 : f < 0.24 ? 1 : 2; n++; l.push({ x, z, y: hoeheF(x, z) - 0.3, l: 24 + a * 17 + (k > 1.5 ? 4 : 0), nx: (q.x + (b - 0.5) * 0.7) * nei, nz: (q.z + (c - 0.5) * 0.7) * nei, r: (0.13 + a * a * 0.17) * k, art, zu: a, ...o }); };
   const ringe = leicht ? [[0, 108, 4.4, 1.1], [108, 230, 11, 2.2], [230, 620, 27, 4.5]] : [[0, 108, 2.55, 1], [108, 235, 4.7, 1.25], [235, 760, 11, 2.4]];
   for (const [von, bis, m, dick] of ringe) for (let i = -Math.ceil(bis / m); i <= bis / m; i++) for (let j = -Math.ceil(bis / m); j <= bis / m; j++) {
-    const h = i * 7.13 + j * 131.7, x = (i + (hash(h) - 0.5) * 0.95) * m, z = (j + (hash(h + 0.5) - 0.5) * 0.95) * m, r = Math.hypot(x, z); if (r < von || r >= bis) continue; const kante = RAND - 4 + rausch(x / 15, 3) * 6; if (z > kante || (z < TOR.z + 2 && z > TOR.z - 22 && Math.abs(x - TOR.x) < 21)) continue;
+    const h = i * 7.13 + j * 131.7, x = (i + (hash(h) - 0.5) * 0.95) * m, z = (j + (hash(h + 0.5) - 0.5) * 0.95) * m, r = Math.hypot(x, z); if (r < von || r >= bis) continue; const kante = RAND - 4 + rausch(x / 15, 3) * 6; if (z > kante || (z < TOR.z + 2 && z > TOR.z - 36 && Math.abs(x - TOR.x) < 21)) continue;
     if (von > 0) { setze(x, z, dick * (0.8 + hash(h + 0.2) * 0.4)); continue; }
     const w = zumWeg(x, z), dl = Math.hypot(x - LICHTUNG.x, z - LICHTUNG.z); if (dl < LICHTUNG.r + 0.8 || hash(h + 0.9) > 0.05 + stufe(1.6, 5.6, w.d)) continue; if (Math.hypot(x - GLOCKE.x, z - GLOCKE.z) < GLOCKE.r + 1.2 || BLUETEN.some((b) => Math.hypot(x - b.x, z - b.z) < 6.2) || Math.hypot(x - SCHLAF.x, z - SCHLAF.z) < 2.6) continue;
     if (Math.hypot(x - MULDE.x, z - MULDE.z) < 13 && hash(h + 0.3) > 0.22) continue; if (z < TOR.z + 16 && Math.abs(x - TOR.x) < 13 + stufe(TOR.z + 16, TOR.z, z) * 9) continue; const lichter = 1 - stufe(TOR.z + 40, TOR.z + 14, z) * 0.45; if (hash(h + 0.13) > lichter) continue;

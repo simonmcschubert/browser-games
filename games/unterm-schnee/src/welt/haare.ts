@@ -17,7 +17,7 @@ float erreicht(vec2 p) { return smoothstep(0., 40., hinter(p)); }
 /** When the wave, which starts slowly and gets faster and faster, reaches a distance, in seconds. The story in fellwald.ts sets the radius. */
 float wann(float d) { return (sqrt(25. + 6.4 * max(d, 0.)) - 5.) / 3.2; }
 /** Broad bands of light that wander outwards with the breath. */
-float band(vec2 p, float zu) { float l = length(p - uWoge.xy); return (.07 + 1.25 * pow(.5 + .5 * sin(l * .044 - uT * .62 + ns(p * .014) * 6.), 3.)) * (.25 + 1.1 * zu * zu); }
+float band(vec2 p, float zu) { float l = length(p - uWoge.xy); return (.07 + .5 * exp(-l * .014) + 1.25 * pow(.5 + .5 * sin(l * .044 - uT * .62 + ns(p * .014) * 6.), 3.)) * (.25 + 1.1 * zu * zu); }
 /** x: how far the shiver has raised this place, y: the bright front of the wave. */
 vec2 woge(vec2 p) { float k = hinter(p); return vec2(smoothstep(-1., 13., k) * mix(1., .42, smoothstep(70., 330., k)) * uWoge.w, exp(-pow((k - 7.) / (9. + max(uWoge.z, 0.) * .10), 2.)) * step(0., uWoge.z)); }
 vec3 richt(vec2 q) { float t = length(q); return t < 1e-4 ? vec3(0., 1., 0.) : vec3(q.x / t * sin(t), cos(t), q.y / t * sin(t)); }
@@ -59,12 +59,12 @@ const FRAG = /* glsl */ `varying vec3 vW, vT; varying vec4 vD, vH, vL; varying v
 vec2 straehne(vec3 T, vec3 n, vec3 L, vec3 V, float r) { vec3 H = normalize(L + V), T1 = normalize(T + n * (.07 + r)), T2 = normalize(T - n * (.11 - r)), a = normalize(H - T * dot(H, T) + 1e-4); float az = max(dot(n, a), 0.), x = dot(T1, H), y = dot(T2, H); return vec2(pow(az, 26.) * pow(1. - x * x, 46.), pow(az, 7.) * pow(1. - y * y, 15.)); }
 void main() { float u = clamp(vD.x, -1., 1.), s = vD.y, zu = vD.z, art = floor(vD.w + .5), e = vH.w, sicht = vH.y;
 #ifdef WEG
-  if (uFrei.w > 0.) { vec3 a = uFrei.xyz - cameraPosition, b = vW - cameraPosition; float l = length(a), t = dot(b, a) / l; if (t < l - .6) { float r = mix(.9, uFrei.w, clamp(t / l, 0., 1.)); sicht *= smoothstep(r * .35, r * 1.2, length(b - a * (t / l))); if (sicht < .06 + .88 * hsh(gl_FragCoord.xy)) discard; } }
-  if (sicht < .06 + .88 * hsh(gl_FragCoord.xy + 7.)) discard;
+  if (uFrei.w > 0.) { vec3 a = uFrei.xyz - cameraPosition, b = vW - cameraPosition; float l = length(a), t = dot(b, a) / l; if (t < l - .6) { float r = mix(.9, uFrei.w, clamp(t / l, 0., 1.)); sicht *= smoothstep(r * .45, r * 1.25, length(b - a * (t / l))); } }
+  if (sicht < .015) discard;
 #endif
   vec3 T = normalize(vT), V = normalize(cameraPosition - vW), S = normalize(cross(T, V)), N = cross(S, T), n = normalize(S * u + N * sqrt(max(0., 1. - u * u)));
   vec2 uv = vec2(asin(u) * .16 + zu * 7.3, s * 5.6 + zu * 3.); float h = texture2D(uHaar, uv).g; vec3 hn = texture2D(uHaarN, uv).xyz * 2. - 1.; n = normalize(n + (S * hn.x + T * hn.y) * .55 * exp(-e * .05));
-  vec3 wz = vec3(.215, .180, .150), mi = vec3(.120, .066, .034), sp = vec3(.055, .032, .020); if (art == 1.) { wz = vec3(.30, .285, .27); mi = vec3(.225, .230, .250); sp = vec3(.33, .33, .345); } if (art == 2.) { wz = vec3(.38, .32, .245); mi = vec3(.47, .375, .250); sp = vec3(.56, .485, .37); } if (art == 3.) { wz = vec3(.25, .20, .16); mi = vec3(.16, .092, .050); sp = vec3(.42, .36, .28); } if (art >= 4.) { wz = vec3(.24, .16, .11); mi = vec3(.40, .27, .17); sp = vec3(.62, .50, .36); }
+  vec3 wz = vec3(.215, .180, .150), mi = vec3(.120, .066, .034), sp = vec3(.055, .032, .020); if (art == 1.) { wz = vec3(.30, .285, .27); mi = vec3(.225, .230, .250); sp = vec3(.33, .33, .345); } if (art == 2.) { wz = vec3(.38, .32, .245); mi = vec3(.47, .375, .250); sp = vec3(.56, .485, .37); } if (art == 3.) { wz = vec3(.25, .20, .16); mi = vec3(.16, .092, .050); sp = vec3(.42, .36, .28); } if (art >= 4.) { wz = vec3(.24, .16, .11); mi = vec3(.40, .27, .17); sp = vec3(.62, .50, .36); } if (art == 5.) { wz = vec3(.25, .20, .16); mi = vec3(.16, .092, .050); sp = vec3(.42, .36, .28); }
   vec3 f = mix(mix(wz, mi, smoothstep(.02, .30, s)), sp, smoothstep(.45, .95, s)) * (.42 + 1.05 * h) * (.75 + .5 * fract(zu * 17.3));
   float hoch = vH.x, licht = mix(.16, 1., smoothstep(2., 27., hoch)) , fuss = .45 + .55 * smoothstep(0., 1.1, hoch), kante = 1. - sqrt(max(0., 1. - u * u));
   // Moon: two shifted highlights and light that shines through the edges of the hair.
@@ -80,7 +80,13 @@ void main() { float u = clamp(vD.x, -1., 1.), s = vD.y, zu = vD.z, art = floor(v
   c = mix(c, cs, schnee);
   // Hairs lead light like glass fibre: from every lantern that touches them, and all together at the end.
   float mitte = .30 + .70 * pow(1. - abs(u), .8), faser = .20 + 1.9 * h * h * h, lauf = exp(-pow((s - vL.w) * 7., 2.)) * .55 + smoothstep(vL.w + .04, vL.w - .30, s) * (.05 + .13 * pow(.5 + .5 * sin(s * 22. - uT * 2.6 + zu * 20.), 4.)); c += (vL.rgb * (.35 + f * 2.2) * lauf + vI * (.55 + f * 1.4)) * mitte * faser * (1. - schnee * .6);
-  gl_FragColor = vec4(nebel(c, vW, cameraPosition), max(sicht, step(.5, sicht))); }`;
+  gl_FragColor = vec4(nebel(c, vW, cameraPosition), 
+#ifdef WEG
+ sicht
+#else
+ max(sicht, step(.5, sicht))
+#endif
+ ); }`;
 /** All stems. Near ones know who pushes them aside; the farther away, the fewer joints they have. */
 export class Haare {
   o = new T.Group(); l: Halm[]; private lagen: { m: T.Mesh; g: T.InstancedBufferGeometry; idx: T.InstancedBufferAttribute; dyn?: T.InstancedBufferAttribute; dyf?: T.InstancedBufferAttribute; n: number }[] = []; private stoss: Float32Array; private v: Float32Array; private farbe: Float32Array; private zeit = 9; private nah: number[] = []; private war: Uint8Array;
@@ -92,7 +98,7 @@ export class Haare {
     const uni = { ...G, ...F, uPx: px, uHaar: { value: tex['2-haar'] }, uHaarN: { value: tex['2-haar-normal'] } };
     LAGEN.forEach((q, k) => { const g = new T.InstancedBufferGeometry(), p: number[] = [], ix: number[] = []; for (let j = 0; j <= q.n; j++) { const s = (j / q.n) ** 0.9; p.push(-1, s, 0, 1, s, 0); if (j < q.n) { const w = j * 2; ix.push(w, w + 1, w + 2, w + 1, w + 3, w + 2); } } g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); const idx = new T.InstancedBufferAttribute(new Float32Array(q.max), 1); idx.setUsage(T.DynamicDrawUsage); g.setAttribute('idx', idx); g.instanceCount = 0; const lage: any = { g, idx, n: 0 }, nah = !!q.def.NAH;
       if (nah) for (const w of ['dyn', 'dyf']) { lage[w] = new T.InstancedBufferAttribute(new Float32Array(q.max * 4), 4); lage[w].setUsage(T.DynamicDrawUsage); g.setAttribute(w, lage[w]); }
-      const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, alphaToCoverage: !leicht && !!q.def.FEIN, uniforms: uni, defines: q.def, vertexShader: VERT, fragmentShader: FRAG })); m.frustumCulled = false; if (nah) { m.castShadow = true; m.customDepthMaterial = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: uni, defines: { NAH: 1, SCHATTEN: 1 }, vertexShader: VERT, fragmentShader: '#include <packing>\nvoid main() { gl_FragColor = packDepthToRGBA(gl_FragCoord.z); }' }); } lage.m = m; this.o.add(m); this.lagen.push(lage); });
+      const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, alphaToCoverage: !leicht && !!q.def.FEIN, transparent: !!q.def.WEG, uniforms: uni, defines: q.def, vertexShader: VERT, fragmentShader: FRAG })); m.frustumCulled = false; if (q.def.WEG) m.renderOrder = 1; if (nah) { m.castShadow = true; m.customDepthMaterial = new T.ShaderMaterial({ side: T.DoubleSide, uniforms: uni, defines: { NAH: 1, SCHATTEN: 1 }, vertexShader: VERT, fragmentShader: '#include <packing>\nvoid main() { gl_FragColor = packDepthToRGBA(gl_FragCoord.z); }' }); } lage.m = m; this.o.add(m); this.lagen.push(lage); });
     this.baueSpitzen(px, leicht);
   }
   private texA: T.Texture; private texB: T.Texture;
@@ -109,7 +115,7 @@ export class Haare {
   private sortiere(c: T.Vector3, blick: T.Vector3, m: { x: number; z: number }) {
     const f = Math.hypot(blick.x, blick.z) || 1, fx = blick.x / f, fz = blick.z / f, weit = Math.abs(blick.y) > 0.55, K = 40, lx = m.x - c.x, lz = m.z - c.z, ll = lx * lx + lz * lz || 1, faecher: number[][][] = LAGEN.map(() => Array.from({ length: K }, () => [])); this.nah.length = 0;
     for (let i = 0; i < this.l.length; i++) { const h = this.l[i], dx = h.x - c.x, dz = h.z - c.z, d = Math.hypot(dx, dz), e = Math.hypot(h.x - m.x, h.z - m.z); if (e < NAH) this.nah.push(i); if (d > 34 && !weit && dx * fx + dz * fz < d * 0.5) continue; let k = d < LAGEN[0].bis ? 0 : d < LAGEN[1].bis ? 1 : 2; const von = k ? LAGEN[k - 1].bis : 0, bis = k === 2 ? 800 : LAGEN[k].bis; if (!k) { const t = Math.max(0, Math.min(1, (dx * lx + dz * lz) / ll)); if (d < 9 || (t < 0.95 && Math.hypot(dx - lx * t, dz - lz * t) < 8)) k = 3; } faecher[k][Math.min(K - 1, Math.floor(((d - von) / (bis - von)) * K))].push(i); }
-    faecher.forEach((q, k) => { const g = this.lagen[k], a = g.idx.array as Float32Array; let n = 0; for (const b of q) for (const i of b) if (n < LAGEN[k].max) a[n++] = i; g.n = n; g.g.instanceCount = n; g.idx.clearUpdateRanges(); g.idx.addUpdateRange(0, n); g.idx.needsUpdate = true; });
+    faecher.forEach((q, k) => { const g = this.lagen[k], a = g.idx.array as Float32Array; let n = 0; if (LAGEN[k].def.WEG) { q.reverse(); q.forEach((b) => b.sort((i, j) => Math.hypot(this.l[j].x - c.x, this.l[j].z - c.z) - Math.hypot(this.l[i].x - c.x, this.l[i].z - c.z))); } for (const b of q) for (const i of b) if (n < LAGEN[k].max) a[n++] = i; g.n = n; g.g.instanceCount = n; g.idx.clearUpdateRanges(); g.idx.addUpdateRange(0, n); g.idx.needsUpdate = true; });
   }
   schritt(dt: number, leute: Person[], cam: T.PerspectiveCamera, mitte: T.Vector3, vor: { x: number; z: number }, frei: number) {
     const c = cam.position; if ((this.zeit += dt) > 0.16) { this.zeit = 0; this.sortiere(c, cam.getWorldDirection(new T.Vector3()), mitte); }
