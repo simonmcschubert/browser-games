@@ -858,5 +858,13 @@
   "t": 0.4,
   "woge": 31,
   "q": 0.45
- }
+ },
+ "r1-steine": {"los": 1, "nr": 2, "bei": [48, -12], "t": 3, "steine": 2, "ruhe": 45},
+ "r1-steine8": {"n": 8, "los": 1, "nr": 2, "bei": [47, -9], "t": 3, "steine": 4},
+ "r3-iris": {"ohr": 1, "los": 1, "s": 149, "da": 1, "t": 2.6, "ringt": 1},
+ "r4-lied": {"traum": 1, "los": 1, "n": 3, "bei": [-15, 46], "lied": [0, 3], "t": 5},
+ "r4-lied8": {"traum": 1, "los": 1, "n": 8, "bei": [23, 8], "lied": [1, 2], "t": 5, "wach": 1},
+ "r5-fenster": {"herz": 1, "los": 1, "bei": [0, -20], "gier": 3.14, "kohlen": 3, "kreis": 1, "ringe": 1, "t": 5},
+ "r5-fenster8": {"herz": 1, "los": 1, "n": 8, "bei": [0, -20], "gier": 3.14, "kohlen": 3, "kreis": 1, "ringe": 4, "t": 5},
+ "r5-fenster1": {"herz": 1, "los": 1, "n": 1, "bei": [0, -20], "gier": 3.14, "kohlen": 3, "kreis": 1, "ringe": 3, "t": 5}
 }

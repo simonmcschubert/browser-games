@@ -46,6 +46,8 @@ export function gehe(p: { x: number; z: number }, ix: number, iz: number, dt: nu
 }
 
 /** What the TV can show on a phone, and what a phone sends. */
-export type Bild = { b: 'laterne'; c: string; los: boolean; an: boolean; stern: number } | { b: 'dunkel' } | { b: 'wal'; hell: boolean } | { b: 'herz' }
+export type Bild = { b: 'laterne'; c: string; los: boolean; an: boolean; stern: number; z?: [zeichen: number, nr: number] } | Stueck | { b: 'dunkel' } | { b: 'wal'; hell: boolean } | { b: 'herz' }
   | { b: 'stern'; c: string } | { b: 'pause'; an: boolean };
-export type VomHandy = { k: 'joy'; x: number; y: number } | { k: 'los' } | { k: 'wal' };
+/** A piece of a puzzle: some bells (color, size, and whether they call), or one ring of the round window. */
+export type Stueck = { b: 'glocke'; c: string; g: { i: number; c: string; s: number; ruft?: boolean }[] } | { b: 'ring'; c: string; i: number; n: number; w: number };
+export type VomHandy = { k: 'joy'; x: number; y: number } | { k: 'los' } | { k: 'wal' } | { k: 'laeut'; i: number } | { k: 'dreh'; i: number; w: number };

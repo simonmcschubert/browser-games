@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { stufe } from '../regeln.ts';
+import { FARBEN, stufe, type VomHandy } from '../regeln.ts';
+import { Fenster } from '../raetsel.ts';
+import { FensterBild } from './stueckwerk.ts';
 import { G, GLSL, stoff } from './glsl.ts';
 import { GOLD, V, misch, type Ort, type Person, type Schein, type Setz, type Welt } from './welt.ts';
 const RAD = Math.PI / 180, GLUT = new T.Color('#ff5a1c'), FUNKE = new T.Color('#ffb45a');
@@ -63,7 +65,7 @@ export class Herz implements Ort {
       outgoingLight = outgoingLight * (.38 + .62 * base) + vec3(.14, .045, .014) * uK * crust;
       outgoingLight += vec3(1., .17, .03) * tief * (.05 + .16 * uSchlag + .10 * quadrat(sin(uT * .7))) +
         (vec3(1., .32, .055) * tief * (1.2 + 2.1 * crust) + g * g * vec3(1., .51, .28) * .78 * crust) * uK * uK * fl; }` })); o.frustumCulled = false; alles.add(o); this.kohlen.push({ o, a, s: ANFANG, k, z: 'kalt', t: 0, v: 0, q: new T.Quaternion(), klang: false }); });
-    this.baueSpiegel(alles, uni); this.baueStrahlen(alles, x.buntglas); this.baueFlammen(alles);
+    this.bild = new FensterBild(x.buntglas); this.szene.add(this.bild.o); this.baueSpiegel(alles, uni); this.baueStrahlen(alles, x.buntglas); this.baueFlammen(alles);
     const kuppel = new T.Mesh(new T.SphereGeometry(900, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { ...G }, vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); gl_Position = vec4(p.xy, 0., p.w); }', fragmentShader: `varying vec3 vD; ${GLSL} void main() { vec3 d = normalize(vD); gl_FragColor = vec4(nebel(himmelWeich(d) * .7, cameraPosition + d * 160., cameraPosition), 1.); }` })); kuppel.frustumCulled = false; kuppel.renderOrder = -10; this.szene.add(kuppel);
   }
   /** The floor is polished by age: a soft mirror lies over the slabs, and in it the circles of light. */
@@ -123,6 +125,7 @@ export class Herz implements Ort {
     this.fz.forEach((z, i) => { const f = this.fw.value[i]; f.z += (z - f.z) * Math.min(1, dt * 0.55); }); this.rz.forEach((z, i) => this.rohr.value.setComponent(i, Math.min(1.3, this.rohr.value.getComponent(i) + z * dt * 0.2)));
     const soll = this.flug >= 24 ? 1.05 : [0, 0.16, 0.29, 0.42][this.rz.filter(Boolean).length] + (this.flug > 0 ? this.flug * 0.009 : 0); this.glut += (soll - this.glut) * Math.min(1, dt * (this.flug >= 24 ? 1.6 : 0.5)); G.uGlut.value = this.glut; if (Math.random() < dt * 60 * this.glut) w.funke(V(Math.random() * 6 - 3, 2 + Math.random() * 3, Math.random() * 6 - 3), V(Math.random() * 3 - 1.5, 2 + Math.random() * 3, Math.random() * 3 - 1.5), FUNKE, 3, 0.10, 1.2);
     if (this.kohlen.every((k) => k.z === 'weg') && this.flug < 0) this.kreis(dt, wach); if (this.flug >= 0) this.brennt(dt, wach);
+    this.bild.schritt(dt, w, this.fenster, this.mitteK, this.flug, (i) => { const id = this.fenster?.teil.wer(i), p = id === undefined ? undefined : w.leute.get(id); return p && this.hand(p)?.i === i ? p.farbe : null; });
     this.stat.value.forEach((s, i) => { const q = this.stationen[i]; if (!q) { s.w = 0; return; } s.set(q.x, q.z, q.an, Math.min(1, s.w + dt * 0.7) * (this.flug > 24 ? Math.max(0, 1 - (this.flug - 24) / 6) : 1)); this.statF.value[i].copy(q.wer.farbe); });
     const k = this.aktiv(); if (k && k.z !== 'taut') { const z = this.ort(k); w.weise(z, stufe(k.z === 'rollt' ? 6 : 4, 20, w.ruhe) * stufe(7, 16, Math.hypot(z.x - w.mitte.x, z.z - w.mitte.z)), dt); }
   }
@@ -132,9 +135,16 @@ export class Herz implements Ort {
   private kreis(dt: number, wach: Person[]) {
     const w = this.w; if (w.phase === 'reise') { w.phase = 'baum'; w.phaseT = 0; } if (w.phaseT < 6) return; const mitte = Math.atan2(-Math.sin(w.gier), Math.cos(w.gier));
     if (this.stationen.length !== wach.length || wach.some((p) => !this.platzFuer(p))) { const alt = this.stationen.length ? this.mitteK : mitte, n = wach.length, reihe = [...wach].sort((a, b) => a.nr - b.nr); this.mitteK = alt; this.stationen = reihe.map((wer, i) => { const a = alt + (n > 1 ? (i / (n - 1) - 0.5) * Math.min(150, 34 * (n - 1)) * RAD : 0); return { x: Math.sin(a) * KREIS_R, z: Math.cos(a) * KREIS_R, wer, an: this.stationen.find((s) => s.wer === wer)?.an ?? 0 }; }); w.on('kreise'); }
-    let da = 0; for (const s of this.stationen) { const vor = s.an, d = Math.hypot(s.wer.x - s.x, s.wer.z - s.z) < (vor > 0.4 ? 4 : 1.9); s.an += ((d ? 1 : 0) - s.an) * Math.min(1, dt * 3); if (d) da++; if (d && vor < 0.4 && s.an >= 0.4) { w.on('steht', this.stationen.indexOf(s), s.wer, s.x); w.blitz(V(s.x, 0.3, s.z), 24, s.wer.farbe, 2); } }
-    const genug = w.phaseT > 45 ? Math.ceil(wach.length * 0.5) : wach.length; this.wartet = wach.length && da >= genug ? this.wartet + dt : 0; if (this.wartet > 1.2) { this.flug = 0; w.phase = 'finale'; w.phaseT = 0; w.on('finale5'); }
+    for (const s of this.stationen) { const vor = s.an, d = Math.hypot(s.wer.x - s.x, s.wer.z - s.z) < (vor > 0.4 ? 4 : 1.9); s.an += ((d ? 1 : 0) - s.an) * Math.min(1, dt * 3); if (d && vor < 0.4 && s.an >= 0.4) { w.on('steht', this.stationen.indexOf(s), s.wer, s.x); w.blitz(V(s.x, 0.3, s.z), 24, s.wer.farbe, 2); } }
+    const f = (this.fenster ??= new Fenster(wach.length)); for (const i of f.schritt(dt, wach.map((p) => p.id))) { w.on('ringt', i); this.bild.fest(i); G.uSchlag.value = Math.max(G.uSchlag.value, 0.5); w.ruhe = 0; }
+    this.wartet = f.fertig ? this.wartet + dt : 0; if (this.wartet > 1.6) { this.flug = 0; w.phase = 'finale'; w.phaseT = 0; w.on('finale5'); }
   }
+  /** The great round window: whoever stands in their circle turns one ring of it on the phone. */
+  fenster: Fenster | null = null; private bild!: FensterBild;
+  private hand(p: Person) { const s = this.platzFuer(p), i = this.flug < 0 && s && s.an > 0.4 ? this.fenster?.ring(p.id) : undefined; return i === undefined || !this.fenster ? null : { i, r: this.fenster.ringe[i], n: this.fenster.ringe.length }; }
+  stueck(p: Person) { const h = this.hand(p); return h && { b: 'ring' as const, c: FARBEN[p.nr], i: h.i, n: h.n, w: +h.r.soll.toFixed(h.r.ruhe > 12 ? 1 : 2) }; }
+  /** A late message can still mean the ring before. */
+  vom(p: Person, m: VomHandy) { if (m.k === 'dreh' && this.hand(p)?.i === m.i) { this.fenster!.dreh(p.id, m.w); this.w.ruhe = 0; } }
   private mitteK = 0; private wartet = 0; private gez = false; private leicht = false;
   /** Beat, ignition at second 24, everybody is lifted from second 60. The music sets the times. */
   private brennt(dt: number, wach: Person[]) {
@@ -155,5 +165,5 @@ export class Herz implements Ort {
     const O = V(misch(M.x, 0, zu), M.y, misch(M.z, 0, zu)), von = V(O.x - fx * w.dist, O.y + (w.phase === 'lobby' ? 1.6 : 1.7 + w.dist * 0.09), O.z - fz * w.dist); if (w.phase === 'lobby') von.x += 1.9; const R = Math.hypot(von.x, von.z), max = 55; if (R > max && this.hoch <= 0) { von.x *= max / R; von.z *= max / R; von.y += (R - max) * 0.16; }
     const echt = Math.hypot(von.x - O.x, von.z - O.z), steil = w.phase === 'lobby' ? 0.20 : 0.235 + (this.blick > 0 ? 0.11 : 0) + (k?.z === 'rollt' ? 0.03 : 0) + ring * 0.06 + auf * 0.09 + heb * 0.03, neig = Math.atan2(O.y + 0.9 - von.y, Math.max(5, echt)) + steil, a = V(von.x + fx * 20, von.y + Math.tan(neig) * 20, von.z + fz * 20); if (w.phase === 'lobby') a.x += 2.3; w.stelle(dt, von, a, this.hoch > 0 ? 3 : 1.9, this.flug >= 24 ? 56 : 50);
   }
-  weiter() { const w = this.w, l = w.wach(), k = this.aktiv(), hin = (x: number, z: number) => { l.forEach((p, i) => { p.x = x + (i - l.length / 2) * 1.1; p.z = z; }); w.mitte.set(x, 0, z); }; if (this.flug >= 0) { this.flug = Math.max(this.flug, this.flug < 22 ? 22 : 70); return; } if (!k) { w.phaseT = Math.max(w.phaseT, 6); for (const s of this.stationen) { s.wer.x = s.x; s.wer.z = s.z; } return; } if (k.z === 'rollt') { k.s = HERD + 1; const p = this.ort(k); hin(p.x * 1.6, p.z * 1.6); } else { k.k.value = Math.max(k.k.value, 0.9); const p = this.ort(k); hin(p.x * 0.93, p.z * 0.93); } }
+  weiter() { const w = this.w, l = w.wach(), k = this.aktiv(), hin = (x: number, z: number) => { l.forEach((p, i) => { p.x = x + (i - l.length / 2) * 1.1; p.z = z; }); w.mitte.set(x, 0, z); }; if (this.flug >= 0) { this.flug = Math.max(this.flug, this.flug < 22 ? 22 : 70); return; } if (!k) { w.phaseT = Math.max(w.phaseT, 6); for (const s of this.stationen) { s.wer.x = s.x; s.wer.z = s.z; } for (const r of this.fenster?.ringe ?? []) r.soll = 0; return; } if (k.z === 'rollt') { k.s = HERD + 1; const p = this.ort(k); hin(p.x * 1.6, p.z * 1.6); } else { k.k.value = Math.max(k.k.value, 0.9); const p = this.ort(k); hin(p.x * 0.93, p.z * 0.93); } }
 }

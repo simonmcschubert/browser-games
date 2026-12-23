@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { BILD, MODELL } from '../dateien.ts';
-import { gehe, TEMPO } from '../regeln.ts';
+import { gehe, TEMPO, type Stueck, type VomHandy } from '../regeln.ts';
 import { G, LAMPEN } from './glsl.ts';
 import { SPIELER } from './wald.ts';
 import { Wanderer } from './wanderer.ts';
@@ -18,6 +18,7 @@ export type Setz = (p: T.Vector3, c: T.Color, k: number, kap: Person | null) => 
 export type Ereignis = 'kugel' | 'stein' | 'schritt' | 'schnee' | 'faellt' | 'gelandet' | 'nimm' | 'schauer' | 'eislicht' | 'puls' | 'baum' | 'finale' | 'ende' | 'wasser' | 'glocke' | 'walSchlaf' | 'walLicht' | 'walRuf' | 'walHandy' | 'walKommt' | 'fenster' | 'taucht' | 'dreht' | 'tritt' | 'taut' | 'gluht' | 'faelltRein' | 'rohr' | 'glas' | 'kreise' | 'steht' | 'schlag' | 'finale5' | 'zuendet' | 'hebt'
   | 'schrittF' | 'streif' | 'schneeF' | 'weckt' | 'eisF' | 'glockeF' | 'samen' | 'glasF' | 'sternF' | 'warmF' | 'finaleF' | 'woge'
   | 'ohr' | 'ohrtritt'
+  | 'steinFalsch' | 'liedton' | 'dumpf' | 'ringt'
   | 'warm' | 'stille' | 'bebt' | 'auge6' | 'lid' | 'atem6' | 'erhebt' | 'lawine' | 'krone' | 'stege' | 'tritt6' | 'zuend6' | 'stern6' | 'finale6' | 'riese' | 'ruf' | 'bleibt';
 export const GOLD = new T.Color('#ffcf8a'), WARM = new T.Color('#ffa24a'), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), misch = (a: number, b: number, k: number) => a + (b - a) * k;
 /** One place of the journey. It owns its scene, its story and its camera. */
@@ -25,6 +26,8 @@ export interface Ort {
   szene: T.Scene; hart: { x: number; z: number; r: number }[]; schneefall: number;
   start(): void; platz(nr: number): { x: number; z: number }; y(x: number, z: number): number; frei(): boolean; tritt(p: Person, x: number, z: number, r: number): void; schlaeft(p: Person): void; vorher(gl: T.WebGLRenderer): void;
   schritt(dt: number, wach: Person[]): void; lichter(setz: Setz, schein: Schein): void; kamera(dt: number): void; weiter(): void; zielOrt(): T.Vector3; begrenze?(p: Person): void;
+  /** The piece of a puzzle this traveller's phone shows right now, and what comes back from there. */
+  stueck?(p: Person): Stueck | { z: [number, number] } | null; vom?(p: Person, m: VomHandy): void;
 }
 export interface OrtKlasse { new (w: Welt, m: Record<string, T.Object3D>): Ort; bilder: string[]; modelle: string[] }
 const IMMER = ['mantel', 'mantel-normal', 'rinde', 'schnee-normal', 'schnee-hoehe'];
