@@ -5,7 +5,7 @@ import { drive } from './ai.ts';
 
 export interface Input { steer: number; gas: boolean; brake: boolean; drift: boolean; cast: boolean }
 export const noInput = (): Input => ({ steer: 0, gas: false, brake: false, drift: false, cast: false });
-export type Mode = 'race' | 'trial' | 'candle';
+export type Mode = 'race' | 'trial';
 export interface Entry { human: number; ghost: number; ride: number; assist?: boolean }
 export interface RaceConfig { track: Track; laps: number; cls: number; mode: Mode; entries: Entry[]; seed: number; hexes: boolean; grip?: number; gravity?: number }
 export type HitKind = 'spin' | 'tumble' | 'squash' | 'duck';
@@ -14,7 +14,6 @@ export interface Ev { t: string; r: number; d?: any }
 export const DT = 1 / 60;
 export const COUNTDOWN = 3.6;
 export const DRIFT_LEVELS = [0.55, 1.2, 2.1];
-export const CANDLE_GOAL = 60;
 export const HEX_TIME = 14;
 
 export class Racer {
@@ -23,7 +22,7 @@ export class Racer {
   boostT = 0; boostP = 0; draft = 0; launch = 0;
   spinT = 0; tumbleT = 0; squashT = 0; duckT = 0; giantT = 0; cometT = 0; jarT = 0; invT = 0; cloudT = 0; cloudCd = 0; fallT = 0; portalCd = 0;
   runes: number[] = []; runeFlash = 0;
-  rank = 0; lap = 0; lapStart = 0; lapTimes: number[] = []; done = false; time = 0; souls = 0; stealCd = 0;
+  rank = 0; lap = 0; lapStart = 0; lapTimes: number[] = []; done = false; time = 0;
   prevDrift = false; prevCast = false; warp = false; leg = 0; wallCd = 0; hazardCd = 0; rampCd = 0;
   ai = { lane: 0, castAt: 2, skill: 1, wob: 0, driftHold: 0, hop: 0 };
   stats: { top: number; acc: number; turn: number; mass: number };
@@ -45,7 +44,6 @@ export class Race {
   time = -COUNTDOWN; tick = 0; racers: Racer[] = []; order: Racer[] = []; events: Ev[] = [];
   puddles: Puddle[] = []; waves: Wave[] = []; moths: Moth[] = []; drops: Drop[] = [];
   runeCd: number[]; hex: { id: HexId; t: number } | null = null; hexBag: HexId[]; hexLap = 1; hexQueue = 0; over = false; overT = 0; firstHumanDone = -1;
-  candle: { holder: number; s: number; x: number; free: boolean } | null = null;
   rng: Rng; private uid = 1; private dropT = 0;
   readonly L: number; readonly track: Track;
 
@@ -63,7 +61,6 @@ export class Race {
       this.racers.push(r);
     });
     this.order = [...this.racers]; this.rankAll();
-    if (cfg.mode === 'candle') this.candle = { holder: -1, s: 130, x: 0, free: true };
   }
 
   emit(t: string, r = -1, d?: any) { this.events.push({ t, r, d }); }
@@ -80,7 +77,7 @@ export class Race {
       const auto = !r.isHuman || r.done;
       this.stepRacer(r, auto ? drive(this, r) : inputs[r.e.human] ?? noInput(), dt);
     }
-    this.collide(dt); this.stepThings(dt); this.stepCandle(dt); this.rankAll(); this.checkOver(dt);
+    this.collide(dt); this.stepThings(dt); this.rankAll(); this.checkOver(dt);
   }
 
   startHex(id?: HexId) {
@@ -93,10 +90,6 @@ export class Race {
     const c = CLASSES[this.cfg.cls]; let v = c.speed * r.stats.top;
     if (!r.isHuman || r.done) v *= c.ai * r.ai.skill * this.rubber(r);
     if (this.hex?.id === 'turbo') v *= 1.2;
-    if (this.candle && !this.candle.free) {
-      const h = this.racers[this.candle.holder], d = h.dist - r.dist;
-      v *= r === h ? 0.93 : clamp(1 + d * 0.0016, 0.72, 1.16);
-    }
     if (r.duckT > 0) v *= 0.68;
     if (r.squashT > 0) v *= 0.62;
     if (r.giantT > 0) v *= 1.08;
@@ -118,9 +111,9 @@ export class Race {
 
   private stepRacer(r: Racer, inp: Input, dt: number) {
     const tr = this.track; r.warp = false;
-    const dec = (k: 'spinT' | 'tumbleT' | 'squashT' | 'duckT' | 'giantT' | 'cometT' | 'jarT' | 'invT' | 'cloudCd' | 'portalCd' | 'stealCd' | 'runeFlash' | 'wallCd' | 'hazardCd' | 'trickT' | 'rampCd') => { if (r[k] > 0) r[k] = Math.max(0, r[k] - dt); };
+    const dec = (k: 'spinT' | 'tumbleT' | 'squashT' | 'duckT' | 'giantT' | 'cometT' | 'jarT' | 'invT' | 'cloudCd' | 'portalCd' | 'runeFlash' | 'wallCd' | 'hazardCd' | 'trickT' | 'rampCd') => { if (r[k] > 0) r[k] = Math.max(0, r[k] - dt); };
     const wasGiant = r.giantT > 0;
-    dec('spinT'); dec('tumbleT'); dec('squashT'); dec('duckT'); dec('giantT'); dec('cometT'); dec('jarT'); dec('invT'); dec('cloudCd'); dec('portalCd'); dec('stealCd'); dec('runeFlash'); dec('wallCd'); dec('hazardCd'); dec('trickT'); dec('rampCd');
+    dec('spinT'); dec('tumbleT'); dec('squashT'); dec('duckT'); dec('giantT'); dec('cometT'); dec('jarT'); dec('invT'); dec('cloudCd'); dec('portalCd'); dec('runeFlash'); dec('wallCd'); dec('hazardCd'); dec('trickT'); dec('rampCd');
     if (wasGiant && r.giantT <= 0) this.emit('shrink', r.i);
     const press = inp.drift && !r.prevDrift, release = !inp.drift && r.prevDrift, castP = inp.cast && !r.prevCast;
     r.prevDrift = inp.drift; r.prevCast = inp.cast;
@@ -241,17 +234,14 @@ export class Race {
     if (lap > r.lap) {
       if (r.lap > 0) { r.lapTimes.push(this.time - r.lapStart); this.emit('lap', r.i, lap); }
       r.lapStart = this.time; r.lap = lap;
-      if (this.cfg.mode !== 'candle') {
-        if (lap > this.cfg.laps && !r.done) { r.done = true; r.time = this.time; this.emit('finish', r.i); }
-        else if (lap === this.cfg.laps && this.cfg.laps > 1) this.emit('final', r.i);
-      }
-      if (this.cfg.hexes && lap > this.hexLap && (this.cfg.mode === 'candle' || lap <= this.cfg.laps)) { this.hexLap = lap; this.hexQueue = 1.2; }
+      if (lap > this.cfg.laps && !r.done) { r.done = true; r.time = this.time; this.emit('finish', r.i); }
+      else if (lap === this.cfg.laps && this.cfg.laps > 1) this.emit('final', r.i);
+      if (this.cfg.hexes && lap > this.hexLap && lap <= this.cfg.laps) { this.hexLap = lap; this.hexQueue = 1.2; }
     }
   }
 
   private fall(r: Racer) {
     r.fallT = 1.35; r.driftDir = 0; r.charge = 0; r.boostT = 0; this.emit('fall', r.i);
-    if (this.candle?.holder === r.i) this.passCandle(r, -1);
     if (r.cloudT > 0) r.cloudT = 0;
   }
   private respawn(r: Racer) {
@@ -353,7 +343,6 @@ export class Race {
     if (k === 'duck') { r.duckT = 3.6; r.giantT = 0; r.invT = 0.8; }
     if (k !== 'duck' && r.runes.length) r.runes.pop();
     this.emit('hit', r.i, { k, by });
-    if (this.candle?.holder === r.i && by !== r.i) this.passCandle(r, by);
     return true;
   }
 
@@ -367,7 +356,6 @@ export class Race {
       const q = (dd / 1.25) ** 2 + dx * dx; if (q > rad * rad) continue;
       if (a.cloudT > 0 && a.cloudCd <= 0 && b.cloudT <= 0) { const t = a.cloudT; a.cloudT = 0; a.cloudCd = 0.9; this.giveCloud(b, Math.max(t, 1.1), a.i); }
       else if (b.cloudT > 0 && b.cloudCd <= 0 && a.cloudT <= 0) { const t = b.cloudT; b.cloudT = 0; b.cloudCd = 0.9; this.giveCloud(a, Math.max(t, 1.1), b.i); }
-      if (this.candle) { if (this.candle.holder === a.i && a.stealCd <= 0) this.passCandle(a, b.i); else if (this.candle.holder === b.i && b.stealCd <= 0) this.passCandle(b, a.i); }
       const pa = a.cometT > 0 ? 2 : a.giantT > 0 ? 1 : 0, pb = b.cometT > 0 ? 2 : b.giantT > 0 ? 1 : 0;
       if (pa > pb) { this.hit(b, pa === 2 ? 'tumble' : 'squash', a.i); continue; }
       if (pb > pa) { this.hit(a, pb === 2 ? 'tumble' : 'squash', b.i); continue; }
@@ -430,26 +418,8 @@ export class Race {
     this.drops = this.drops.filter(d => d.t < 3);
   }
 
-  private stepCandle(dt: number) {
-    const c = this.candle; if (!c || this.time < 0 || this.over) return;
-    if (c.free) {
-      for (const r of this.racers) if (r.fallT <= 0 && Math.abs(this.track.delta(r.dist, c.s)) < 2.5 && Math.abs(r.x - c.x) < 6) { c.free = false; c.holder = r.i; r.stealCd = 1.6; r.invT = Math.max(r.invT, 1); this.emit('candle', r.i); break; }
-      return;
-    }
-    const h = this.racers[c.holder]; h.souls += dt;
-    if (h.souls >= CANDLE_GOAL && !this.over) { for (const r of this.racers) { r.done = true; r.time = this.time; } this.emit('finish', h.i); }
-  }
-  private passCandle(from: Racer, to: number) {
-    const c = this.candle; if (!c || c.free) return;
-    let q = to >= 0 ? this.racers[to] : null;
-    if (!q || q === from || q.fallT > 0) q = [...this.racers].filter(r => r !== from && r.fallT <= 0).sort((a, b) => Math.abs(a.dist - from.dist) - Math.abs(b.dist - from.dist))[0];
-    if (!q) return;
-    c.holder = q.i; q.stealCd = 1.8; from.stealCd = 0; q.invT = Math.max(q.invT, 1.2); this.boost(q, 0.8, 0.25, 'steal'); this.emit('candle', q.i, from.i);
-  }
-
   private rankAll() {
-    const candle = this.cfg.mode === 'candle';
-    this.order.sort((a, b) => candle ? b.souls - a.souls || b.dist - a.dist : a.done && b.done ? a.time - b.time : a.done ? -1 : b.done ? 1 : b.dist - a.dist);
+    this.order.sort((a, b) => a.done && b.done ? a.time - b.time : a.done ? -1 : b.done ? 1 : b.dist - a.dist);
     this.order.forEach((r, i) => { if (r.rank !== i && this.time > 1 && !r.done && r.isHuman) this.emit(i < r.rank ? 'rankUp' : 'rankDown', r.i, i); r.rank = i; });
   }
 
