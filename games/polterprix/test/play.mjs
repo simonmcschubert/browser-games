@@ -22,8 +22,8 @@ const parts = {
   },
   async modes(p, ok) {
     const r = await p.evaluate(() => { const g = window.game, out = {}; g.printer.draw = () => {}; const flush = () => { const f = g.after; g.after = null; g.fadeTo = 0; g.fade = 0; f?.(); }, go = (mode, pl, tr) => { g.plan.mode = mode; g.plan.players = pl; g.input.players = pl; g.bot = true; g.startTrack(tr); flush(); g.t = 99; g.tick(0.001); let n = 0; while (g.state === 'race' && n++ < 60 * 400) g.step([{}, {}]); return g.state; };
-      out.trial = go('trial', 1, 'manor'); const b = JSON.parse(localStorage.getItem('polterprix.save.v1')).best; out.saved = Object.values(b)[0]?.run?.length; g.restart(); flush(); out.ghost = !!g.view.ghostRun; out.candle = go('candle', 2, 'carnival'); out.souls = Math.max(...g.race.racers.map(r => r.souls)); g.plan.bots = false; out.duel = go('race', 2, 'attic'); out.n = g.race.racers.length; return out; });
-    ok(r.trial === 'results' && r.saved > 1000, 'a time trial saves a ghost run'); ok(r.ghost, 'the ghost returns in the next trial'); ok(r.candle === 'results' && r.souls >= 60, 'Candle Keeper ends at 60 souls'); ok(r.duel === 'results' && r.n === 2, 'a duel without computer rivals works');
+      out.trial = go('trial', 1, 'manor'); const b = JSON.parse(localStorage.getItem('polterprix.save.v1')).best; out.saved = Object.values(b)[0]?.run?.length; g.restart(); flush(); out.ghost = !!g.view.ghostRun; g.plan.bots = false; out.duel = go('race', 2, 'attic'); out.n = g.race.racers.length; return out; });
+    ok(r.trial === 'results' && r.saved > 1000, 'a time trial saves a ghost run'); ok(r.ghost, 'the ghost returns in the next trial'); ok(r.duel === 'results' && r.n === 2, 'a duel without computer rivals works');
   },
   async leaks(p, ok) {
     const r = await p.evaluate(async () => { const g = window.game, m = []; g.bot = true; for (let i = 0; i < 5; i++) { g.startTrack('freezer'); const f = g.after; g.after = null; g.fadeTo = 0; g.fade = 0; f(); g.t = 99; g.tick(0.001); g.step([{}, {}]); g.tick(0.016); g.renderer.setSize(200, 120, false); g.draw(); m.push([g.renderer.info.memory.geometries, g.renderer.info.memory.textures, g.renderer.info.programs.length]); await new Promise(r => setTimeout(r, 10)); } return m; });
@@ -76,7 +76,7 @@ const parts = {
       const walk = name => { const s = g.screen, all = [...s.el.querySelectorAll('[data-f]')], from = s.cur, seen = new Map([[from, 0]]), q = [from]; const side = s.side; s.side = () => false; for (let e; (e = q.shift());) for (const d of ['up', 'down', 'left', 'right']) { s.cur = e; s.act(0, d); if (!seen.has(s.cur)) { seen.set(s.cur, seen.get(e) + 1); q.push(s.cur); } } s.side = side; s.cur = null; s.focus(from, true); const lost = all.filter(e => !seen.has(e)).map(e => e.textContent.slice(0, 30)), far = Math.max(...seen.values()); out.push([name, all.length, far, lost]); };
       const title = () => { g.home(true); g.fade = g.fadeTo = 0; g.after = null; }, click = (s, i = 0) => g.screen.el.querySelectorAll(s)[i].click();
       walk('title'); click('.row .btn', 0); walk('help'); title(); click('.row .btn', 1); walk('settings'); title();
-      for (const [n, i] of [['cups', 0], ['tracks', 1], ['trial', 3]]) { title(); click('.menu > .btn', i); const T = g.screen; T.ready = [true, false]; T.row = [2, 2]; const st = window.setTimeout; window.setTimeout = f => f(); T.act(1, 'ok'); window.setTimeout = st; walk(n); }
+      for (const [n, i] of [['cups', 0], ['tracks', 1], ['trial', 2]]) { title(); click('.menu > .btn', i); const T = g.screen; T.ready = [true, false]; T.row = [2, 2]; const st = window.setTimeout; window.setTimeout = f => f(); T.act(1, 'ok'); window.setTimeout = st; walk(n); }
       return out;
     });
     for (const [n, all, far, lost] of r) ok(!lost.length, `${n}: ${all} items, at most ${far} presses away${lost.length ? ', unreachable: ' + lost.join(' | ') : ''}`);
