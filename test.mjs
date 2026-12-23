@@ -1,0 +1,58 @@
+// Opens the site and plays every game with real key presses: node test.mjs [address]
+// Without an address it serves dist the way Cloudflare does.
+import { spawn } from 'node:child_process';
+import { chromium } from 'playwright';
+let url = process.argv[2], server, bad = 0;
+if (!url) {
+  url = 'http://localhost:8797/';
+  server = spawn('node_modules/.bin/wrangler', ['dev', '--port', '8797'], { stdio: 'ignore', detached: true });
+  for (let i = 0; i < 80; i++) { if (await fetch(url).then(r => r.ok, () => false)) break; await new Promise(r => setTimeout(r, 250)); }
+}
+const ok = (part, good, what) => { console.log(`${good ? 'ok  ' : 'FAIL'} ${part}: ${what}`); if (!good) bad++; };
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+async function open(part, path, work) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 760 } }), page = await context.newPage(), errors = []; let bytes = 0;
+  page.on('console', m => m.type() === 'error' && errors.push(m.text())); page.on('pageerror', e => errors.push(e.message));
+  page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
+  page.on('requestfinished', async r => { bytes += await r.sizes().then(s => s.responseBodySize, () => 0); });
+  try { await page.goto(url + path); await work(page, (good, what) => ok(part, good, what)); } catch (e) { ok(part, false, e.message.split('\n')[0]); }
+  ok(part, !errors.length, 'no errors ' + errors.join(' | ').slice(0, 400)); console.log(`     ${part}: ${(bytes / 1e6).toFixed(2)} MB sent`); await context.close();
+}
+const quit = async (page, ok) => { await page.waitForURL(url, { timeout: 5000 }).catch(() => {}); ok(page.url() === url, 'quitting returns to all games'); };
+await Promise.all([
+  open('home', '', async (page, ok) => {
+    ok(await page.locator('main a').count() === 3, 'three games'); const ids = [];
+    for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowRight'); ids.push(await page.evaluate(() => document.activeElement.id)); }
+    ok(new Set(ids).size === 3 && !ids.includes(''), 'arrow keys choose: ' + ids);
+    await page.evaluate(() => Promise.all([...document.images].map(i => i.decode()))); ok(true, 'all pictures load');
+    await page.setViewportSize({ width: 390, height: 780 }); ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a phone');
+    await page.setViewportSize({ width: 1280, height: 760 }); await page.locator('#thornkeep').hover(); await page.waitForTimeout(1500); await page.locator('#thornkeep').click();
+    await page.waitForSelector('html[data-ready=yes]'); ok(page.url() === url + 'thornkeep/', 'a click opens the game');
+  }),
+  open('headers', '', async (page, ok) => {
+    const html = await (await fetch(url)).text(), head = async p => (await fetch(url + p)).headers;
+    ok(/immutable/.test((await head(/assets\/[^"]+\.avif/.exec(html)[0])).get('cache-control')), 'files with a hash stay cached');
+    const script = /assets\/game-\w+\.js/.exec(await (await fetch(url + 'overcommit/')).text())[0]; ok(/immutable/.test((await head('overcommit/' + script)).get('cache-control')), 'also inside the games');
+    ok((await fetch(url + 'overcommit')).url === url + 'overcommit/', 'an address without the slash works'); ok((await fetch(url + 'nothing')).status === 404, 'unknown pages say so');
+  }),
+  open('polterprix', 'polterprix/', async (page, ok) => {
+    await page.waitForSelector('.menu .btn'); await page.getByRole('button', { name: /Quick race/ }).click(); await page.waitForSelector('.setup'); ok(true, 'the setup opens');
+    for (const k of ['Space', 'Space', 'Space', 'Slash', 'Slash', 'Slash']) await page.keyboard.press(k); await page.waitForSelector('.tracks', { timeout: 20000 }); ok(true, 'both players join on one keyboard');
+    await page.keyboard.press('Space'); await page.waitForTimeout(2500); ok(!await page.locator('.tracks').count(), 'a race starts');
+    await page.reload(); await page.getByRole('button', { name: 'Quit' }).click(); await quit(page, ok);
+  }),
+  open('thornkeep', 'thornkeep/', async (page, ok) => {
+    await page.waitForSelector('html[data-ready=yes]'); await page.click('#campaign'); await page.locator('[data-map]').nth(5).click(); await page.click('#begin');
+    const box = await page.locator('#ground').boundingBox(), gold = () => page.locator('#gold').innerText(), before = await gold();
+    await page.mouse.move(box.x + box.width * 0.42, box.y + box.height * 0.45); await page.waitForTimeout(100); await page.keyboard.press('e'); await page.waitForTimeout(200); ok(await gold() !== before, 'a tower grows');
+    await page.keyboard.press('Space'); await page.waitForTimeout(1200); ok(/Pause/.test(await page.locator('#start').innerText()), 'a wave runs');
+    await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'Quit game' }).first().click(); await quit(page, ok);
+  }),
+  open('overcommit', 'overcommit/?test', async (page, ok) => {
+    await page.waitForSelector('.ready'); const mode = () => page.evaluate(() => game.ui.mode), title = await mode();
+    await page.keyboard.press('Enter'); await page.waitForTimeout(700); ok(await mode() !== title && await page.evaluate(() => game.game.elapsed > 0), 'a battle runs');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200); await page.evaluate(() => { game._action('quit'); game._action('quit'); }); await quit(page, ok);
+  }),
+]);
+await browser.close(); if (server) process.kill(-server.pid);
+console.log(bad ? bad + ' failed' : 'All checks passed'); process.exit(bad ? 1 : 0);

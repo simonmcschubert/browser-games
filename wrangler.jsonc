@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The Worker name is the first part of games.simonmcschubert.workers.dev.
+  "name": "games",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Files only, no Worker code: requests for files are free and unlimited.
+  "assets": { "directory": "dist", "not_found_handling": "404-page" }
+}
