@@ -22,11 +22,11 @@ export const GHOSTS: GhostDef[] = [
   { id: 'grumbles', name: 'Old Grumbles', tag: 'Was asleep. Is furious', color: '#ff5449' },
 ];
 
-export const EMBER = 0, TIDE = 1, BLOOM = 2, VOID = 3;
+export const EMBER = 0, TIDE = 1, BLOOM = 2;
 export const RUNES = [
-  { name: 'Ember', color: '#ff4d2e' }, { name: 'Tide', color: '#19b5fe' }, { name: 'Bloom', color: '#a4e02a' }, { name: 'Void', color: '#c63bff' },
+  { name: 'Ember', color: '#ff4d2e' }, { name: 'Tide', color: '#19b5fe' }, { name: 'Bloom', color: '#a4e02a' },
 ];
-export type SpellId = 'hotseat' | 'tea' | 'jar' | 'comet' | 'wave' | 'giant' | 'cloud' | 'moths' | 'quack' | 'switch';
+export type SpellId = 'hotseat' | 'tea' | 'jar' | 'comet' | 'wave' | 'giant' | 'cloud' | 'moths' | 'quack';
 export const SPELLS: Record<SpellId, { name: string; text: string }> = {
   hotseat: { name: 'Hot Seat', text: 'A quick burst of speed' },
   tea: { name: 'Spilled Tea', text: 'A slippery puddle behind you' },
@@ -37,11 +37,9 @@ export const SPELLS: Record<SpellId, { name: string; text: string }> = {
   cloud: { name: 'Hot Potato Cloud', text: 'A storm that jumps to whoever is touched' },
   moths: { name: 'Moth Squad', text: 'Three burning moths hunt the racers ahead' },
   quack: { name: 'Quackery', text: 'Turns nearby rivals into rubber ducks' },
-  switch: { name: 'Switcheroo', text: 'Swap places with a rival ahead' },
 };
 export function spellFor(r: readonly number[]): SpellId | null {
   if (!r.length) return null;
-  if (r[0] === VOID) return 'switch';
   if (r.length === 1) return (['hotseat', 'tea', 'jar'] as const)[r[0]];
   const key = [r[0], r[1]].sort().join('');
   return ({ '00': 'comet', '11': 'wave', '22': 'giant', '01': 'cloud', '02': 'moths', '12': 'quack' } as Record<string, SpellId>)[key];

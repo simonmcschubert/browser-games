@@ -1,6 +1,6 @@
 import { clamp, damp, lerp, mod, Rng } from './math.ts';
 import { hazardPose, SHOULDER, Track } from './track.ts';
-import { BLOOM, CLASSES, EMBER, type HexId, HEX_IDS, RIDES, type SpellId, spellFor, TIDE, VOID } from './data.ts';
+import { BLOOM, CLASSES, EMBER, type HexId, HEX_IDS, RIDES, type SpellId, spellFor, TIDE } from './data.ts';
 import { drive } from './ai.ts';
 
 export interface Input { steer: number; gas: boolean; brake: boolean; cast: boolean }
@@ -287,15 +287,12 @@ export class Race {
   }
 
   private pickRune(r: Racer, i: number, type: number) {
-    if (type === VOID) { if (r.runes[0] === VOID) return; r.runes = [VOID]; }
-    else {
-      if (r.runes.length >= 2 || r.runes[0] === VOID) return;
-      r.runes.push(type);
-      // Luck favours whoever is behind.
-      const back = this.racers.length > 2 && r.rank >= this.racers.length / 2 && this.rng.next() < 0.45;
-      if (r.runes.length < 2 && (back || this.hex?.id === 'runes')) r.runes.push(type);
-    }
-    this.runeCd[i] = this.hex?.id === 'runes' ? 0.6 : type === VOID ? 14 : 3.5; r.runeFlash = 0.5; this.emit('rune', r.i, type);
+    if (r.runes.length >= 2) return;
+    r.runes.push(type);
+    // Luck favours whoever is behind.
+    const back = this.racers.length > 2 && r.rank >= this.racers.length / 2 && this.rng.next() < 0.45;
+    if (r.runes.length < 2 && (back || this.hex?.id === 'runes')) r.runes.push(type);
+    this.runeCd[i] = this.hex?.id === 'runes' ? 0.6 : 3.5; r.runeFlash = 0.5; this.emit('rune', r.i, type);
     if (!r.isHuman) r.ai.castAt = this.time + this.rng.range(0.8, 4.5);
   }
 
@@ -304,14 +301,6 @@ export class Race {
 
   cast(r: Racer) {
     const sp = spellFor(r.runes); if (!sp || r.done) return;
-    if (sp === 'switch') {
-      const c = this.ahead(r, 260).slice(0, 3), q = c[c.length - 1];
-      if (!q) { this.emit('fizzle', r.i); return; }
-      for (const k of ['dist', 'x', 'h', 'vh', 'a'] as const) { const t = r[k]; r[k] = q[k]; q[k] = t; }
-      const g = r.grounded; r.grounded = q.grounded; q.grounded = g;
-      r.warp = q.warp = true; r.driftDir = q.driftDir = 0; r.v = Math.max(r.v, 22); r.invT = q.invT = 1; r.portalCd = q.portalCd = 1;
-      r.runes = []; this.emit('cast', r.i, { sp, to: q.i }); this.emit('swapped', q.i, r.i); return;
-    }
     r.runes = [];
     this.emit('cast', r.i, { sp });
     switch (sp) {
@@ -442,5 +431,5 @@ export class Race {
     });
   }
 }
-export { BLOOM, EMBER, TIDE, VOID };
+export { BLOOM, EMBER, TIDE };
 export type { SpellId };

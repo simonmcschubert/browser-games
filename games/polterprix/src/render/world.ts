@@ -64,7 +64,7 @@ export class World {
     if (p.ground) this.ground(p.ground);
     scenery(this, new Rng(7));
     this.halo = this.inst(thing('halo'), ink({ line: 0.6 }), t.f.runes.length);
-    for (const k of ['ember', 'tide', 'bloom', 'void']) this.runeMeshes.push(this.inst(thing(k), ink(), Math.max(1, t.f.runes.length)));
+    for (const k of ['ember', 'tide', 'bloom']) this.runeMeshes.push(this.inst(thing(k), ink(), Math.max(1, t.f.runes.length)));
   }
   inst(g: THREE.BufferGeometry, m: THREE.Material, n: number) { const i = new THREE.InstancedMesh(g, m, Math.max(1, n)); i.frustumCulled = false; i.count = n; this.scene.add(i); return i; }
 
@@ -140,9 +140,9 @@ export class World {
 
   /** Moves everything that belongs to the place itself. */
   update(time: number, race: { runeCd: number[]; time: number; hex: { id: string } | null } | null, trial = false) {
-    const t = this.t, T = Math.max(0, race?.time ?? time), n = [0, 0, 0, 0]; let hl = 0;
+    const t = this.t, T = Math.max(0, race?.time ?? time), n = [0, 0, 0]; let hl = 0;
     for (const m of this.movers) m.f(time, m.m);
-    t.f.runes.forEach((r, i) => { const cd = race?.runeCd[i] ?? 0; if (cd > 0.35 || trial) return; const k = 1 - Math.max(0, cd) / 0.35, sc = (r.type === 3 ? 0.95 : 0.82) * k; onRoad(t, r.s, r.x, 1.35 + Math.sin(time * 3 + r.s + r.x) * 0.14, time * 2.2 + r.x, M, sc); this.runeMeshes[r.type].setMatrixAt(n[r.type]++, M); onRoad(t, r.s, r.x, 0.1, 0, M, 0.9 + Math.sin(time * 5 + r.x) * 0.08); this.halo.setMatrixAt(hl++, M); });
+    t.f.runes.forEach((r, i) => { const cd = race?.runeCd[i] ?? 0; if (cd > 0.35 || trial) return; const k = 1 - Math.max(0, cd) / 0.35, sc = 0.82 * k; onRoad(t, r.s, r.x, 1.35 + Math.sin(time * 3 + r.s + r.x) * 0.14, time * 2.2 + r.x, M, sc); this.runeMeshes[r.type].setMatrixAt(n[r.type]++, M); onRoad(t, r.s, r.x, 0.1, 0, M, 0.9 + Math.sin(time * 5 + r.x) * 0.08); this.halo.setMatrixAt(hl++, M); });
     this.runeMeshes.forEach((m, i) => { m.count = n[i]; m.instanceMatrix.needsUpdate = true; }); this.halo.count = hl; this.halo.instanceMatrix.needsUpdate = true;
     t.f.hazards.forEach((z, i) => {
       const p = hazardPose(z, T, t.L), o = this.hz[i], m = o.m.matrix; o.m.visible = true;
