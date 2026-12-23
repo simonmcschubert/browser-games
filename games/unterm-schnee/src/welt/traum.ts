@@ -131,6 +131,8 @@ export class Traum implements Ort {
   /** The carol that is being played right now, if there is one. */
   get singt() { const i = this.lieder.findIndex((l, i) => l.an && this.wale[i].z === 'schlaeft'); return i < 0 ? null : i; }
   /** For the simulated players of the tests. */
+  /** Who stands below a bell stays there. */
+  harrt() { return this.singt !== null; }
   get stationen() { const i = this.singt; return i === null ? [] : this.w.wach().map((wer, k) => ({ wer, ...LIEDORTE[i][k % LIEDORTE[i].length] })); }
   stueck(p: Person) { const i = this.singt; if (i === null) return null; const l = this.lieder[i], h = l.l.hat.get(p.id); return h ? { b: 'glocke' as const, c: FARBEN[p.nr], g: h.map((g) => ({ i: g, c: LIEDFARBEN[g], s: 1 - g * 0.2, ruft: l.l.wink > 0 && l.l.noten[l.l.n] === g })) } : null; }
   vom(p: Person, m: VomHandy) { const i = this.singt; if (m.k !== 'laeut' || i === null) return; const l = this.lieder[i]; if (!l.l.hat.get(p.id)?.includes(m.i)) return; if (!l.l.fertig) l.spielt = []; const gut = l.l.laeute(p.id, m.i) === 'gut'; this.schlage(i, m.i, p); if (gut) { l.wer = p; this.w.ruhe = 0; const b = l.glocken[m.i]; this.w.blitz(V(b.x, 3.8, b.z), 16, new T.Color(LIEDFARBEN[m.i]), 1.6); if (l.l.fertig) { this.spiele(i, 1.3); l.ende = LIEDER[i].laenge.reduce((a, c) => a + c, 0) * 0.3 + 1.5; } } }

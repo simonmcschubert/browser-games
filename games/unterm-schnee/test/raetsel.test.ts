@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'; import { test } from 'node:test';
-import { Fenster, Gleichklang, Lied, SteinRaetsel, Verteiler, winkel } from '../src/raetsel.ts';
+import { Gleichklang, Kitzel, Lied, SteinRaetsel, Verteiler } from '../src/raetsel.ts';
 import { KREIS, STEINE } from '../src/regeln.ts';
 const zufall = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647), ids = (n: number) => Array.from({ length: n }, (_, i) => 'p' + i), dt = 0.05;
 const leute = (n: number) => ids(n).map((id, i) => ({ id, x: KREIS.x + i * 0.3, z: KREIS.z }));
@@ -32,7 +32,8 @@ test('carol: wrong notes do no harm, strangers cannot ring, waiting plays by its
   const l = new Lied([1, 2], RINGE), w = [{ id: 'a', x: 0, z: 0 }, { id: 'b', x: 50, z: 0 }]; l.schritt(dt, w); assert.equal(l.laeute('a', 0), 'neben'); assert.equal(l.laeute('b', 1), null); assert.equal(l.n, 0); assert.deepEqual(l.hat.get('a'), [0, 1, 2], 'one bell is left for the one who still walks'); for (let t = 0; t < 19; t += dt) l.schritt(dt, w); assert.deepEqual(l.hat.get('a'), [0, 1, 2, 3]); assert.ok(l.n >= 1);
   const m = new Lied([0, 1, 2, 1, 0, 1, 2, 1], RINGE); let t = 0; for (; !m.fertig && t < 200; t += dt) m.schritt(dt, []); assert.ok(m.fertig && t < 75, String(t));
 });
-test('window: turning every ring to the right place finishes it, with 1 to 8 people', () => { for (let n = 1; n <= 8; n++) {
-  const f = new Fenster(n, zufall(n)), l = ids(n); assert.equal(f.ringe.length, Math.max(3, n)); for (const r of f.ringe) assert.ok(Math.abs(winkel(r.w)) > 0.8); const hand = f.ringe.map((r) => r.soll); let t = 0; for (; !f.fertig && t < 60; t += dt) { f.schritt(dt, l); for (const id of l) { const i = f.ring(id); if (i !== undefined) f.dreh(id, (hand[i] *= 0.97)); } } assert.ok(f.fertig && t < 30, `${n}: ${t}`); for (let i = 0; i < 100; i++) f.schritt(dt, l); for (const r of f.ringe) assert.ok(Math.abs(r.w) < 0.001); } });
-test('window: a finger that only rests on the phone does not hold it up', () => { const f = new Fenster(3, zufall(4)), l = ids(3), w = new Map<number, number>(); let t = 0; for (; !f.fertig && t < 200; t += dt) { f.schritt(dt, l); for (const id of l) { const i = f.ring(id); if (i === undefined) continue; if (!w.has(i)) w.set(i, f.ringe[i].soll); f.dreh(id, w.get(i)!); } } assert.ok(f.fertig && t < 85, String(t)); });
-test('window: idle and missing people do not hold it up', () => { for (const n of [0, 1, 3, 8]) { const f = new Fenster(n, zufall(3)); let t = 0; for (; !f.fertig && t < 200; t += dt) f.schritt(dt, ids(n)); assert.ok(f.fertig && t < 85, `${n}: ${t}`); } });
+
+const kitzle = (n: number, tut: (id: string) => boolean, ende = 120) => { const k = new Kitzel(zufall(n + 1)), l = ids(n); let t = 0; for (; !k.fertig && t < ende; t += dt) { k.schritt(dt, l); for (const id of l) { const j = k.bei(id); if (j && tut(id)) k.reibt(id, j.nr, dt); } } return { k, t }; };
+test('tickling: everybody who rubs gets there in 8 to 30 seconds', () => { for (let n = 1; n <= 8; n++) { const { k, t } = kitzle(n, () => true); assert.ok(k.fertig && t > 8 && t < 30, `${n}: ${t}`); } });
+test('tickling: idle people are left out, and nobody at all is no problem', () => { const a = kitzle(8, (id) => id === ids(8)[3]); assert.ok(a.k.fertig && a.t < 75, String(a.t)); for (const n of [0, 1, 8]) { const b = kitzle(n, () => false); assert.ok(b.k.fertig && b.t < 75, `${n}: ${b.t}`); } });
+test('tickling: half of the phones itch, never two itches on one phone, and an old itch does not count', () => { const k = new Kitzel(zufall(2)), l = ids(5); k.schritt(dt, l); assert.equal(k.juckt.length, 3); assert.equal(new Set(k.juckt.map((j) => j.wer)).size, 3); const j = k.juckt[0]; for (let i = 0; i < 9; i++) k.reibt(j.wer, j.nr, 0.3); assert.equal(k.bei(j.wer), null); k.schritt(dt, l); const v = k.lust; k.reibt(j.wer, j.nr, 0.3); assert.equal(k.lust, v); k.schritt(dt, ['a-new-one']); assert.deepEqual(k.juckt.map((q) => q.wer), ['a-new-one']); });

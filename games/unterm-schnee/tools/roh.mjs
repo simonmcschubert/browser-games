@@ -5,10 +5,8 @@ import { createRequire } from 'node:module'; import { copyFileSync, existsSync, 
 const roh = process.argv[2] && resolve(process.argv[2]); process.chdir(join(dirname(fileURLToPath(import.meta.url)), '..')); const neu = (a, b) => !existsSync(b) || statSync(a).mtimeMs > statSync(b).mtimeMs;
 if (roh) {
   const sharp = createRequire(join(roh, 'x.js'))('sharp');
-  // The six windows of the heart become one picture side by side.
-  const B = (n) => join(roh, `bild/buntglas-${n}.jpg`); if (existsSync(B(6)) && !existsSync(join(roh, 'bild/buntglas.png'))) { const t = await Promise.all([1, 2, 3, 4, 5, 6].map((n) => sharp(B(n)).resize(512, 1536, { fit: 'fill' }).toBuffer())); await sharp({ create: { width: 3072, height: 1536, channels: 3, background: '#000' } }).composite(t.map((input, i) => ({ input, left: i * 512, top: 0 }))).png().toFile(join(roh, 'bild/buntglas.png')); }
   await Promise.all(['bild', 'modell', 'ton'].flatMap((d) => existsSync(join(roh, d)) ? readdirSync(join(roh, d)).map(async (f) => {
-    const a = join(roh, d, f), foto = d === 'bild', b = `assets/${foto ? f.replace(/\.\w+$/, '.webp') : f}`; if (/buntglas-\d/.test(f) || !neu(a, b)) return;
+    const a = join(roh, d, f), foto = d === 'bild', b = `assets/${foto ? f.replace(/\.\w+$/, '.webp') : f}`; if (!neu(a, b)) return;
     if (foto) await sharp(a).webp({ quality: /normal|hoehe/.test(f) ? 92 : 86, alphaQuality: 90, smartSubsample: true }).toFile(b); else copyFileSync(a, b);
   }) : []));
 }

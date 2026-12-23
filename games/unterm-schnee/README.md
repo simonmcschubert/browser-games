@@ -12,13 +12,13 @@ The source folder still has the working title `unterm-schnee` (`folder` in games
 
 ## State
 
-All six places are playable, about five minutes each. Each leads straight into the next. The full journey takes about 30 minutes: snowfield, fur forest, the ear, the dreams, the heart, the awakening.
+All seven places are playable. Each leads straight into the next. The full journey takes about 30 minutes: snowfield, fur forest, the ear, the dreams, Santa the planet, the broken game, the awakening. It starts almost ordinary and ends completely mad.
 
 ## Puzzles: everybody holds one piece
 
-In places 1, 3, 4 and 5 the TV shows a riddle and every phone shows one piece of it that nobody else sees. The group gets on by talking. The rules of all four are pure functions with tests in [raetsel.ts](src/raetsel.ts); [stueckwerk.ts](src/welt/stueckwerk.ts) draws them on the TV, [stueck.ts](src/stueck.ts) on the phone, with nothing but a 2D canvas.
+In places 1, 3 and 4 the TV shows a riddle and every phone shows one piece of it that nobody else sees. The group gets on by talking. In place 5 the phones are ticklish skin, in place 6 they are levers. The rules of the riddles and of the tickling are pure functions with tests in [raetsel.ts](src/raetsel.ts); [stueckwerk.ts](src/welt/stueckwerk.ts) draws the riddles on the TV, [stueck.ts](src/stueck.ts) on the phone, with nothing but a 2D canvas.
 
-- A place answers `stueck(p)` with what the phone of a traveller shows right now, and gets taps and turns in `vom(p, m)`. tv.ts asks every 120 ms and sends only changes.
+- A place answers `stueck(p)` with what the phone of a traveller shows right now, and gets taps, rubbing and pulls in `vom(p, m)`. tv.ts asks every 120 ms and sends only changes.
 - Nobody loses and nothing gets stuck. One person alone holds all pieces, one after the other or side by side. Pieces of a sleeping phone move on, a latecomer takes one from somebody who has several, whoever does nothing is no longer waited for, and at last each puzzle solves itself.
 - There is no text. Help comes as light: the next stone glimmers, the next bell glows, the sound beats time.
 
@@ -59,16 +59,25 @@ In places 1, 3, 4 and 5 the TV shows a riddle and every phone shows one piece of
 - The third whale flees off the edge of the TV and swims across the phones, one after the other. Whoever touches it there brings it back. After three rounds it comes back by itself.
 - When the town is lit, light appears under the water. When at least 60 % of the group stands there, the great whale rises below them, the world rolls over, and everybody glides above the town.
 
-## Place 5, the heart
+## Place 5, Santa the planet
 
-- A frozen hall inside the sleeper, 90 metres high. In the middle hangs a furnace shaped like a heart, nearly out.
-- Three coals as big as houses wait in chapels: right, left, behind the heart. Lanterns thaw a coal, the more the faster. A glowing coal rolls to the hearth as long as at least half of the group walks with it.
-- Each coal wakes a third of the pipes and three stained glass windows. The windows tell the journey.
-- Then every traveller finds a circle of light in their own color. In it the phone becomes one ring of a great round window that hovers in front of the heart: three rings, or one for each player if there are more. A finger turns the ring until it fits the picture, then it locks. A ring that nobody turns for 40 seconds finds its place by itself. When the window is whole, the heart ignites, the phones beat with it, and warm air carries everybody up.
+- The group falls out of the dreams onto a sleeping Santa as big as a planet: only his head, floating in space on his back. He snores every nine seconds; the ground, the beard and everything light move with it.
+- His beard is a jungle. Tiny wild Santas live in it like monkeys ([bande.ts](src/welt/bande.ts)): they hang on the hairs, follow the group, stare, throw biscuits, and sit down in a circle when there is something to see.
+- He has three ticklish spots: chin, cheek, below the nose. A spot blushes. When most of the group stands there, itches hop from phone to phone; whoever has one rubs it with a finger. An itch that nobody rubs moves on after 6 seconds, somebody who lets two pass is not asked again while others are there, and after 35 seconds it tickles by itself (`Kitzel` in raetsel.ts).
+- The chin makes him giggle: beardquake. The cheek swells and throws everybody in front of the nose. The nose: he breathes in, silence, a sneeze, he opens his eyes, squints at the group and laughs until everybody floats in space. He has a ring of presents, like Saturn.
+- [santa.ts](src/welt/santa.ts) tells the story, [santaland.ts](src/welt/santaland.ts) holds the way and where things grow (pure functions) and reads the height of the ground from the model (`Relief`, once at rest and once smiling). `f` in santa.ts is the clock of the music `ms-lachen`.
 
-## Place 6, the awakening
+## Place 6, the game breaks
 
-- The travellers come out of warm light into the night of the first place. The frozen lake waits in the hill ahead.
+- The picture melts and runs down the TV. Behind it stands a dusty stage, and a bored elf turns the world with a crank: a painted canvas, whales on ropes, a tin moon, snow from a sieve.
+- He notices the players (sooner when somebody comes close), panics and pulls his levers. Now every phone is a lever too. Each pull breaks the next thing in `PANNEN` ([bruch.ts](src/welt/bruch.ts)): snow becomes popcorn, the moon a pot of fondue, the whales slippers, and so on. Pulls in between throw something from above. If nobody pulls, the elf does it alone.
+- When everything is broken the big red lever glows. Whoever pulls it (or the elf, after 9 seconds) stops the world: silence, the elf shrugs, the TV switches off like an old tube.
+- A place with `static schmilzt = true` is entered by melting: `Welt` keeps the last picture of the place before and lets it run down in the last screen pass. The place before does not go dark, it only calls `on('ende')`. `welt.bunt` turns the colors, `welt.aus` switches the picture off.
+- [elf.ts](src/welt/elf.ts) moves the jointed elf: `pose` for the joints, `greif` lays a hand on a point of the world.
+
+## Place 7, the awakening
+
+- After the silence the travellers stand in the night of the first place. The frozen lake waits in the hill ahead.
 - When at least 60 % of the group stands at the lake (after a while, one person is enough), everything goes quiet. The lake was a closed eyelid. The eye opens, mirrors the forest, the northern lights and every lantern, and its gaze goes from one traveller to the next. The pupil narrows when somebody comes close.
 - The head rises above the clouds. Every traveller finds an antler branch in their own color and walks out to light a star at its tip. Any free branch works; it takes on the color of whoever comes. After 45 seconds, half of the group is enough; after 90 seconds, the stars light by themselves.
 - Stars fill the antlers, the northern lights flow from them, and the giant walks through the dawn, seen as a whole for the first time. It carries the stars of the travellers.
@@ -82,13 +91,14 @@ In places 1, 3, 4 and 5 the TV shows a riddle and every phone shows one piece of
 - Every traveller has a ring of light in their own color under their feet ([ring.ts](src/welt/ring.ts)). It swells once when a thumb moves after a rest, so everybody finds themselves again.
 - While people steer, the camera turns with at most `DREHT` (12 degrees per second) and starts and stops softly. Places set `gier`; `Welt` slows it down. A place that turns the camera along its own way sets `schwenkt` (the ear).
 - The stick follows the direction the picture shows, also while the camera is still turning.
+- Whoever has not touched the stick for 12 seconds does not hold the group back: the camera stays with those who walk, and the others stroll after them. A place says with `harrt(p)` who stands still for a reason: at a stone, below a bell, on the crown.
 - Travellers keep `ABSTAND` between them, so they cover each other less.
 
 ## Building a place
 
-- One file in `src/welt/` with a class that implements `Ort` from [welt.ts](src/welt/welt.ts); [herz.ts](src/welt/herz.ts) is the best example. It owns its scene, story and camera (`stelle`), and lists the pictures and models it needs. `start()` sets every shared uniform it depends on, because the place before may have changed it.
-- `G.uOrt` tells the shaders where the group is (0 snowfield, 3 ear, 4 dreams, 5 heart, 6 awakening, 2 forest). `himmelWeich`, `himmel` and `nebel` in [glsl.ts](src/welt/glsl.ts) have one branch per place for its light and mist.
-- `REISE` in [tv.ts](src/tv.ts) holds the order and which sounds belong to a place; `klangbild` mixes its loops. When a place is over it sets `schwarz`, then calls `on('ende')`.
+- One file in `src/welt/` with a class that implements `Ort` from [welt.ts](src/welt/welt.ts); [santa.ts](src/welt/santa.ts) is the best example. It owns its scene, story and camera (`stelle`), and lists the pictures and models it needs. `start()` sets every shared uniform it depends on, because the place before may have changed it.
+- `G.uOrt` tells the shaders where the group is (0 snowfield, 2 forest, 3 ear, 4 dreams, 5 Santa, 6 awakening, 7 broken game). `himmelWeich`, `himmel` and `nebel` in [glsl.ts](src/welt/glsl.ts) have one branch per place for its light and mist.
+- `REISE` in [tv.ts](src/tv.ts) holds the order and which sounds belong to a place; `klangbild` mixes its loops. When a place is over it sets `schwarz`, then calls `on('ende')`. Many small figures in still poses are drawn with `Schar` and `bunt` from [schar.ts](src/welt/schar.ts).
 - Every place needs: `weiter()` for the N key, `zielOrt()` for the simulated phones, scenes in tools/bilder.json, a way forward for one person alone, and one when a phone falls asleep. Simulated phones also need `stationen` when everybody has to be somewhere else.
 
 ## Code
@@ -97,14 +107,14 @@ In places 1, 3, 4 and 5 the TV shows a riddle and every phone shows one piece of
 - Place 2: [fellwald.ts](src/welt/fellwald.ts) is story and camera, [fellland.ts](src/welt/fellland.ts) the way, the ground and where every hair grows (pure functions with tests), [haare.ts](src/welt/haare.ts) draws about 12,000 hairs as ribbons in three levels of detail, [felldinge.ts](src/welt/felldinge.ts) ground, down, mist, moths, flowers and the opening. `halmPunkt` and the shader function `punkt` must stay the same curve.
 - [regeln.ts](src/regeln.ts): landscape, places, walking. Pure functions with tests.
 - [welt.ts](src/welt/welt.ts): what all places share: people, lanterns, camera, picture. Each place is a class with its own scene and story: [schneefeld.ts](src/welt/schneefeld.ts), [traum.ts](src/welt/traum.ts). `REISE` in tv.ts lists them in order. [glsl.ts](src/welt/glsl.ts): light, breath and mist shared by all materials. [himmel.ts](src/welt/himmel.ts), [boden.ts](src/welt/boden.ts), [wald.ts](src/welt/wald.ts), [wanderer.ts](src/welt/wanderer.ts), [effekte.ts](src/welt/effekte.ts), [funken.ts](src/welt/funken.ts): what is seen. [ton.ts](src/ton.ts): music in layers and sounds.
-- The resolution drops by itself when the computer is too slow. Places 2 and 6 then also draw fewer hairs and blades; place 2 also less mist and fewer moths. `?leicht` is a lean mode for tests.
+- The resolution drops by itself when the computer is too slow. Places 2 and 7 then also draw fewer hairs and blades; place 2 also less mist and fewer moths. `?leicht` is a lean mode for tests.
 - Pictures, models and sounds were made with AI for this game. [dateien.ts](src/dateien.ts) lists them.
 
 ## Keys on the TV
 
 **N** jumps to the next thing, **Q** shows the code for latecomers, **Shift+R** opens a new room.
 
-`?ort=2` in the address starts in the fur forest, `?ort=3` at the ear, `?ort=4` at the dreams, `?ort=5` at the heart, `?ort=6` at the awakening.
+`?ort=2` in the address starts in the fur forest, `?ort=3` at the ear, `?ort=4` at the dreams, `?ort=5` on Santa, `?ort=6` in the broken game, `?ort=7` at the awakening.
 
 ## Tools
 
@@ -112,7 +122,7 @@ In places 1, 3, 4 and 5 the TV shows a riddle and every phone shows one piece of
 node games/unterm-schnee/tools/bilder.mjs /tmp/pictures [filter] [width]     # still pictures of the scenes in tools/bilder.json
 node games/unterm-schnee/tools/shader.mjs                                 # flag unsafe GLSL powers
 HDR=1 node games/unterm-schnee/tools/bilder.mjs /tmp/hdr . 240              # fail on NaN, infinity or negative scene pixels before bloom
-MESSEN=5 node games/unterm-schnee/tools/bilder.mjs /tmp/perf 'h3b|2-gehen' 480  # median warm frame, all passes, one scene at a time
+MESSEN=5 node games/unterm-schnee/tools/bilder.mjs /tmp/perf 's6-nase|2-gehen' 480  # median warm frame, all passes, one scene at a time
 node games/unterm-schnee/tools/roh.mjs /tmp/raw                              # takes over raw pictures, models and sounds
 node games/unterm-schnee/tools/irren.mjs /tmp/stray 20                       # place 2 with 1, 3 and 8 people who wander off: 20 games by the real rules, 4 seconds each
 node games/unterm-schnee/tools/spielen.mjs http://localhost:8787 /tmp/play 3 4  # plays everything with 3 simulated phones at 4x speed; ORT=4 starts at the dreams; it solves the puzzles, FAUL=3 leaves the first three phones untouched, KLEIN=1 is faster and takes no pictures

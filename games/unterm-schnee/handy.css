@@ -12,15 +12,15 @@ html,body{margin:0;position:fixed;inset:0;width:100%;height:100%;overflow:hidden
 #stueck{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;transition:opacity .5s;pointer-events:none}
 .stueck #stueck{opacity:1}
 .stueck.an #licht{opacity:.13;animation:none;transition-duration:.6s}
-.ring #sterne{opacity:0}
+.haut #sterne,.haut #licht,.haut #ton{opacity:0}
+#haut{position:absolute;inset:-4%;background:#2a0f0c url(assets/handy-haut.webp) center/cover;opacity:0;transition:opacity .5s;pointer-events:none}
+.haut #haut{opacity:1}
+.hebel #sterne,.hebel #licht,.hebel #ton{opacity:0}
+#hebel{position:absolute;inset:0;background:#1c0f08 url(assets/handy-hebel.webp) center/cover;opacity:0;transform:translateY(-12%) rotate(-2deg);transition:opacity .25s,transform .5s cubic-bezier(.2,1.6,.4,1);pointer-events:none}
+.hebel #hebel{opacity:1;transform:none}
 #gut{position:absolute;inset:0;background:radial-gradient(circle,#fff6dc,#ffc56a 45%,transparent 78%);opacity:0;pointer-events:none}
 .gut #gut{animation:gut 1.3s ease-out}
 @keyframes gut{0%{opacity:0}14%{opacity:.85}100%{opacity:0}}
-#kammer{position:absolute;inset:0;background:#07060a url(assets/handy-herz.webp) center/cover;opacity:0;pointer-events:none;transition:opacity 1.4s;overflow:hidden}
-#kammer i{position:absolute;left:50%;top:50%;width:130vw;height:130vw;margin:-65vw;border-radius:50%;background:radial-gradient(circle,rgba(255,190,90,.75),rgba(255,90,20,.42) 28%,rgba(200,30,0,.14) 52%,transparent 70%);mix-blend-mode:screen}
-.herz #kammer{opacity:1}
-.herz #kammer,.herz #kammer i{animation:pochen 1s ease-out infinite}
-@keyframes pochen{0%{transform:scale(1)}9%{transform:scale(1.10)}22%{transform:scale(1.03)}32%{transform:scale(1.07)}70%,100%{transform:scale(1)}}
 #tief{position:absolute;inset:0;background:#04061a url(assets/handy-tief.webp) center/cover;opacity:0;pointer-events:none;transition:opacity .7s;overflow:hidden}
 #wal{position:absolute;left:0;top:24%;width:150vw;max-width:none;transform:translateX(105vw);filter:brightness(.42) saturate(.35);will-change:transform}
 .wal #stick,.wal #punkt{opacity:0}

@@ -36,6 +36,8 @@ export class Schneefeld implements Ort {
     // The light under the ice: something huge swims below, first far, then right under the group.
     const e = this.boden.eisLicht; if (this.eisT >= 0) { this.eisT += dt; const k = this.eisT / 15, a = k * 5.2 + 0.6, r = 15 * (1 - k * 0.75); e.set(SEE.x + Math.cos(a) * r, SEE.z + Math.sin(a) * r, 5.4, Math.sin(Math.min(1, k) * Math.PI) * 1.5); if (k >= 1) { this.eisT = -1; e.w = 0; } }
   }
+  /** Who stands in the stone circle may be waiting for the turn of a stone. */
+  harrt(p: Person) { return this.w.nr === 2 && this.w.phase === 'reise' && Math.hypot(p.x - KREIS.x, p.z - KREIS.z) < KREIS.r + 4; }
   /** The stone circle: every phone knows one sign, the stones wake in their order. */
   private steinkreis(dt: number, wach: Person[]) {
     const w = this.w, offen = w.nr === 2 && w.phase === 'reise', r = this.raetsel; if (offen) { const e = r.schritt(dt, wach, wach.some((p) => Math.hypot(p.x - KREIS.x, p.z - KREIS.z) < KREIS.r + 5)); if (e.wacht !== undefined) { const q = this.wald.steine[e.wacht]; this.wald.weckeStein(e.wacht); w.blitz(V(q.x, q.y + 1.8, q.z), 40, GOLD, 2.5); w.ruhe = 0; } if (e.falsch !== undefined) { const q = this.wald.steine[e.falsch]; this.zeichen.flacker(e.falsch); w.on('steinFalsch', e.falsch, null, q.x); } } this.zeichen.schritt(dt, w, r, offen, wach);

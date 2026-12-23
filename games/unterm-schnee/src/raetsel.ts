@@ -83,30 +83,31 @@ export class Lied {
   schritt(dt: number, wach: Wer[]): number | null { this.gesamt += dt; this.verteile(dt, wach); if (this.fertig) return null; this.ruhe += dt; if (this.ruhe < (this.allein ? 4 : this.hat.size ? Lied.SELBST : 40)) return null; const g = this.noten[this.n]; this.allein = true; this.weiter(); return g; }
 }
 
-const PI2 = 2 * Math.PI; export const winkel = (a: number) => { const r = ((a % PI2) + PI2) % PI2; return r > Math.PI ? r - PI2 : r; };
-/** Edge k of n rings, 0 to 1. The middle one is a little larger, so that a finger-sized part of the picture is on it. */
-export const kante = (k: number, n: number) => (k <= 0 ? 0 : (k + 0.7) / (n + 0.7));
-/** Outside the rings a fixed rim shows how the picture belongs. */
-export const RAND = 0.86;
-/** Place 5: a round window of rings. Every phone turns one ring; 0 is right. */
-export class Fenster {
-  ringe: { soll: number; hand: number; w: number; fest: boolean; ruhe: number; nah: number }[]; teil = new Verteiler(); private selbst = new Set<string>();
-  static GENAU = 0.13; static SELBST = 40;
-  constructor(n: number, z: Zufall = Math.random) { this.ringe = Array.from({ length: Math.max(3, Math.min(8, n)) }, (_, i) => { const w = (i % 2 ? 1 : -1) * (0.9 + z() * 1.9); return { soll: w, hand: w, w, fest: false, ruhe: 0, nah: 0 }; }); }
-  get fertig() { return this.ringe.every((r) => r.fest); }
-  ring(id: string) { return this.teil.jetzt(id); }
-  dreh(id: string, w: number) { const i = this.ring(id), r = i === undefined ? null : this.ringe[i]; if (!r || r.fest || Math.abs(winkel(w - r.hand)) < 0.02) return; /* A finger that only rests turns nothing. */ r.soll = r.hand = winkel(w); r.ruhe = 0; this.selbst.delete(id); }
-  /** Returns the rings that have just become right. */
-  schritt(dt: number, ids: string[]): number[] {
-    this.teil.verteile(ids, this.ringe.map((_, i) => i).filter((i) => !this.ringe[i].fest)); const neu: number[] = [];
-    this.ringe.forEach((r, i) => {
-      if (r.fest) { r.w += winkel(-r.w) * Math.min(1, dt * 6); return; } const wer = this.teil.wer(i); if (wer === undefined || this.ring(wer) === i) r.ruhe += dt;
-      if (r.ruhe > (wer !== undefined && this.selbst.has(wer) ? 12 : Fenster.SELBST)) { const d = winkel(-r.soll); r.soll = winkel(r.soll + Math.sign(d) * Math.min(Math.abs(d), dt * 0.7)); }
-      r.w = winkel(r.w + winkel(r.soll - r.w) * Math.min(1, dt * 12)); r.nah = Math.abs(r.w) < Fenster.GENAU && Math.abs(r.soll) < Fenster.GENAU ? r.nah + dt : 0; if (r.nah > 0.3) { r.fest = true; neu.push(i); if (wer !== undefined && r.ruhe > 12) this.selbst.add(wer); }
-    }); return neu;
-  }
-}
-
 /** The first line of "Silent Night" on three and on four bells. Tones are half steps away from G; long and short notes in beats. */
 export const LIEDER = [{ noten: [1, 2, 1, 0, 1, 2, 1, 0], laenge: [3, 1, 2, 6, 3, 1, 2, 6], toene: [-3, 0, 2] }, { noten: [3, 3, 1, 2, 2, 0], laenge: [4, 2, 6, 4, 2, 6], toene: [0, 4, 5, 7] }];
 export const liedTon = (lied: number, glocke: number) => 2 ** (LIEDER[lied].toene[glocke] / 12);
+
+/** Place 5: tickling. An itch sits on one phone after the other. Whoever has it rubs it, then it hops to somebody else. Half of the phones itch at the same time. */
+export interface Juck { nr: number; wer: string; x: number; y: number; k: number; ruhe: number }
+export class Kitzel {
+  lust = 0; zeit = 0; juckt: Juck[] = []; private n = 0; private hatte = new Map<string, number>(); private faul = new Map<string, number>(); private z: Zufall;
+  /** Seconds of rubbing that calm one itch, seconds after which it moves on by itself, and when the skin begins to tickle by itself. */
+  static REIB = 1.1; static WARTE = 6; static SELBST = 35;
+  constructor(z: Zufall = Math.random) { this.z = z; }
+  get fertig() { return this.lust >= 1; }
+  /** The itch on somebody's phone. */
+  bei(id: string) { return this.juckt.find((j) => j.wer === id) ?? null; }
+  /** Somebody rubs. True when this itch has had enough and hops away. */
+  reibt(id: string, nr: number, s: number): boolean {
+    const j = this.bei(id); this.faul.delete(id); if (!j || j.nr !== nr || this.fertig || !(s > 0)) return false; j.ruhe = 0; j.k += Math.min(0.35, s) / Kitzel.REIB; if (j.k < 1) return false;
+    this.lust = Math.min(1, this.lust + this.anteil); this.juckt = this.juckt.filter((q) => q !== j); return true;
+  }
+  private anteil = 0.1;
+  schritt(dt: number, ids: string[]) {
+    if (this.fertig) return; this.zeit += dt; this.anteil = 1 / (6 + 3 * Math.max(1, ids.length)); if (this.zeit > Kitzel.SELBST || !ids.length) this.lust = Math.min(1, this.lust + dt * 0.03);
+    for (const j of this.juckt) j.ruhe += dt; for (const j of this.juckt) if (j.ruhe > Kitzel.WARTE) this.faul.set(j.wer, (this.faul.get(j.wer) ?? 0) + 1); this.juckt = this.juckt.filter((j) => j.ruhe <= Kitzel.WARTE && ids.includes(j.wer));
+    // Whoever has let two itches pass is only asked when nobody else is there.
+    const wach = ids.filter((id) => (this.faul.get(id) ?? 0) < 2), wer = wach.length ? wach : ids, soll = Math.ceil(wer.length / 2);
+    while (this.juckt.length < soll) { const frei = wer.filter((id) => !this.bei(id)); if (!frei.length) break; const id = frei.reduce((a, b) => ((this.hatte.get(b) ?? -1) < (this.hatte.get(a) ?? -1) ? b : a)); this.hatte.set(id, ++this.n); this.juckt.push({ nr: this.n, wer: id, x: 0.2 + this.z() * 0.6, y: 0.22 + this.z() * 0.52, k: 0, ruhe: 0 }); }
+  }
+}
