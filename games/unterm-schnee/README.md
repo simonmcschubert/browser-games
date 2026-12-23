@@ -91,6 +91,7 @@ In places 1, 3 and 4 the TV shows a riddle and every phone shows one piece of it
 - Every traveller has a ring of light in their own color under their feet ([ring.ts](src/welt/ring.ts)). It swells once when a thumb moves after a rest, so everybody finds themselves again.
 - While people steer, the camera turns with at most `DREHT` (12 degrees per second) and starts and stops softly. Places set `gier`; `Welt` slows it down. A place that turns the camera along its own way sets `schwenkt` (the ear).
 - The stick follows the direction the picture shows, also while the camera is still turning.
+- Whoever has not touched the stick for 12 seconds does not hold the group back: the camera stays with those who walk, and the others stroll after them. Not while everybody has to stand somewhere (`stationen`).
 - Travellers keep `ABSTAND` between them, so they cover each other less.
 
 ## Building a place

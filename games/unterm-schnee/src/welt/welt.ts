@@ -13,7 +13,7 @@ import { Funken } from './funken.ts';
 import { Schnee } from './effekte.ts';
 import { Ring } from './ring.ts';
 export type Phase = 'lobby' | 'reise' | 'baum' | 'finale' | 'ende';
-export interface Person { id: string; nr: number; x: number; z: number; vx: number; vz: number; ix: number; iz: number; da: boolean; w: Wanderer; ring: Ring; farbe: T.Color; sterne: number; still: number }
+export interface Person { id: string; nr: number; x: number; z: number; vx: number; vz: number; ix: number; iz: number; da: boolean; w: Wanderer; ring: Ring; farbe: T.Color; sterne: number; still: number; folgt?: boolean }
 interface Staub { p: T.Vector3; v: T.Vector3; c: T.Color; t: number; l: number; r: number; k: number }
 export type Setz = (p: T.Vector3, c: T.Color, k: number, kap: Person | null) => void; export type Schein = (p: T.Vector3, c: T.Color, k: number, r: number) => void;
 export type Ereignis = 'kugel' | 'stein' | 'schritt' | 'schnee' | 'faellt' | 'gelandet' | 'nimm' | 'schauer' | 'eislicht' | 'puls' | 'baum' | 'finale' | 'ende' | 'wasser' | 'glocke' | 'walSchlaf' | 'walLicht' | 'walRuf' | 'walHandy' | 'walKommt' | 'fenster' | 'taucht' | 'dreht' | 'tritt' | 'finale5' | 'santa' | 'santaTritt' | 'santaRuf' | 'santaKitzel' | 'santaKichern' | 'santaHo' | 'bruch' | 'bruchTritt' | 'bruchPanne' | 'bruchKurbel' | 'bruchStill'
@@ -26,7 +26,7 @@ export const GOLD = new T.Color('#ffcf8a'), WARM = new T.Color('#ffa24a'), V = (
 export interface Ort {
   szene: T.Scene; hart: { x: number; z: number; r: number }[]; schneefall: number;
   start(): void; platz(nr: number): { x: number; z: number }; y(x: number, z: number): number; frei(): boolean; tritt(p: Person, x: number, z: number, r: number): void; schlaeft(p: Person): void; vorher(gl: T.WebGLRenderer): void;
-  schritt(dt: number, wach: Person[]): void; lichter(setz: Setz, schein: Schein): void; kamera(dt: number): void; weiter(): void; zielOrt(): T.Vector3; begrenze?(p: Person): void;
+  schritt(dt: number, wach: Person[]): void; lichter(setz: Setz, schein: Schein): void; kamera(dt: number): void; weiter(): void; zielOrt(): T.Vector3; begrenze?(p: Person): void; /** Where everybody has to stand right now: nobody is moved then. */ stationen?: unknown[];
   /** The piece of a puzzle this traveller's phone shows right now, and what comes back from there. */
   stueck?(p: Person): Stueck | { z: [number, number] } | null; vom?(p: Person, m: VomHandy): void;
   /** The place turns the camera itself, along its own way. */ schwenkt?: boolean;
@@ -34,6 +34,8 @@ export interface Ort {
 export interface OrtKlasse { new (w: Welt, m: Record<string, T.Object3D>): Ort; bilder: string[]; modelle: string[]; /** The picture before runs down the TV instead of fading. */ schmilzt?: boolean }
 /** Fastest turn of the camera while people walk, in radians per second. */
 export const DREHT = 0.2;
+/** So many seconds without touching the stick count as a rest. */
+const RASTET = 12;
 /** How close two travellers can stand, in metres. */
 const ABSTAND = 1.25;
 const IMMER = ['1-strick', 'mantel', 'mantel-normal', 'rinde', 'schnee-normal', 'schnee-hoehe'];
@@ -123,11 +125,12 @@ export class Welt {
     this.staub = this.staub.filter((s) => (s.t += dt) < s.l); this.staub.forEach((s, i) => { s.p.addScaledVector(s.v, dt); s.v.multiplyScalar(Math.exp(-dt * 0.9)); s.v.y -= dt * 0.35; const a = s.t / s.l; this.staubF.setze(i, s.p.x, s.p.y, s.p.z, s.c, s.k * Math.min(1, a * 8) * (1 - a), s.r * 2.2, -1, (i * 0.618) % 1); }); this.staubF.fertig(this.staub.length);
     this.ort.kamera(dt); this.schnee.schritt(dt, this.cam.position, this.ort.schneefall); this.schwarzIst += Math.sign(this.schwarz - this.schwarzIst) * Math.min(Math.abs(this.schwarz - this.schwarzIst), dt / 1.8);
   }
+  /** Who has put the phone aside does not hold the others back: the group is where people still walk, and the sleepers stroll after it. */
   private laufe(dt: number) {
-    const w = this.wach(), alle = [...this.leute.values()], o = this.ort, y = o.y.bind(o); if (w.length) { let x = 0, z = 0; for (const p of w) { x += p.x; z += p.z; } x /= w.length; z /= w.length; let r = 0; for (const p of w) r = Math.max(r, Math.hypot(p.x - x, p.z - z)); const k = 1 - Math.exp(-dt * 1.7); this.mitte.x += (x - this.mitte.x) * k; this.mitte.z += (z - this.mitte.z) * k; this.weit += (r - this.weit) * k; } this.mitte.y += (y(this.mitte.x, this.mitte.z) - this.mitte.y) * Math.min(1, dt * 3);
+    const da = this.wach(), alle = [...this.leute.values()], o = this.ort, y = o.y.bind(o), wach = da.filter((p) => p.still < RASTET), zieht = wach.length > 0 && wach.length < da.length && !o.stationen?.length, w = zieht ? wach : da; if (w.length) { let x = 0, z = 0; for (const p of w) { x += p.x; z += p.z; } x /= w.length; z /= w.length; let r = 0; for (const p of w) r = Math.max(r, Math.hypot(p.x - x, p.z - z)); const k = 1 - Math.exp(-dt * 1.7); this.mitte.x += (x - this.mitte.x) * k; this.mitte.z += (z - this.mitte.z) * k; this.weit += (r - this.weit) * k; } this.mitte.y += (y(this.mitte.x, this.mitte.z) - this.mitte.y) * Math.min(1, dt * 3);
     // The stick follows what the picture shows, not where the camera is still turning to.
     const bx = this.blick.x - this.ziel.x, bz = this.blick.z - this.ziel.z, bl = Math.hypot(bx, bz), sieht = this.camOk && bl > 1 ? Math.atan2(bx, -bz) : this.gier, cs = Math.cos(sieht), sn = Math.sin(sieht), frei = o.frei(), geht = frei && (this.phase === 'reise' || this.phase === 'baum');
-    for (const p of alle) { const l = Math.hypot(p.ix, p.iz); p.still = l > 0.12 ? 0 : p.still + dt; const m = l > 1 ? 1 / l : 1, jx = frei && l > 0.12 ? p.ix * m : 0, jz = frei && l > 0.12 ? p.iz * m : 0, wx = jx * cs - jz * sn, wz = jx * sn + jz * cs, k = 1 - Math.exp(-dt * 6); p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k; const ax = p.x, az = p.z; gehe(p, p.vx, p.vz, dt, o.hart, this.mitte, p.da ? 17 : 6); for (const q of alle) if (q !== p) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d < ABSTAND && d > 0.001) { p.x += (dx / d) * (ABSTAND - d) * 0.5; p.z += (dz / d) * (ABSTAND - d) * 0.5; } } o.begrenze?.(p); const e = Math.max(dt, 0.001); let gx = (p.x - ax) / e, gz = (p.z - az) / e; const g = Math.hypot(gx, gz); if (g > TEMPO * 1.4) { gx *= (TEMPO * 1.4) / g; gz *= (TEMPO * 1.4) / g; } p.w.schritt(dt, p.x, y(p.x, p.z), p.z, gx, gz, y); p.ring.schritt(dt, p.w.o, y, geht && p.da, l > 0.12); }
+    for (const p of alle) { const l = Math.hypot(p.ix, p.iz); p.still = l > 0.12 ? 0 : p.still + dt; const m = l > 1 ? 1 / l : 1, jx = frei && l > 0.12 ? p.ix * m : 0, jz = frei && l > 0.12 ? p.iz * m : 0, zx = this.mitte.x - p.x, zz = this.mitte.z - p.z, weg = Math.hypot(zx, zz); p.folgt = geht && zieht && p.da && p.still > RASTET && weg > (p.folgt ? 5 : 13); const wx = p.folgt ? (zx / weg) * 0.9 : jx * cs - jz * sn, wz = p.folgt ? (zz / weg) * 0.9 : jx * sn + jz * cs, k = 1 - Math.exp(-dt * 6); p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k; const ax = p.x, az = p.z; gehe(p, p.vx, p.vz, dt, o.hart, this.mitte, p.da ? 17 : 6); for (const q of alle) if (q !== p) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d < ABSTAND && d > 0.001) { p.x += (dx / d) * (ABSTAND - d) * 0.5; p.z += (dz / d) * (ABSTAND - d) * 0.5; } } o.begrenze?.(p); const e = Math.max(dt, 0.001); let gx = (p.x - ax) / e, gz = (p.z - az) / e; const g = Math.hypot(gx, gz); if (g > TEMPO * 1.4) { gx *= (TEMPO * 1.4) / g; gz *= (TEMPO * 1.4) / g; } p.w.schritt(dt, p.x, y(p.x, p.z), p.z, gx, gz, y); p.ring.schritt(dt, p.w.o, y, geht && p.da, l > 0.12); }
     if (frei) this.ruhe += dt; if (this.phase === 'lobby') for (const p of alle) p.w.dreh = Math.PI + Math.sin(p.nr * 2.1) * 0.25;
   }
   /** Moves the camera softly to where the place wants it. */
