@@ -1,8 +1,8 @@
-import { GHOSTS, HEXES, spellFor, SPELLS } from '../sim/data.ts';
+import { GHOSTS, HEXES, type SpellId, SPELLS } from '../sim/data.ts';
 import { type Ev, type Race, type Racer } from '../sim/race.ts';
 import { h, kbd, ord, time } from './dom.ts';
 import { keysFor, type Device } from '../input.ts';
-import { runeSvg } from './runes.ts';
+import { spellSvg } from './spells.ts';
 
 /** The keys of one player, shown while the countdown runs. */
 function keyCard(p: number, by: Device, trial: boolean) {
@@ -11,14 +11,14 @@ function keyCard(p: number, by: Device, trial: boolean) {
 }
 const kbdText = (t: string) => h('span', { cls: 'kbd' }, t);
 class Panel {
-  el: HTMLElement; rank = h('b'); suf = h('i'); lap = h('span'); clock = h('span'); runes = [h('div', { cls: 'rune' }), h('div', { cls: 'rune' })]; spell = h('div', { cls: 'spell' }); msg = h('div', { cls: 'msg' }); big = h('div', { cls: 'big' }); flash = h('div', { cls: 'flash' }); wrong = 0; msgT = 0; private last: Record<string, string> = {}; bar = h('div', { cls: 'charge' }, h('i'));
-  card: HTMLElement; private key = h('span', { cls: 'key' }); private name = h('span');
+  el: HTMLElement; rank = h('b'); suf = h('i'); lap = h('span'); clock = h('span'); pic = h('div', { cls: 'pic' }); does = h('b', { cls: 'does' }); msg = h('div', { cls: 'msg' }); big = h('div', { cls: 'big' }); flash = h('div', { cls: 'flash' }); wrong = 0; msgT = 0; private last: Record<string, string> = {}; bar = h('div', { cls: 'charge' }, h('i'));
+  card: HTMLElement; private key = h('span', { cls: 'key' });
   r: Racer; private by: Device[]; constructor(r: Racer, race: Race, by: Device[]) { this.r = r; this.by = by;
-    const trial = race.cfg.mode === 'trial', solo = race.racers.length === 1; this.card = keyCard(r.e.human, by[r.e.human], trial); this.spell.append(this.name, this.key);
-    this.el = h('div', { cls: 'hud', style: { '--me': GHOSTS[r.e.ghost].color } }, this.flash, h('div', { cls: 'hud-top' }, h('div', { cls: 'chip' }, this.lap), h('div', { cls: 'chip thin' }, this.clock)), solo ? null : h('div', { cls: 'rank' }, this.rank, this.suf), trial ? null : h('div', { cls: 'runes' }, this.spell, this.runes), this.bar, this.card, this.big, this.msg);
+    const trial = race.cfg.mode === 'trial', solo = race.racers.length === 1; this.card = keyCard(r.e.human, by[r.e.human], trial);
+    this.el = h('div', { cls: 'hud', style: { '--me': GHOSTS[r.e.ghost].color } }, this.flash, h('div', { cls: 'hud-top' }, h('div', { cls: 'chip' }, this.lap), h('div', { cls: 'chip thin' }, this.clock)), solo ? null : h('div', { cls: 'rank' }, this.rank, this.suf), trial ? null : h('div', { cls: 'spell' }, this.key, this.pic, this.does), this.bar, this.card, this.big, this.msg);
   }
-  /** Names the spell in hand and the key that casts it. */
-  hold(t: string) { this.name.textContent = t; const p = this.r.e.human; this.key.replaceChildren(this.by[p] === 'keys' ? kbd(keysFor(p, 'cast')[0]) : kbdText(this.by[p] === 'pad' ? 'X' : 'Double tap')); this.spell.classList.toggle('on', !!t); }
+  /** Shows the spell in hand, what it does, and the key that casts it. */
+  hold(s: SpellId | '') { this.does.textContent = s && SPELLS[s].does; this.pic.innerHTML = s && spellSvg(s); const p = this.r.e.human; this.key.replaceChildren(this.by[p] === 'keys' ? kbd(keysFor(p, 'cast')[0]) : kbdText(this.by[p] === 'pad' ? 'X' : 'Double tap')); this.pic.parentElement?.classList.toggle('on', !!s); }
   put(k: string, v: string, f: (v: string) => void) { if (this.last[k] !== v) { this.last[k] = v; f(v); } }
   say(t: string, cls = '', dur = 1.5) { this.msg.className = 'msg ' + cls; this.msg.textContent = t; void this.msg.offsetWidth; this.msg.classList.add('in'); this.msgT = dur; }
   shout(t: string, cls = '') { this.big.className = 'big ' + cls; this.big.textContent = t; void this.big.offsetWidth; this.big.classList.add('in'); }
@@ -42,7 +42,7 @@ export class Hud {
     switch (e.t) {
       case 'cast': p.say(SPELLS[e.d.sp as keyof typeof SPELLS].name + '!', 'cast', 1.2); break;
       case 'hit': p.say(e.d.by >= 0 && e.d.by !== e.r ? `${BY[e.d.k]} ${who(e.d.by)}` : e.d.k === 'squash' ? 'Splat!' : 'Ouch!', 'bad'); p.flash.className = 'flash hit'; void p.flash.offsetWidth; p.flash.classList.add('go'); break;
-      case 'cloud': p.say('Storm on you. Touch someone!', 'bad', 2.4); break; case 'jarBreak': p.say('Blocked!', 'good'); break; case 'dodge': p.say('Dodged!', 'good', 1); break; case 'wave': p.say(e.d < 0 ? '← Wave! Go left' : 'Wave! Go right →', 'bad', 1.3); break;
+      case 'dodge': p.say('Dodged!', 'good', 1); break;
       case 'final': p.shout('Final lap', 'final'); break; case 'lap': if (e.d <= this.race.cfg.laps && e.d < this.race.cfg.laps) p.say(`Lap ${e.d} · ${time(p.r.lapTimes[p.r.lapTimes.length - 1])}`, '', 1.6); else if (this.race.cfg.mode === 'trial') p.say(time(p.r.lapTimes[p.r.lapTimes.length - 1]), '', 1.6); break;
       case 'finish': p.shout(this.race.racers.length > 1 ? `${p.r.rank + 1}${ord(p.r.rank + 1)} place` : 'Finished', 'go'); break;
       case 'boost': if (e.d === 'start') p.say('Rocket start!', 'good', 1); if (e.d === 'draft') p.say('Slipstream', 'good', 0.8); break; case 'trick': p.say(['Flip!', 'Twirl!', 'Spooky!', 'Fancy!'][Math.floor(Math.random() * 4)], 'good', 0.7); break;
@@ -52,7 +52,7 @@ export class Hud {
     const race = this.race, c = race.cfg;
     for (const p of this.panels) {
       const r = p.r; p.put('card', race.time < 0.4 ? 'on' : '', v => p.card.classList.toggle('on', !!v)); p.put('rank', String(r.rank + 1), v => { p.rank.textContent = v; p.suf.textContent = ord(+v); p.el.dataset.rank = v; }); p.put('lap', `Lap ${Math.min(c.laps, Math.max(1, r.lap))}/${c.laps}`, v => (p.lap.textContent = v)); p.put('clock', time(r.done ? r.time : Math.max(0.001, race.time)).replace('–', '0:00.00'), v => (p.clock.textContent = v));
-      p.put('runes', r.runes.join(), () => p.runes.forEach((e, i) => { const t = r.runes[i]; e.innerHTML = t === undefined ? '' : runeSvg(t); e.classList.toggle('full', t !== undefined); })); p.put('spell', spellFor(r.runes) ?? '', v => p.hold(v ? SPELLS[v as keyof typeof SPELLS].name : ''));
+      p.put('spell', r.spell ?? '', v => p.hold(v as SpellId | ''));
       p.put('charge', r.driftDir ? String(r.driftLevel) : '', v => { p.bar.className = 'charge ' + (v === '' ? '' : 'on l' + v); }); if (r.driftDir) (p.bar.firstChild as HTMLElement).style.transform = `scaleX(${Math.min(1, r.charge / 2.1)})`;
       if (p.msgT > 0 && (p.msgT -= dt) <= 0) p.msg.classList.remove('in');
     }

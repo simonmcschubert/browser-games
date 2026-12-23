@@ -1,6 +1,7 @@
 import { describe, Link, peer } from './link.ts';
 import { BEAT, CAST, Finger, type FromPhone, type PadAct, type ToPhone, type View } from './pads.ts';
-import { runeSvg } from './ui/runes.ts';
+import { SPELLS } from './sim/data.ts';
+import { spellSvg } from './ui/spells.ts';
 /** The phone is only a controller. It must never need 3D, sound, web fonts or a direct line: some iPhones block them. */
 const $ = (id: string) => document.getElementById(id)!, body = document.body, clean = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 const note = (t: string, form = false) => { body.dataset.s = 'note'; $('text').textContent = t; $('form').hidden = !form; release(); };
@@ -22,7 +23,7 @@ function hear(m: ToPhone) {
 }
 function show(w: View) {
   if (w.s === 'full') { view = null; return note('Two phones are playing already.'); } const old = view; view = w; if (old?.s !== w.s) { release(); body.dataset.s = w.s; }
-  body.style.setProperty('--c', w.c); $('who').textContent = w.two ? `Player ${w.p + 1}` : 'Player'; $('name').textContent = w.name; body.toggleAttribute('data-trial', w.trial); $('hand').classList.toggle('full', !!w.spell); $('spell').textContent = w.spell; $('runes').innerHTML = w.runes.map(runeSvg).join(''); send(true);
+  body.style.setProperty('--c', w.c); $('who').textContent = w.two ? `Player ${w.p + 1}` : 'Player'; $('name').textContent = w.name; body.toggleAttribute('data-trial', w.trial); if (old?.spell !== w.spell) { $('hand').classList.toggle('full', !!w.spell); if (w.spell) { $('does').textContent = SPELLS[w.spell].does; $('pic').innerHTML = spellSvg(w.spell); } } send(true);
 }
 const status = () => { $('bad').textContent = view && !linked && !quick() ? 'Connection lost …' : ''; };
 
@@ -53,14 +54,15 @@ function aim() {
   ring.style.transform = `translate(${finger.origin}px, ${finger.y}px)`; knob.style.transform = `translate(${finger.origin + x * Finger.R}px, ${finger.y}px)`;
 }
 function release() { finger.release(); for (const k of keys.values()) { k.el.classList.remove('on'); clearInterval(k.timer); } keys.clear(); aim(); send(); }
+// Taps are timed by the touch itself: a busy phone may hear of it much later.
 document.addEventListener('pointerdown', e => {
   const el = (e.target as Element).closest<HTMLElement>('#race, .key'); if (!el) return; e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { /* already gone */ }
-  if (el === race) { if (finger.press(e.pointerId, e.clientX, e.clientY, performance.now()) && view?.spell) { navigator.vibrate?.(15); $('hand').classList.remove('cast'); void $('hand').offsetWidth; $('hand').classList.add('cast'); } aim(); send(true); return; }
+  if (el === race) { if (finger.press(e.pointerId, e.clientX, e.clientY, e.timeStamp) && view?.spell) { navigator.vibrate?.(15); $('hand').classList.remove('cast'); void $('hand').offsetWidth; $('hand').classList.add('cast'); } aim(); send(true); return; }
   const a = el.dataset.a as PadAct; let timer = 0; el.classList.add('on'); navigator.vibrate?.(8); menu(a); if (a !== 'ok' && a !== 'back') { let k = 0; timer = window.setInterval(() => { if (++k > 2) menu(a); }, 130); } keys.set(e.pointerId, { el, timer });
 });
 addEventListener('pointermove', e => { finger.move(e.pointerId, e.clientX, e.clientY); aim(); send(); });
 for (const t of ['pointerup', 'pointercancel']) addEventListener(t, ev => {
-  const e = ev as PointerEvent; if (t === 'pointerup') void awake(); finger.lift(e.pointerId, performance.now()); aim(); send(true);
+  const e = ev as PointerEvent; if (t === 'pointerup') void awake(); finger.lift(e.pointerId, e.timeStamp); aim(); send(true);
   const k = keys.get(e.pointerId); if (!k) return; keys.delete(e.pointerId); clearInterval(k.timer); if (![...keys.values()].some(q => q.el === k.el)) k.el.classList.remove('on');
 });
 $('pause').addEventListener('click', () => menu('pause')); document.addEventListener('contextmenu', e => e.preventDefault());

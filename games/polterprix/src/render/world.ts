@@ -55,7 +55,7 @@ void main() { vec3 n = normalize(d); vec2 fp = mat2(0.866, -0.5, 0.5, 0.866) * g
 
 export interface Mover { m: THREE.Object3D; f: (t: number, m: THREE.Object3D) => void }
 export class World {
-  scene = new THREE.Scene(); pal: Palette; movers: Mover[] = []; runeMeshes: THREE.InstancedMesh[] = []; halo: THREE.InstancedMesh; private hz: { m: THREE.Object3D; parts?: THREE.Object3D[] }[] = [];
+  scene = new THREE.Scene(); pal: Palette; movers: Mover[] = []; boxes: THREE.InstancedMesh; halo: THREE.InstancedMesh; private hz: { m: THREE.Object3D; parts?: THREE.Object3D[] }[] = [];
   groundY = -9;
   id: string; t: Track; detail: number; constructor(id: string, t: Track, detail: number) { this.id = id; this.t = t; this.detail = detail;
     const p = (this.pal = PALETTES[id]);
@@ -63,8 +63,7 @@ export class World {
     this.scene.add(sky(p)); this.road(); this.features();
     if (p.ground) this.ground(p.ground);
     scenery(this, new Rng(7));
-    this.halo = this.inst(thing('halo'), ink({ line: 0.6 }), t.f.runes.length);
-    for (const k of ['ember', 'tide', 'bloom']) this.runeMeshes.push(this.inst(thing(k), ink(), Math.max(1, t.f.runes.length)));
+    this.halo = this.inst(thing('halo'), ink({ line: 0.6 }), t.f.boxes.length); this.boxes = this.inst(thing('box'), ink(), t.f.boxes.length);
   }
   inst(g: THREE.BufferGeometry, m: THREE.Material, n: number) { const i = new THREE.InstancedMesh(g, m, Math.max(1, n)); i.frustumCulled = false; i.count = n; this.scene.add(i); return i; }
 
@@ -139,11 +138,11 @@ export class World {
   }
 
   /** Moves everything that belongs to the place itself. */
-  update(time: number, race: { runeCd: number[]; time: number; hex: { id: string } | null } | null, trial = false) {
-    const t = this.t, T = Math.max(0, race?.time ?? time), n = [0, 0, 0]; let hl = 0;
+  update(time: number, race: { boxCd: number[]; time: number; hex: { id: string } | null } | null, trial = false) {
+    const t = this.t, T = Math.max(0, race?.time ?? time); let n = 0;
     for (const m of this.movers) m.f(time, m.m);
-    t.f.runes.forEach((r, i) => { const cd = race?.runeCd[i] ?? 0; if (cd > 0.35 || trial) return; const k = 1 - Math.max(0, cd) / 0.35, sc = 0.82 * k; onRoad(t, r.s, r.x, 1.35 + Math.sin(time * 3 + r.s + r.x) * 0.14, time * 2.2 + r.x, M, sc); this.runeMeshes[r.type].setMatrixAt(n[r.type]++, M); onRoad(t, r.s, r.x, 0.1, 0, M, 0.9 + Math.sin(time * 5 + r.x) * 0.08); this.halo.setMatrixAt(hl++, M); });
-    this.runeMeshes.forEach((m, i) => { m.count = n[i]; m.instanceMatrix.needsUpdate = true; }); this.halo.count = hl; this.halo.instanceMatrix.needsUpdate = true;
+    t.f.boxes.forEach((r, i) => { const cd = race?.boxCd[i] ?? 0; if (cd > 0.35 || trial) return; const k = 1 - Math.max(0, cd) / 0.35, sc = 0.95 * k; onRoad(t, r.s, r.x, 1.35 + Math.sin(time * 3 + r.s + r.x) * 0.14, time * 2.2 + r.x, M, sc); this.boxes.setMatrixAt(n, M); onRoad(t, r.s, r.x, 0.1, 0, M, 0.9 + Math.sin(time * 5 + r.x) * 0.08); this.halo.setMatrixAt(n++, M); });
+    for (const m of [this.boxes, this.halo]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
     t.f.hazards.forEach((z, i) => {
       const p = hazardPose(z, T, t.L), o = this.hz[i], m = o.m.matrix; o.m.visible = true;
       if (z.kind === 'pendulum') { onRoad(t, z.s, z.x, 14.5, 0, m); m.multiply(YAW.makeRotationZ(Math.asin(Math.max(-0.95, Math.min(0.95, (p.x - z.x) / 13))))); m.multiply(YAW.makeTranslation(0, -14.3, 0)); }

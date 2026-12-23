@@ -1,12 +1,12 @@
 import type { MenuAct } from '../input.ts';
 import { keysFor } from '../input.ts';
 import type { Game, Plan } from '../game.ts';
-import { CLASSES, GHOSTS, POINTS, RIDES, SPELLS, type SpellId } from '../sim/data.ts';
+import { CLASSES, GHOSTS, POINTS, RIDES, SPELL_IDS, SPELLS } from '../sim/data.ts';
 import { getTrack, TRACKS } from '../sim/tracks.ts';
 import { PALETTES } from '../render/palette.ts';
 import { ACTS, DEFAULT_KEYS, persist, save, type Act } from '../store.ts';
 import { h, kbd, ord, print, time } from './dom.ts';
-import { runeSvg } from './runes.ts';
+import { spellSvg } from './spells.ts';
 import { renderSVG } from 'uqr';
 import { FEATS } from '../feats.ts';
 
@@ -112,7 +112,7 @@ export class Tracks extends Nav {
       : TRACKS.map(t => { const m = save.best[t.id + pl.cls], b = h('button', { cls: 'poster', type: 'button', 'data-f': 1, tabindex: -1, 'data-id': t.id, html: poster(t.id) }, h('div', { cls: 'cap' }, h('b', null, t.name), h('small', null, trial ? (m ? `Best ${time(m.time)}` : 'No time yet') : t.tag))); (b as any)._go = () => g.startTrack(t.id); return b; });
     const opt = (k: string, v: () => string, f: (d: number) => void) => { const s = h('span', null, v()), o = h('div', { cls: 'opt', 'data-f': 1 }, k, s); (o as any)._side = (o as any)._go = (d = 1) => { f(d); s.textContent = v(); }; return o; };
     const pace = opt('Pace', () => CLASSES[pl.cls].name, d => { pl.cls = (pl.cls + d + 3) % 3; if (cup || trial) queueMicrotask(() => { const n = new Tracks(g); g.show(n); n.focus(n.el.querySelector('.opt'), true); }); });
-    this.mount(h('div', { cls: 'screen tracks' }, h('header', null, h('h1', null, cup ? 'Pick a cup' : 'Pick a track'), h('span', null, { cup: 'Grand Prix', race: 'Quick race', trial: 'Time trial: no rivals, no runes, just you' }[pl.mode])), h('div', { cls: 'grid' + (cup ? ' cups' : '') }, cards), h('div', { cls: 'opts' }, h('div', { cls: 'row' }, pace, trial ? null : opt('Wild hexes', () => (pl.hexes ? 'on' : 'off'), () => (pl.hexes = !pl.hexes)), trial ? null : opt('Rivals', () => (pl.bots || pl.players === 1 ? 'computer' : 'none'), () => { if (pl.players > 1) pl.bots = !pl.bots; })), h('span', { cls: 'hint' }, 'Esc goes back'))));
+    this.mount(h('div', { cls: 'screen tracks' }, h('header', null, h('h1', null, cup ? 'Pick a cup' : 'Pick a track'), h('span', null, { cup: 'Grand Prix', race: 'Quick race', trial: 'Time trial: no rivals, no spells, just you' }[pl.mode])), h('div', { cls: 'grid' + (cup ? ' cups' : '') }, cards), h('div', { cls: 'opts' }, h('div', { cls: 'row' }, pace, trial ? null : opt('Wild hexes', () => (pl.hexes ? 'on' : 'off'), () => (pl.hexes = !pl.hexes)), trial ? null : opt('Rivals', () => (pl.bots || pl.players === 1 ? 'computer' : 'none'), () => { if (pl.players > 1) pl.bots = !pl.bots; })), h('span', { cls: 'hint' }, 'Esc goes back'))));
     const last = this.el.querySelector<HTMLElement>(`[data-id="${pl.last}"]`); if (last) this.focus(last, true);
   }
   side(e: HTMLElement, d: number) { const f = (e as any)._side; if (!f) return false; void d; return false; }
@@ -150,10 +150,10 @@ export class Podium extends Nav {
 export class Help extends Nav {
   private done: () => void; constructor(g: Game, done: () => void) {
     super(g); this.done = done; const S = save.settings, both = S.auto[0] && S.auto[1], cell = (p: number, ...a: Act[]) => { const k = a.flatMap(x => keysFor(p, x)); return h('td', null, k.length ? k.map(c => [kbd(c), ' ']).flat() : 'by itself'); }, key = (a: Act) => kbd(keysFor(0, a)[0]), key2 = (a: Act) => kbd(keysFor(1, a)[0]);
-    const line = (t: string, pad: string, phone: string, ...a: Act[]) => h('tr', null, h('td', null, t), cell(0, ...a), cell(1, ...a), h('td', null, pad), h('td', null, phone)); const pair = (t: number[], s: SpellId) => h('div', null, h('span', { cls: 'pair', html: t.map(runeSvg).join('') }), h('span', null, h('b', null, SPELLS[s].name), ' – ', SPELLS[s].text));
+    const line = (t: string, pad: string, phone: string, ...a: Act[]) => h('tr', null, h('td', null, t), cell(0, ...a), cell(1, ...a), h('td', null, pad), h('td', null, phone));
     this.mount(h('div', { cls: 'screen sheet' }, h('div', { cls: 'card' }, h('h1', null, 'How to play'), h('div', { cls: 'how' }, h('table', { cls: 'keys' }, h('tr', null, h('th', null, 'Keys'), h('th', null, 'Player 1'), h('th', null, 'Player 2'), h('th', null, 'Gamepad'), h('th', null, 'Phone')), line('Steer', 'Stick', 'Slide', 'left', 'right'), line('Cast a spell', 'B, X or Y', 'Double tap', 'cast'), both ? null : line('Gallop', 'A or right trigger', 'by itself', 'gas')),
-      h('div', null, h('p', null, both ? 'You gallop on your own, and one hand is enough. ' : '', 'Steer hard through a bend and you start to drift: the longer the drift, the bigger the boost when you straighten out. Ramps give a boost too. Cast when the countdown says 1 for a flying start.'), h('p', { style: { 'margin-top': '.8em' } }, 'Collect up to two runes and cast with ', key('cast'), ' or ', key2('cast'), '. One rune is a small spell, two make a big one. Mix them on purpose. After every lap a wild hex changes the rules for everybody.')),
-      h('div', { cls: 'spells' }, pair([0], 'hotseat'), pair([0, 0], 'comet'), pair([1], 'tea'), pair([1, 1], 'wave'), pair([2], 'jar'), pair([2, 2], 'giant'), pair([0, 1], 'cloud'), pair([0, 2], 'moths'), pair([1, 2], 'quack'))), btn('Got it', () => done(), '', 'go slim'))), '.btn'); save.seen = true; persist();
+      h('div', null, h('p', null, both ? 'You gallop on your own, and one hand is enough. ' : '', 'Steer hard through a bend and you start to drift: the longer the drift, the bigger the boost when you straighten out. Ramps give a boost too. Cast when the countdown says 1 for a flying start.'), h('p', { style: { 'margin-top': '.8em' } }, 'Drive through a surprise box to get a spell, and cast it with ', key('cast'), ' or ', key2('cast'), '. You hold one spell at a time. In front the boxes help you defend, further back they help you catch up. After every lap a wild hex changes the rules for everybody.')),
+      h('div', { cls: 'spells' }, SPELL_IDS.map(s => h('div', null, h('span', { html: spellSvg(s) }), h('span', null, h('b', null, SPELLS[s].name), h('br'), SPELLS[s].text))))), btn('Got it', () => done(), '', 'go slim'))), '.btn'); save.seen = true; persist();
   }
   back() { this.done(); }
 }

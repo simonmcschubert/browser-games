@@ -1,8 +1,9 @@
+import type { SpellId } from './sim/data.ts';
 /** What a phone shows and sends, and which phone belongs to which player. No browser features here, so tests can run it. */
 export const ACTS = ['left', 'right', 'up', 'down', 'ok', 'back', 'pause'] as const;
 export type PadAct = (typeof ACTS)[number];
 /** What the phone shows. `v` counts changes: a phone that reports an old number gets the view again. */
-export interface View { v: number; s: 'menu' | 'race' | 'full'; p: number; two: boolean; c: string; name: string; spell: string; runes: number[]; trial: boolean }
+export interface View { v: number; s: 'menu' | 'race' | 'full'; p: number; two: boolean; c: string; name: string; spell: SpellId | ''; trial: boolean }
 export type FromPhone = { k: 'i'; n: number; x: number; b: number; v: number } | { k: 'm'; a: PadAct } | { k: 'bye' } | { k: 'rtc'; sdp: string };
 export type ToPhone = { k: 'view'; view: View } | { k: 'buzz'; ms: number } | { k: 'rtc'; sdp: string } | { k: 'echo'; n: number };
 export const CAST = 2;
