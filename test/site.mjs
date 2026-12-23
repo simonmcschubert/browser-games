@@ -33,9 +33,9 @@ await Promise.all([
   }),
   open('headers', '', async (page, ok) => {
     const html = await (await fetch(url)).text(), head = async p => (await fetch(url + p)).headers;
-    ok(/immutable/.test((await head(/assets\/[^"]+\.avif/.exec(html)[0])).get('cache-control')), 'files with a hash stay cached');
-    const script = /assets\/page-\w+\.js/.exec(await (await fetch(url + 'overcommit/')).text())[0]; ok(/immutable/.test((await head('overcommit/' + script)).get('cache-control')), 'also inside the games');
-    ok((await fetch(url + 'overcommit')).url === url + 'overcommit/', 'an address without the slash works'); ok((await fetch(url + 'nothing')).status === 404, 'unknown pages say so');
+    ok(/stale-while-revalidate/.test((await head(/assets\/[^"]+\.avif/.exec(html)[0])).get('cache-control')), 'files with a hash stay cached');
+    const script = /assets\/page-\w+\.js/.exec(await (await fetch(url + 'overcommit/')).text())[0]; ok(/stale-while-revalidate/.test((await head('overcommit/' + script)).get('cache-control')), 'also inside the games');
+    ok((await fetch(url + 'overcommit')).url === url + 'overcommit/', 'an address without the slash works'); ok((await fetch(url + 'nothing')).status === 404, 'unknown pages say so'); ok(!/immutable/.test((await head('overcommit/assets/none.js')).get('cache-control')), 'browsers forget a missing file soon');
   }),
   open('polterprix', 'polterprix/', async (page, ok) => {
     await page.waitForSelector('.menu .btn'); await page.getByRole('button', { name: /Quick race/ }).click(); await page.waitForSelector('.setup'); ok(true, 'the setup opens');
