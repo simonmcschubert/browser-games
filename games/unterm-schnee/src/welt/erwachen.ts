@@ -52,6 +52,8 @@ export class Erwachen implements Ort {
   /** For the simulated phones: something to print, and how far the story is. */
   get sterne() { return this.plaetze.map((s) => ({ z: s.z6 })); }
   /** For the simulated phones: the next point on the way to everybody's branch, back over the head when on a wrong one. */
+  /** Who stands on a point of the crown stays there. */
+  harrt() { return this.plaetze.length > 0; }
   get stationen() { return this.plaetze.map((s) => { const r = Math.hypot(s.wer.x, s.wer.z), j = r > 5.8 ? steg.naechster(s.wer.x, s.wer.z, r).i : s.i, q = j !== s.i ? steg.punkt(j, Math.max(4, r - 3)) : steg.punkt(s.i, r < 4.5 ? 5.5 : Math.min(STEG_R, r + 2)); return { wer: s.wer, x: q.x, z: q.z }; }); }
   get flog() { return this.akt === 'feld' ? Math.max(0, Math.floor(this.augeT / 12) + 1) : this.akt === 'krone' ? 10 + (this.finT < 0 ? 0 : 1 + Math.floor(this.finT / 12)) : 20 + Math.floor(this.finT / 15); }
   zielOrt() { return this.akt === 'feld' ? V(VOR.x, 0, VOR.z) : V(0, 0, 0); }
