@@ -21,7 +21,8 @@ Places 1 (snowfield), 2 (fur forest), 4 (the dreams), 5 (the heart) and 6 (the a
 - An old bell hangs frozen between three stems. Lanterns thaw it, the more the faster. It tolls once, and a ring of light runs through the forest.
 - Three crystal flowers dissolve into drifting seeds when a lantern touches them. Glass baubles and a paper star along the way light up by themselves.
 - When everybody stands in the clearing (after 45 seconds, half is enough), the forest holds its breath for ten seconds. Then a shiver runs to the horizon: all hairs rise, the snow flies up, the stars appear.
-- The way ends in a warm dark opening. It leads into the ear.
+- The way ends in a dark opening. Behind it the walls turn into folds of mother-of-pearl, lit from the ear that comes next.
+- Frost crystals on the stems light up as lanterns pass. Nobody can get lost: the middle of the forest is free to cross, and `abS` and `bisS` in fellland.ts keep the group's place on the way within the current part of the story.
 
 ## Place 4, the dreams
 
@@ -61,7 +62,7 @@ Places 1 (snowfield), 2 (fur forest), 4 (the dreams), 5 (the heart) and 6 (the a
 - Place 2: [fellwald.ts](src/welt/fellwald.ts) is story and camera, [fellland.ts](src/welt/fellland.ts) the way, the ground and where every hair grows (pure functions with tests), [haare.ts](src/welt/haare.ts) draws about 12,000 hairs as ribbons in three levels of detail, [felldinge.ts](src/welt/felldinge.ts) ground, down, mist, moths, flowers and the opening. `halmPunkt` and the shader function `punkt` must stay the same curve.
 - [regeln.ts](src/regeln.ts): landscape, places, walking. Pure functions with tests.
 - [welt.ts](src/welt/welt.ts): what all places share: people, lanterns, camera, picture. Each place is a class with its own scene and story: [schneefeld.ts](src/welt/schneefeld.ts), [traum.ts](src/welt/traum.ts). `REISE` in tv.ts lists them in order. [glsl.ts](src/welt/glsl.ts): light, breath and mist shared by all materials. [himmel.ts](src/welt/himmel.ts), [boden.ts](src/welt/boden.ts), [wald.ts](src/welt/wald.ts), [wanderer.ts](src/welt/wanderer.ts), [effekte.ts](src/welt/effekte.ts), [funken.ts](src/welt/funken.ts): what is seen. [ton.ts](src/ton.ts): music in layers and sounds.
-- The resolution drops by itself when the computer is too slow. `?leicht` is a lean mode for tests.
+- The resolution drops by itself when the computer is too slow. Places 2 and 6 then also draw fewer hairs and blades; place 2 also less mist and fewer moths. `?leicht` is a lean mode for tests.
 - Pictures, models and sounds were made with AI for this game. [dateien.ts](src/dateien.ts) lists them.
 
 ## Keys on the TV
@@ -75,5 +76,6 @@ Places 1 (snowfield), 2 (fur forest), 4 (the dreams), 5 (the heart) and 6 (the a
 ```sh
 node games/unterm-schnee/tools/bilder.mjs /tmp/pictures [filter] [width]     # still pictures of the scenes in tools/bilder.json
 node games/unterm-schnee/tools/roh.mjs /tmp/raw                              # takes over raw pictures, models and sounds
+node games/unterm-schnee/tools/irren.mjs /tmp/stray 20                       # place 2 with 1, 3 and 8 people who wander off: 20 games by the real rules, 4 seconds each
 node games/unterm-schnee/tools/spielen.mjs http://localhost:8787 /tmp/play 3 4  # plays everything with 3 simulated phones at 4x speed; ORT=4 starts at the dreams
 ```
