@@ -5,5 +5,5 @@
     "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "verbatimModuleSyntax": true,
     "skipLibCheck": true, "noEmit": true, "types": ["node"]
   },
-  "include": ["games/*/src/**/*.ts", "games/*/test/**/*.ts"]
+  "include": ["games/*/src/**/*.ts", "games/*/test/**/*.ts", "games/*/tools/**/*.ts"]
 }

@@ -16,5 +16,12 @@
     "title": "Overcommit",
     "pitch": "Send enough spirits to win, but keep enough at home.",
     "players": "1 player against up to 11 rivals"
+  },
+  {
+    "id": "unterm-schnee",
+    "title": "Unterm Schnee",
+    "pitch": "Walk into a winter night together.",
+    "players": "1 to 8 players, each with a phone",
+    "hidden": true
   }
 ]

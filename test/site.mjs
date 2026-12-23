@@ -9,7 +9,7 @@ if (!url) {
   server = spawn('node_modules/.bin/wrangler', ['dev', '--port', '8797'], { stdio: 'ignore', detached: true });
   for (let i = 0; i < 80; i++) { if (await fetch(url).then(r => r.ok, () => false)) break; await new Promise(r => setTimeout(r, 250)); }
 }
-const games = JSON.parse(readFileSync('games.json', 'utf8'));
+const games = JSON.parse(readFileSync('games.json', 'utf8')).filter(g => !g.hidden);
 const ok = (part, good, what) => { console.log(`${good ? 'ok  ' : 'FAIL'} ${part}: ${what}`); if (!good) bad++; };
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 async function open(part, path, work) {
@@ -54,6 +54,12 @@ await Promise.all([
     await page.waitForSelector('.ready'); const mode = () => page.evaluate(() => game.ui.mode), title = await mode();
     await page.keyboard.press('Enter'); await page.waitForTimeout(700); ok(await mode() !== title && await page.evaluate(() => game.game.elapsed > 0), 'a battle runs');
     await page.keyboard.press('Escape'); await page.waitForTimeout(200); await page.evaluate(() => { game._action('quit'); game._action('quit'); }); await quit(page, ok);
+  }),
+  open('unterm-schnee', 'unterm-schnee/?leicht&test=4', async (page, ok) => {
+    await page.click('#los'); await page.waitForFunction(() => spiel.code && document.querySelector('#tor.weg'), null, { timeout: 60000 }); ok(true, 'the TV opens a room');
+    const phone = await page.context().newPage(); await phone.setViewportSize({ width: 390, height: 760 }); await phone.goto(url + 'unterm-schnee/handy#' + await page.evaluate(() => spiel.code)); await phone.click('#rein'); await phone.waitForSelector('body.drin'); ok(true, 'a phone joins');
+    await phone.click('#rein'); await page.waitForFunction(() => spiel.welt.phase === 'reise'); const place = () => page.evaluate(() => [...spiel.welt.leute.values()][0].z), before = await place();
+    await phone.mouse.move(195, 420); await phone.mouse.down(); await phone.mouse.move(195, 360); await page.waitForFunction(z => [...spiel.welt.leute.values()][0].z < z - 2, before, { timeout: 30000 }); ok(true, 'the phone steers');
   }),
 ]);
 await browser.close(); if (server) process.kill(-server.pid);

@@ -1,0 +1,9 @@
+import { Welt } from '../src/welt/welt.ts'; import { STERNE } from '../src/regeln.ts'; import { Vector3 } from 'three';
+/** Test pictures without phones, server or real time. */
+(window as any).still = async (o: any) => {
+  const w = new Welt(document.querySelector('canvas')!) as any; await w.lade(); w.schwarz = w.schwarzIst = o.schwarz ?? 0; const n = o.n ?? 4; for (let i = 0; i < n; i++) w.neu('p' + i, i); if (o.t0) w.t = o.t0;
+  if (o.los) { w.los(); w.nr = o.nr ?? 0; for (let i = 0; i < w.nr; i++) { const s = w.sterne[i]; s.z = 'getragen'; s.k = 1; s.wer = w.leute.get('p' + (i % n)); s.wer.sterne++; } if (o.phase) w.phase = o.phase; if (o.flog) { w.flog = o.flog; w.wald.baum.front.value = o.front ?? o.flog * 0.13; for (const s of w.sterne) s.z = 'baum'; } if (o.pt) w.phaseT = o.pt; }
+  const l = [...w.leute.values()]; if (o.bei) l.forEach((p: any, i) => { p.x = o.bei[0] + Math.sin(i * 2.4) * (1.2 + i * 0.35); p.z = o.bei[1] + Math.cos(i * 2.4) * (1.2 + i * 0.35); }); if (o.bei) w.mitte.set(o.bei[0], 0, o.bei[1]);
+  if (o.liegt !== undefined) { const s = w.sterne[o.liegt]; s.z = 'liegt'; s.k = 1; s.huepf = 9; void STERNE; } if (o.eis) w.eisT = o.eis; if (o.steine) w.wald.steine.forEach((s: any, i: number) => { if (i < o.steine) s.ziel = 1; }); if (o.kam) w.kamera = { von: new Vector3(...o.kam.slice(0, 3)), auf: new Vector3(...o.kam.slice(3)) };
+  w.groesse(); const T = o.t ?? 2; for (let i = 0; i < T / 0.04; i++) { if (o.geh) l.forEach((p: any, j) => { p.ix = o.geh[0] + Math.sin(j * 3) * 0.1; p.iz = o.geh[1]; }); w.schritt(0.04); if (i % 10 === 9) w.boden.zeichne(w.gl); } const t = performance.now(); w.male(); w.gl.getContext().finish(); return { ruf: w.gl.info.render.calls, ms: Math.round(performance.now() - t), nr: w.nr, phase: w.phase, m: w.mitte.toArray().map((x: number) => +x.toFixed(1)) };
+};

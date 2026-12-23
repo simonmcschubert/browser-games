@@ -1,0 +1,1 @@
+declare module '*.webp' { const s: string; export default s } declare module '*.jpg' { const s: string; export default s } declare module '*.glb' { const s: string; export default s } declare module '*.mp3' { const s: string; export default s } declare module '*.css' {}
