@@ -1,5 +1,6 @@
 // Builds the whole site into dist: the home page plus every game in games.json.
 // Each *.html file directly in a game's folder becomes a page of that game.
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, globSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
@@ -55,20 +56,21 @@ function size(name, data) {
 async function home() {
   const text = file => readFileSync('home/' + file, 'utf8').trim(), safe = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
   const picture = name => { const data = readFileSync('home/art/' + name), [width, height] = size(name, data); return `src="${save('', name, data)}" width="${width}" height="${height}"`; };
-  const cards = games.map(g => `<a id="${g.id}" href="${g.id}/">
+  const shown = games.filter(g => !g.hidden); // hidden: online, but without a card on the home page
+  const cards = shown.map(g => `<a id="${g.id}" href="${g.id}/">
 <img class="view" ${picture(g.id + '.avif')} alt="">
 <img class="logo" ${picture(g.id + (existsSync(`home/art/${g.id}-logo.svg`) ? '-logo.svg' : '-logo.avif'))} alt="${safe(g.title)}">
 <span class="info"><span class="pitch">${safe(g.pitch)}</span><span>${safe(g.players)}</span><span class="play">Play</span></span></a>`);
-  const letters = [...new Set(text('index.html') + JSON.stringify(games) + 'Play')].join('');
+  const letters = [...new Set(text('index.html') + JSON.stringify(shown) + 'Play')].join('');
   const font = await subset(readFileSync('node_modules/@fontsource/figtree/files/figtree-latin-600-normal.woff2'), letters, { targetFormat: 'woff2' });
   const style = `@font-face{font-family:Figtree;font-weight:600;src:url(data:font/woff2;base64,${font.toString('base64')})}` + text('style.css').replace(/\n\s*/g, ''), script = text('script.js');
   // The browser gets a game ready as soon as the pointer or finger settles on it.
-  const rules = JSON.stringify({ prerender: [{ where: { href_matches: games.map(g => `/${g.id}/`) }, eagerness: 'moderate' }] });
+  const rules = JSON.stringify({ prerender: [{ where: { href_matches: shown.map(g => `/${g.id}/`) }, eagerness: 'moderate' }] });
   const parts = { ICON: save('', 'icon.svg', text('icon.svg')), STYLE: style, RULES: rules, GAMES: cards.join('\n'), SCRIPT: script };
   writeFileSync('dist/index.html', text('index.html').replace(/\b(ICON|STYLE|RULES|GAMES|SCRIPT)\b/g, (_, k) => parts[k]));
   writeFileSync('dist/404.html', text('404.html'));
   writeFileSync('dist/robots.txt', 'User-agent: *\nAllow: /\n');
-  const policy = `default-src 'self'; script-src 'self' 'sha256-${digest(script, 'base64')}' 'sha256-${digest(rules, 'base64')}' 'inline-speculation-rules'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+  const policy = `default-src 'self'; script-src 'self' 'sha256-${digest(script, 'base64')}' 'sha256-${digest(rules, 'base64')}' 'inline-speculation-rules'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' data: blob:; connect-src 'self' data: blob: wss://games.simonmcschubert.workers.dev; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
   // Browsers use their copy at once and check it in the background. "immutable" would be wrong here: right after
   // publishing, a new file can be missing for a few seconds, and browsers would remember that for a year.
   const keep = path => `${path}/assets/*\n  Cache-Control: public, max-age=60, stale-while-revalidate=31536000\n`;
@@ -78,6 +80,8 @@ async function home() {
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist');
 await Promise.all([home(), ...games.map(game)]);
+// Tells publish.mjs which state is online.
+writeFileSync('dist/version.txt', execFileSync('git', ['rev-parse', 'HEAD']));
 // The libraries and fonts inside the build ask for their notices to come along.
 const notice = pack => { const file = readdirSync(`node_modules/${pack}`).find(f => /^licen[sc]e/i.test(f)); if (!file) throw new Error(`No notice found for ${pack}`); return `${pack}\n${'='.repeat(pack.length)}\n${readFileSync(`node_modules/${pack}/${file}`, 'utf8').trim()}\n`; };
 writeFileSync('dist/third-party.txt', 'The games use this third-party work:\n\n' + [...used].sort().map(notice).join('\n\n'));

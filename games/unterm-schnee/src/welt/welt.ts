@@ -1,0 +1,81 @@
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { BILD, MODELL } from '../dateien.ts';
+import { gehe, TEMPO } from '../regeln.ts';
+import { G, LAMPEN } from './glsl.ts';
+import { SPIELER } from './wald.ts';
+import { Wanderer } from './wanderer.ts';
+import { Funken } from './funken.ts';
+import { Schnee } from './effekte.ts';
+export type Phase = 'lobby' | 'reise' | 'baum' | 'finale' | 'ende';
+export interface Person { id: string; nr: number; x: number; z: number; vx: number; vz: number; ix: number; iz: number; da: boolean; w: Wanderer; farbe: T.Color; sterne: number }
+interface Staub { p: T.Vector3; v: T.Vector3; c: T.Color; t: number; l: number; r: number; k: number }
+export type Setz = (p: T.Vector3, c: T.Color, k: number, kap: Person | null) => void; export type Schein = (p: T.Vector3, c: T.Color, k: number, r: number) => void;
+export type Ereignis = 'kugel' | 'stein' | 'schritt' | 'schnee' | 'faellt' | 'gelandet' | 'nimm' | 'schauer' | 'eislicht' | 'puls' | 'baum' | 'finale' | 'ende' | 'wasser' | 'glocke' | 'walSchlaf' | 'walLicht' | 'walRuf' | 'walHandy' | 'walKommt' | 'fenster' | 'taucht' | 'dreht';
+export const GOLD = new T.Color('#ffcf8a'), WARM = new T.Color('#ffa24a'), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), misch = (a: number, b: number, k: number) => a + (b - a) * k;
+/** One place of the journey. It owns its scene, its story and its camera. */
+export interface Ort {
+  szene: T.Scene; hart: { x: number; z: number; r: number }[]; schneefall: number;
+  start(): void; platz(nr: number): { x: number; z: number }; y(x: number, z: number): number; frei(): boolean; tritt(p: Person, x: number, z: number, r: number): void; schlaeft(p: Person): void; vorher(gl: T.WebGLRenderer): void;
+  schritt(dt: number, wach: Person[]): void; lichter(setz: Setz, schein: Schein): void; kamera(dt: number): void; weiter(): void; zielOrt(): T.Vector3; begrenze?(p: Person): void;
+}
+export interface OrtKlasse { new (w: Welt, m: Record<string, T.Object3D>): Ort; bilder: string[]; modelle: string[] }
+const IMMER = ['mantel', 'mantel-normal', 'rinde', 'schnee-normal', 'schnee-hoehe'];
+/** What all places share: travellers, lanterns, sparks, snow, camera, picture. */
+export class Welt {
+  gl: T.WebGLRenderer; cam = new T.PerspectiveCamera(42, 16 / 9, 0.1, 3000); ort!: Ort; t = 20; phase: Phase = 'lobby'; phaseT = 0; nr = 0; ruhe = 0; leute = new Map<string, Person>(); on: (e: Ereignis, a?: number, wer?: Person | null, x?: number) => void = () => {};
+  schwarz = 1; schwarzIst = 1; tiefe = 1; fertig = false; q = 1; kamera: { von: T.Vector3; auf: T.Vector3 } | null = null; mitte = V(); weit = 3; gier = 0; dist = 14; camOk = false; px = { value: 900 }; tex: Record<string, T.Texture> = {}; leicht: boolean; schnee!: Schnee;
+  private ziel = V(); private blick = V(); private canvas: HTMLCanvasElement; private comp!: EffectComposer; private pass!: RenderPass; private bloom!: UnrealBloomPass; private ende!: ShaderPass; private staub: Staub[] = []; private staubF!: Funken; private scheinF!: Funken; private vorlage!: T.Object3D; private zeit: number[] = []; private glimm = 0; private modelle: Record<string, Promise<T.Object3D>> = {}; private bilder: Record<string, Promise<void>> = {};
+  constructor(canvas: HTMLCanvasElement, leicht = false) {
+    this.canvas = canvas; this.leicht = leicht; this.gl = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); this.gl.toneMapping = T.NoToneMapping; this.gl.shadowMap.enabled = !leicht; this.gl.shadowMap.type = T.PCFShadowMap; this.q = leicht ? 0.5 : 1;
+    this.schnee = new Schnee(this.px, leicht ? 900 : 5200); this.staubF = new Funken(900, this.px, { atem: false }); this.scheinF = new Funken(96, this.px, { atem: false });
+    const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: leicht ? 0 : 4 }); this.comp = new EffectComposer(this.gl, rt); this.pass = new RenderPass(new T.Scene(), this.cam); this.comp.addPass(this.pass); this.bloom = new UnrealBloomPass(new T.Vector2(4, 4), 0.42, 0.72, 0.85); this.comp.addPass(this.bloom);
+    this.ende = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uS: { value: 1 }, uT: G.uT, uSeite: { value: 1.78 } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse; uniform float uS, uT, uSeite; float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      vec3 aces(vec3 x) { return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+      void main() { vec2 d = u - .5; float r = dot(d, d); vec3 c = vec3(texture2D(tDiffuse, u - d * r * .006).r, texture2D(tDiffuse, u).g, texture2D(tDiffuse, u + d * r * .006).b); c *= 1.7 * (1. - r * .85); c = aces(c); float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.12); c = pow(c, vec3(1. / 2.2)); c = mix(c, c * c * (3. - 2. * c), .16); c += (h(gl_FragCoord.xy + fract(uT) * 917.) - .5) * .018; gl_FragColor = vec4(c * (1. - uS), 1.); }` }); this.comp.addPass(this.ende);
+  }
+  /** Loads a place and builds it; the picture on the TV keeps running meanwhile. */
+  async bereite(K: OrtKlasse, fort: (k: number) => void = () => {}): Promise<Ort> {
+    const tl = new T.TextureLoader(), gl = new GLTFLoader(), b = [...new Set([...IMMER, ...K.bilder])], mo = [...new Set(['wanderer', ...K.modelle])], alle = b.length + mo.length, m: Record<string, T.Object3D> = {}; let n = 0; const eins = () => fort(++n / alle);
+    await Promise.all([...b.map((n) => (this.bilder[n] ??= tl.loadAsync(BILD[n]).then((t) => { t.anisotropy = this.leicht ? 1 : 8; if (!/normal|hoehe|milch|licht$/.test(n)) t.colorSpace = T.SRGBColorSpace; const klemm = /tanne|wolke|fenster/.test(n); t.wrapS = klemm ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.wrapT = klemm || /berge|himmel/.test(n) ? T.ClampToEdgeWrapping : T.RepeatWrapping; if (/^mantel/.test(n)) t.repeat.set(1.6, 1.6); this.tex[n] = t; })).then(eins)), ...mo.map((k) => (this.modelle[k] ??= gl.loadAsync(MODELL[k]).then((g) => g.scene)).then((o) => { m[k] = o; eins(); }))]);
+    this.vorlage = m.wanderer; G.uSchneeN.value = this.tex['schnee-normal']; G.uSchneeH.value = this.tex['schnee-hoehe']; const o = new K(this, m); await this.gl.compileAsync(o.szene, this.cam).catch(() => {}); return o;
+  }
+  /** Steps into a place, with everybody. */
+  betrete(o: Ort) {
+    this.ort = o; this.pass.scene = o.szene; this.nr = 0; this.tiefe = 1; this.phaseT = this.ruhe = 0; this.fertig = false; this.staub = []; this.camOk = false; this.gier = 0; if (this.phase !== 'lobby') this.phase = 'reise'; o.szene.add(this.schnee.o, this.staubF.o, this.scheinF.o); o.start(); for (const p of this.leute.values()) { Object.assign(p, o.platz(p.nr), { vx: 0, vz: 0, sterne: 0 }); p.w.dreh = Math.PI; o.szene.add(p.w.o); }
+  }
+  neu(id: string, nr: number): Person { const p: Person = { id, nr, ...this.ort.platz(nr), vx: 0, vz: 0, ix: 0, iz: 0, da: true, farbe: SPIELER[nr], w: new Wanderer(this.vorlage, this.tex, SPIELER[nr], nr), sterne: 0 }; p.w.onSchritt = (x, z, r) => this.ort.tritt(p, x, z, r); this.leute.set(id, p); this.ort.szene.add(p.w.o); return p; }
+  weg(id: string) { const p = this.leute.get(id); if (!p) return; this.ort.szene.remove(p.w.o); this.ort.schlaeft(p); this.leute.delete(id); }
+  /** Somebody's phone is gone: the lantern goes out. */
+  schlaeft(p: Person) { p.da = false; p.ix = p.iz = 0; this.ort.schlaeft(p); }
+  los() { if (this.phase === 'lobby') { this.phase = 'reise'; this.phaseT = 0; this.ruhe = 0; } }
+  weiter() { if (this.phase === 'lobby') this.los(); else this.ort.weiter(); }
+  wach() { return [...this.leute.values()].filter((p) => p.da); }
+  funke(p: T.Vector3, v: T.Vector3, c: T.Color, l: number, r: number, k = 1) { if (this.staub.length < 900) this.staub.push({ p: p.clone(), v, c, t: 0, l, r, k }); }
+  blitz(p: T.Vector3, n: number, c = GOLD, kraft = 3) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, h = Math.random(); this.funke(p, V(Math.cos(a) * kraft * h, Math.random() * kraft * 0.9, Math.sin(a) * kraft * h), c, 0.8 + Math.random() * 1.8, 0.10 + Math.random() * 0.14, 1.2); } }
+  /** Glimmer drifting towards the goal. */
+  weise(z: T.Vector3, stark: number, dt: number) { const M = this.mitte, dx = z.x - M.x, dz = z.z - M.z, d = Math.hypot(dx, dz) || 1; this.glimm += dt * stark * 9.5; while (this.glimm > 1) { this.glimm--; const v = 3 + Math.random() * 9, q = (Math.random() - 0.5) * 3, nx = dx / d, nz = dz / d, x = M.x + nx * v - nz * q, zz = M.z + nz * v + nx * q; this.funke(V(x, this.ort.y(x, zz) + 0.4 + Math.random() * 1.3, zz), V(nx * 3.4, 0.35, nz * 3.4), GOLD, 2.6, 0.085, 0.9); } }
+
+  schritt(dt: number) {
+    this.t += dt; this.phaseT += dt; G.uT.value = this.t; const wach = this.wach(), lampen = [...this.leute.values()]; this.laufe(dt); this.ort.schritt(dt, wach);
+    let n = 0, f = 0; const schein: Schein = (p, c, k, r) => this.scheinF.setze(f++, p.x, p.y, p.z, c, k, r), setz: Setz = (p, c, k, kap) => { if (n >= LAMPEN) return; G.uL.value[n].set(p.x, p.y, p.z, k); G.uLC.value[n].copy(c); if (kap) G.uKap.value[n].set(kap.x, kap.w.o.position.y + 0.25, kap.z, 1); else G.uKap.value[n].w = 0; n++; };
+    const c = new T.Color(), viele = Math.min(1, Math.sqrt(3 / Math.max(1, wach.length))); for (const p of lampen) { p.w.an = p.da; c.copy(p.farbe).lerp(WARM, 0.2); const fl = 0.94 + 0.06 * Math.sin(this.t * 9 + p.nr * 3) * Math.sin(this.t * 5.3); setz(p.w.licht, c, p.w.hell * 1.15 * fl * viele, p); schein(p.w.licht, c, p.w.hell * 0.5, 1.5); schein(p.w.licht, WARM, p.w.hell * 0.09 * viele * viele, 6); }
+    this.ort.lichter(setz, schein); this.scheinF.fertig(f); for (; n < LAMPEN; n++) { G.uL.value[n].w = 0; G.uKap.value[n].w = 0; }
+    this.staub = this.staub.filter((s) => (s.t += dt) < s.l); this.staub.forEach((s, i) => { s.p.addScaledVector(s.v, dt); s.v.multiplyScalar(Math.exp(-dt * 0.9)); s.v.y -= dt * 0.35; const a = s.t / s.l; this.staubF.setze(i, s.p.x, s.p.y, s.p.z, s.c, s.k * Math.min(1, a * 8) * (1 - a), s.r * 2.2, -1, (i * 0.618) % 1); }); this.staubF.fertig(this.staub.length);
+    this.ort.kamera(dt); this.schnee.schritt(dt, this.cam.position, this.ort.schneefall); this.schwarzIst += Math.sign(this.schwarz - this.schwarzIst) * Math.min(Math.abs(this.schwarz - this.schwarzIst), dt / 1.8);
+  }
+  private laufe(dt: number) {
+    const w = this.wach(), alle = [...this.leute.values()], o = this.ort, y = o.y.bind(o); if (w.length) { let x = 0, z = 0; for (const p of w) { x += p.x; z += p.z; } x /= w.length; z /= w.length; let r = 0; for (const p of w) r = Math.max(r, Math.hypot(p.x - x, p.z - z)); const k = 1 - Math.exp(-dt * 1.7); this.mitte.x += (x - this.mitte.x) * k; this.mitte.z += (z - this.mitte.z) * k; this.weit += (r - this.weit) * k; } this.mitte.y += (y(this.mitte.x, this.mitte.z) - this.mitte.y) * Math.min(1, dt * 3);
+    const cs = Math.cos(this.gier), sn = Math.sin(this.gier), frei = o.frei();
+    for (const p of alle) { const l = Math.hypot(p.ix, p.iz), m = l > 1 ? 1 / l : 1, jx = frei && l > 0.12 ? p.ix * m : 0, jz = frei && l > 0.12 ? p.iz * m : 0, wx = jx * cs - jz * sn, wz = jx * sn + jz * cs, k = 1 - Math.exp(-dt * 6); p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k; const ax = p.x, az = p.z; gehe(p, p.vx, p.vz, dt, o.hart, this.mitte, p.da ? 17 : 6); for (const q of alle) if (q !== p) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d < 0.95 && d > 0.001) { p.x += (dx / d) * (0.95 - d) * 0.5; p.z += (dz / d) * (0.95 - d) * 0.5; } } o.begrenze?.(p); const e = Math.max(dt, 0.001); let gx = (p.x - ax) / e, gz = (p.z - az) / e; const g = Math.hypot(gx, gz); if (g > TEMPO * 1.4) { gx *= (TEMPO * 1.4) / g; gz *= (TEMPO * 1.4) / g; } p.w.schritt(dt, p.x, y(p.x, p.z), p.z, gx, gz); }
+    if (frei) this.ruhe += dt; if (this.phase === 'lobby') for (const p of alle) p.w.dreh = Math.PI + Math.sin(p.nr * 2.1) * 0.25;
+  }
+  /** Moves the camera softly to where the place wants it. */
+  stelle(dt: number, von: T.Vector3, auf: T.Vector3, tempo: number, fov: number) { const c = this.cam; if (this.kamera) { von.copy(this.kamera.von); auf.copy(this.kamera.auf); } const k = this.camOk ? 1 - Math.exp(-dt * tempo) : 1; this.ziel.lerp(von, k); this.blick.lerp(auf, k); this.camOk = true; c.position.copy(this.ziel); c.position.x += Math.sin(this.t * 0.31) * 0.12; c.position.y += Math.sin(this.t * 0.43) * 0.07; c.lookAt(this.blick); if (Math.abs(c.fov - fov) > 0.01) { c.fov += (fov - c.fov) * Math.min(1, dt * 1.5); c.updateProjectionMatrix(); } }
+  groesse() { const b = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight, pr = Math.min(devicePixelRatio, 2) * this.q, k = Math.min(pr, 2560 / b); this.gl.setPixelRatio(k); this.gl.setSize(b, h, false); this.comp.setPixelRatio(k); this.comp.setSize(b, h); this.cam.aspect = b / h; this.cam.updateProjectionMatrix(); this.bloom.setSize((b * k) / 2, (h * k) / 2); this.px.value = (h * k) / (2 * Math.tan(((this.cam.fov / 2) * Math.PI) / 180)); this.ende.uniforms.uSeite.value = b / h; }
+  male(ms = 0) { if (ms > 0 && !this.leicht) { this.zeit.push(ms); if (this.zeit.length > 45) { const z = this.zeit.sort((a, b) => a - b)[22]; this.zeit = []; const alt = this.q; if (z > 24 && this.q > 0.45) this.q = Math.max(0.45, this.q * 0.86); else if (z < 13 && this.q < 1) this.q = Math.min(1, this.q * 1.06); if (alt !== this.q) this.groesse(); } } this.ort.vorher(this.gl); this.ende.uniforms.uS.value = this.schwarzIst; this.comp.render(); }
+}

@@ -5,8 +5,9 @@ One website for all browser games: https://games.simonmcschubert.workers.dev
 - [Polterprix](games/polterprix/README.md): split-screen racing with possessed furniture
 - [Thornkeep](games/thornkeep/README.md): tower defense
 - [Overcommit](games/overcommit/README.md): real-time strategy
+- [Unterm Schnee](games/unterm-schnee/README.md): exploring together, one TV and up to eight phones (in progress, not on the home page yet)
 
-One Cloudflare Worker named `games` serves everything as plain files, so requests are free and unlimited.
+One Cloudflare Worker named `games` serves everything as plain files, so requests are free and unlimited. Only `/api/*` runs code ([server/index.ts](server/index.ts)): it passes messages between the big screen and the phones of Unterm Schnee and Polterprix through a Durable Object. The free plan allows 100,000 requests a day for both games together; 20 messages from a phone count as one request.
 
 ## Commands
 
@@ -15,11 +16,28 @@ npm ci
 npm run dev        # local site, rebuilds when a file changes
 npm test           # types and rules of all games
 npm run test:site  # opens every game in a browser and plays it
-npm run deploy     # build and publish, needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
 node test/site.mjs https://games.simonmcschubert.workers.dev/   # the same checks on the live site
 ```
 
 The browser checks need Chromium once: `npx playwright install chromium-headless-shell`.
+
+## Publishing
+
+`main` is what is online. Nobody publishes by hand:
+
+1. Every change gets its own branch, made from the newest `main`, and a pull request. GitHub runs all tests on it.
+2. Merging it into `main` tests again and publishes ([publish.yml](.github/workflows/publish.yml)), then plays the games on the live site.
+
+Merge often, also unfinished work: a game with `"hidden": true` in `games.json` is online without a card on the home page.
+
+[publish.mjs](publish.mjs) refuses a state that lacks something that is online already. `version.txt` on the site names the published commit. To undo a change, revert it on `main`.
+
+Publishing cuts the connection between phones and the big screen for a moment. To hold it back while people play:
+
+```sh
+gh variable set PUBLISHING --body paused   # merges are still tested
+gh variable delete PUBLISHING && gh workflow run publish.yml   # go on, and publish what has piled up
+```
 
 ## Structure
 

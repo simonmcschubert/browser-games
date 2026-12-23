@@ -1,0 +1,28 @@
+import * as T from 'three';
+import { G, GLSL } from './glsl.ts';
+/** Night sky: painted Milky Way, sharp stars, moon, distant mountains, and northern lights that are computed small and then shown large. */
+export class Himmel {
+  o = new T.Group(); private rt: T.WebGLRenderTarget; private szene = new T.Scene(); private cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1); private alt = -1; private am: T.ShaderMaterial;
+  constructor(milch: T.Texture, berge: T.Texture, breit = 640) {
+    G.uMilch.value = milch; this.rt = new T.WebGLRenderTarget(breit, breit / 2.5, { type: T.HalfFloatType, wrapS: T.RepeatWrapping }); G.uAurora.value = this.rt.texture;
+    // Curtains: thin folded sheets high above, sampled in 34 layers from their sharp lower edge up into violet.
+    this.am = new T.ShaderMaterial({ uniforms: { uT: G.uT, uSturm: { value: 0 } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: /* glsl */ `varying vec2 u; uniform float uT, uSturm;
+      float h(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + 1.), f.x), f.y); }
+      float vorhang(vec2 p, float t) { vec2 q = p + 1.9 * vec2(n(p * .27 + t * .04), n(p * .27 + 19. - t * .03)) + .5 * vec2(n(p * 1.05 - t * .09), n(p * 1.05 + 7. + t * .07)); float w = q.y * .95 + sin(q.x * .38 + t * .05) * 1.25, a = abs(sin(w)), band = pow(1. - a, 15.) + .10 * pow(1. - a, 3.); float da = smoothstep(.30, .68, n(p * .21 + vec2(t * .03, 3.))); float s = q.x * 5. + w * 1.5; return band * (.10 + .90 * da) * (.35 + .65 * n(vec2(s, t * .45)) + .35 * n(vec2(s * 3.1, t * .8))); }
+      void main() { float w = (u.x - .5) * 6.2831853, y = u.y * u.y; vec3 d = vec3(cos(w) * sqrt(1. - y * y), y, sin(w) * sqrt(1. - y * y)); vec3 s = vec3(0.); float t = uT * (1. + uSturm * .8), j = h(gl_FragCoord.xy) * .8;
+        for (int i = 0; i < 40; i++) { float k = (float(i) + j) / 40., hoch = 1. + k * .85; vec2 p = d.xz / (d.y + .12) * hoch * 1.25 + vec2(2.3, 1.1); float v = vorhang(p, t); vec3 c = mix(vec3(.16, 1., .50), vec3(.10, .75, .70), smoothstep(.10, .42, k)); c = mix(c, vec3(.55, .20, .95), smoothstep(.32, .75, k)); c = mix(c, vec3(.95, .18, .55), smoothstep(.75, 1., k) * .5); s += c * v * exp(-k * 2.3) * smoothstep(0., .035, k); }
+        float nord = .28 + .72 * smoothstep(-.35, .75, -d.z); gl_FragColor = vec4(s * .15 * nord * smoothstep(.02, .22, d.y) * (1. + uSturm * .8), 1.); }` });
+    this.szene.add(new T.Mesh(new T.PlaneGeometry(2, 2), this.am));
+    const kuppel = new T.Mesh(new T.SphereGeometry(1900, 64, 32), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { ...G, uBerge: { value: berge } }, vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); gl_Position = vec4(p.xy, 0., p.w); }', fragmentShader: `varying vec3 vD; uniform sampler2D uBerge; ${GLSL}
+      void main() { vec3 d = normalize(vD), c = himmel(d); vec3 st = vec3(0.);
+        for (int k = 0; k < 2; k++) { float s = k == 0 ? 95. : 210.; vec3 q = d * s, i = floor(q), h = hsh3(i + float(k) * 71.); vec3 f = fract(q) - .5 - (h - .5) * .7; float gross = pow(fract(h.x * 57.3), k == 0 ? 9. : 5.), r = length(f), tw = .7 + .3 * sin(uT * (1.5 + h.y * 4.) + h.z * 40.); st += mix(vec3(.72, .84, 1.), vec3(1., .86, .7), h.y) * smoothstep(.16 + gross * .12, .0, r) * step(k == 0 ? .86 : .78, h.z) * (.25 + gross * 2.6) * tw; }
+        c += st * smoothstep(.02, .3, d.y) * .85 * (1. - clamp(dot(aurora(d), vec3(.7)), 0., .7)) * uHell;
+        float m = dot(d, uMond), R = .99955; float scheibe = smoothstep(R - .00004, R + .00004, m); vec3 a = normalize(cross(uMond, vec3(0., 1., 0.))), b = cross(a, uMond); vec2 mp = vec2(dot(d, a), dot(d, b)) / .03; float fleck = .72 + .38 * fbm(mp * 2.6 + 3.); c = mix(c, vec3(1.5, 1.46, 1.34) * fleck, scheibe); c += vec3(.55, .62, .74) * (pow(max(m, 0.), 900.) * .16 + pow(max(m, 0.), 90.) * .035) * uHell;
+        float hoehe = d.y / .24; if (hoehe < 1. && hoehe > -.2) { vec4 bg = ohneNaht(uBerge, vec2(atan(d.z, d.x) * .15915494 * 3. + .1, clamp(hoehe * .8 + .2, 0.02, .98))); vec3 dunst = himmelWeich(normalize(vec3(d.x, .03, d.z))); vec3 bf = mix(vec3(dot(bg.rgb, vec3(.33))) * bg.rgb * (.5 + .5 * pow(max(m, 0.), 3.)) * vec3(.30, .36, .48) + aurora(normalize(vec3(d.x, .35, d.z))) * .12 * bg.g, dunst, .30 + .6 * smoothstep(.45, 0., hoehe)); c = mix(c, bf, bg.a * smoothstep(-.15, .05, hoehe)); }
+        gl_FragColor = vec4(c, 1.);
+      }` })); kuppel.frustumCulled = false; kuppel.renderOrder = -10; this.o.add(kuppel);
+  }
+  sturm(k: number) { this.am.uniforms.uSturm.value = k; }
+  zeichne(gl: T.WebGLRenderer, t: number) { if (t - this.alt < 0.045 && t >= this.alt) return; this.alt = t; const r = gl.getRenderTarget(); gl.setRenderTarget(this.rt); gl.render(this.szene, this.cam); gl.setRenderTarget(r); }
+}
