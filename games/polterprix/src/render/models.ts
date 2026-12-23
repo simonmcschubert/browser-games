@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { Geo, poly, star } from './geo.ts';
+import { Geo, lod, type Model, poly, star } from './geo.ts';
 
 /** All models face -z. Their feet stand on y = 0. */
 const INK = '#1a0b2e', CREAM = '#fff3dc', GOLD = '#ffc233', BRASS = '#d98e1f';
 type LegStyle = 'claw' | 'turned' | 'peg' | 'metal';
-export interface RideModel { body: THREE.BufferGeometry; leg: THREE.BufferGeometry; hips: [number, number, number][]; seat: [number, number, number]; spin?: { geo: THREE.BufferGeometry; p: [number, number, number]; axis: 'z' | 'x'; swing?: boolean }; color: string }
+export interface RideModel { body: Model; leg: Model; hips: [number, number, number][]; seat: [number, number, number]; spin?: { geo: Model; p: [number, number, number]; axis: 'z' | 'x'; swing?: boolean }; color: string }
 
 function leg(style: LegStyle, L: number, c: string, c2: string) {
   const g = new Geo();
@@ -102,13 +102,13 @@ const RIDE: Record<string, () => RideModel> = {
   },
 };
 
-export interface GhostModel { body: THREE.BufferGeometry; face: THREE.BufferGeometry; hat: THREE.BufferGeometry; scale: number }
+export interface GhostModel { body: Model; face: Model; hat: Model; scale: number }
 /** Sits with its hem at y = 0. The face is a separate piece so it can blink. */
 function ghost(id: string, c: string): GhostModel {
   const b = new Geo(), dark = new THREE.Color(c).multiplyScalar(0.72).getHexString();
-  const g = new THREE.LatheGeometry([[0.0, 1.28], [0.2, 1.25], [0.36, 1.12], [0.44, 0.9], [0.45, 0.62], [0.5, 0.35], [0.6, 0.12], [0.66, 0.0], [0.5, 0.03], [0, 0.1]].reverse().map(p => new THREE.Vector2(p[0], p[1])), 32), pos = g.attributes.position;
+  b.add(k => { const g = new THREE.LatheGeometry([[0.0, 1.28], [0.2, 1.25], [0.36, 1.12], [0.44, 0.9], [0.45, 0.62], [0.5, 0.35], [0.6, 0.12], [0.66, 0.0], [0.5, 0.03], [0, 0.1]].reverse().map(p => new THREE.Vector2(p[0], p[1])), [32, 21, 14][k]), pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), a = Math.atan2(z, x), k = 1 + Math.max(0, 0.5 - y) * 0.28 * Math.sin(a * 7); pos.setXYZ(i, x * k, y - Math.max(0, 0.2 - y) * 0.5 * (1 + Math.sin(a * 7)), z * k); }
-  g.computeVertexNormals(); b.add(g, { c });
+  g.computeVertexNormals(); return g; }, { c });
   for (const s of [-1, 1]) b.sph(0.16, { p: [s * 0.5, 0.62, -0.18], s: [1.25, 0.7, 0.8], r: [0, 0, s * -0.5], c }, 10).sph(0.12, { p: [s * 0.63, 0.55, -0.32], c }, 8);
   const f = new Geo();
   for (const s of [-1, 1]) f.sph(0.105, { p: [s * 0.15, 0.93, -0.38], s: [0.85, 1.35, 0.5], c: INK }, 10).sph(0.032, { p: [s * 0.15 + 0.03, 0.99, -0.43], c: '#ffffff', g: 1 }, 6);
@@ -133,7 +133,7 @@ const once = <T,>(k: string, f: () => T): T => { if (!memo.has(k)) memo.set(k, f
 export const rideModel = (id: string) => once('r' + id, RIDE[id]);
 export const ghostModel = (id: string, c: string) => once('g' + id, () => ghost(id, c));
 
-export const thing = (id: string): THREE.BufferGeometry => once('t' + id, () => {
+export const thing = (id: string): Model => once('t' + id, () => {
   const g = new Geo();
   switch (id) {
     // The surprise box: a present with a question mark on every side.
@@ -149,7 +149,7 @@ export const thing = (id: string): THREE.BufferGeometry => once('t' + id, () => 
     case 'comet': return g.lathe([[0, -2.0], [0.8, -1.75], [1.5, -1.0], [1.7, -0.1], [1.5, 1.1], [1.0, 2.6], [0.4, 4.4], [0, 5.6]], { r: [Math.PI / 2, 0, 0] }, 14).build(true);
     case 'flame': return g.lathe([[0, 0], [0.26, 0.1], [0.32, 0.4], [0.2, 0.9], [0.1, 1.3]], { r: [Math.PI / 2, 0, 0], c: '#ff4d2e', g: 1 }, 9).lathe([[0.15, 0.9], [0.19, 1.15], [0.12, 1.7], [0, 2.3]], { r: [Math.PI / 2, 0, 0], c: '#ffe14d', g: 1 }, 9).build(true);
     case 'frame': g.torus(2.0, 0.24, { s: [1, 1.18, 1], c: GOLD }, undefined, 30); for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; g.sph(i % 3 ? 0.2 : 0.34, { p: [Math.cos(a) * 2.1, Math.sin(a) * 2.46, 0], c: i % 3 ? BRASS : '#ff3d7f', g: i % 3 ? 0 : 0.5 }, 8); } return g.build();
-    case 'ghostie': { const m = ghost('', '#8df5ff'); return new Geo().add(m.body.clone(), { c: '#8df5ff', g: 0.25 }).add(m.face.clone(), { c: INK }).build(); }
+    case 'ghostie': { const m = ghost('', '#8df5ff'); return new Geo().add(k => lod(m.body, k), { c: '#8df5ff', g: 0.25 }).add(k => lod(m.face, k), { c: INK }).build(); }
     case 'pendulum': return g.cyl(0.12, 0.12, 13, { p: [0, 8, 0], c: BRASS }, 8).cyl(1.5, 1.5, 0.5, { p: [0, 1.7, 0], r: [Math.PI / 2, 0, 0], c: GOLD }, 28).cyl(1.15, 1.15, 0.56, { p: [0, 1.7, 0], r: [Math.PI / 2, 0, 0], c: '#e63946' }, 24).ext(star(8, 0.85, 0.35), 0.62, { p: [0, 1.7, 0], c: CREAM }).build();
     case 'roller-pea': return g.sph(1.5, { c: '#7ac74f' }, 22).torus(1.45, 0.06, { c: '#4f9b2f' }).torus(1.45, 0.06, { r: [0, Math.PI / 2, 0], c: '#4f9b2f' }).build();
     case 'roller-ball': for (let i = 0; i < 6; i++) g.add(new THREE.SphereGeometry(1.5, 6, 14, (i / 6) * 6.283, 1.05), { c: i % 2 ? '#ffffff' : ['#ff2e88', '#00d9ff', '#ffe14d'][i / 2] }); return g.build();

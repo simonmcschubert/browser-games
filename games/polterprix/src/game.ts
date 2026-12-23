@@ -29,22 +29,23 @@ const INTRO = 5.1, RUN_HZ = 12;
 export class Game {
   sound = sound; input = new Controls(); renderer: THREE.WebGLRenderer; printer: Printer; ui = document.getElementById('ui')!; screen: Screen | null = null; hud: Hud | null = null; race: Race | null = null; view: RaceView | null = null; state: State = 'menu';
   plan: Plan = { players: 2, mode: 'race', cls: 0, hexes: true, bots: true, last: 'manor' }; cup: Cup | null = null; trackId = 'manor'; note = ''; bot = false;
-  private last = 0; private acc = 0; private t = 0; private scale = 1; private frames: number[] = []; private fpsEl: HTMLElement | null = null; private fpsT = 0; private fade = 1; private fadeTo = 0; private after: (() => void) | null = null; private stage: Stage | null = null; private intro: HTMLElement | null = null; private feet = [0, 0]; private hits = [0, 0]; private rec: number[][] = [[], []]; private lost = false; private seed = (Date.now() % 1e6) | 0; private hold = 0; private wait = false; private toast = new Toast();
+  private last = 0; private acc = 0; private t = 0; private scale = 1; private frames: number[] = []; private fpsEl: HTMLElement | null = null; private fpsT = 0; private fade = 1; private fadeTo = 0; private after: (() => void) | null = null; private stage: Stage | null = null; private intro: HTMLElement | null = null; private feet = [0, 0]; private hits = [0, 0]; private rec: number[][] = [[], []]; private lost = false; private seed = (Date.now() % 1e6) | 0; private hold = 0; private spent = 0; private wait = false; private toast = new Toast();
 
   constructor(canvas: HTMLCanvasElement) {
-    load(); this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', depth: false, stencil: false }); this.renderer.autoClear = false; this.renderer.setClearColor(0x140a33, 1); this.printer = new Printer(this.renderer, 4);
+    load(); this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', depth: false, stencil: false }); this.renderer.autoClear = false; this.renderer.setClearColor(0x140a33, 1); this.printer = new Printer(this.renderer, 0);
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; if (this.state === 'race') this.pause(); }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; });
     addEventListener('resize', () => this.resize()); addEventListener('gamepaddisconnected', () => { if (this.state === 'race' && !this.bot) this.pause(); else if (this.state === 'intro') this.wait = true; }); const away = () => { if (this.bot) return; if (this.state === 'race') this.pause(); else if (this.state === 'intro') this.wait = true; }; addEventListener('blur', away); addEventListener('focus', () => (this.wait = false)); document.addEventListener('visibilitychange', () => sound.suspend(document.hidden));
     const ph = this.input.phones; ph.onMenu = (i, a) => { sound.start(); this.menu(a === 'pause' ? -1 : this.input.whose(i), a); };
     ph.onInput = (i, b) => { this.input.by[this.input.whose(i)] = 'phone'; if (b & CAST && this.state === 'intro') this.menu(this.input.whose(i), 'ok'); };
     // A phone that rings, locks or loses its connection must not cost its player the race.
     ph.onGone = i => { const p = this.input.whose(i); if (this.input.by[p] !== 'phone' || this.input.hasPhone(p)) return; away(); }; ph.onBack = () => { if (document.hasFocus()) this.wait = false; };
-    this.input.onMenu = (p, a) => this.menu(p, a); this.input.onAny = () => sound.start(); this.input.players = this.plan.players; this.applySettings(); this.resize();
+    this.input.onMenu = (p, a) => this.menu(p, a); this.input.onAny = () => sound.start(); this.input.players = this.plan.players; this.applySettings();
   }
   boot() { this.ui.append(this.toast.el); if (save.settings.controls === 'phones' && this.input.phones.known) void this.input.phones.open(); this.home(true); requestAnimationFrame(t => { this.last = t; this.frame(t); }); }
-  resize() { this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); this.renderer.setSize(innerWidth, innerHeight, false); }
+  /** The canvas has as many pixels as the picture inside. The browser enlarges it. */
+  resize() { this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2) * this.scale); this.renderer.setSize(innerWidth, innerHeight, false); }
   applySettings() {
-    const s = save.settings; Object.assign(sound.vol, { master: s.master, music: s.music, sfx: s.sfx }); sound.apply(); const dpr = Math.min(devicePixelRatio || 1, 2), cap = 1.5 / dpr; this.scale = s.quality === 'low' ? 0.6 : s.quality === 'medium' ? Math.min(1, 1 / dpr) : Math.min(1, cap); this.printer.setSamples(s.quality === 'low' ? 0 : 4); this.printer.mat.uniforms.uShift.value = s.motion === 'calm' ? 0.4 : 1;
+    const s = save.settings; Object.assign(sound.vol, { master: s.master, music: s.music, sfx: s.sfx }); sound.apply(); const dpr = Math.min(devicePixelRatio || 1, 2), cap = 1.5 / dpr; this.scale = s.quality === 'low' ? 0.6 : s.quality === 'medium' ? Math.min(1, 1 / dpr) : Math.min(1, cap); this.printer.setSamples(s.quality === 'high' ? 4 : 0); this.resize(); this.printer.mat.uniforms.uShift.value = s.motion === 'calm' ? 0.4 : 1;
     if (this.view) this.view.motion = s.motion === 'calm' ? 0.15 : 1; document.body.classList.toggle('calm', s.motion === 'calm'); if (this.hud && this.hud.split !== s.split) { this.hud.el.remove(); this.hud = new Hud(this.race!, s.split, this.input.by); this.ui.prepend(this.hud.el); } if (this.race) for (const r of this.race.racers) if (r.isHuman) r.e.assist = s.assist[r.e.human]; if (!s.fps) { this.fpsEl?.remove(); this.fpsEl = null; }
   }
   show(s: Screen | null) { this.input.capture = null; this.screen?.el.remove(); this.screen = s; if (s) this.ui.append(s.el); }
@@ -101,12 +102,12 @@ export class Game {
 
   // --- Loop
   private rect(i: number, n: number): [number, number, number, number] { const W = innerWidth, H = innerHeight; if (n === 1) return [0, 0, W, H]; return save.settings.split === 'side' ? [i * W / 2, 0, W / 2, H] : [0, i * H / 2, W, H / 2]; }
-  frame = (now: number) => { requestAnimationFrame(this.frame); const raw = Math.max(0, (now - this.last) / 1000); this.last = now; this.tick(Math.min(0.1, raw)); if (!this.lost) this.draw(); this.adapt(raw); };
-  /** Lowers or raises the inner resolution to keep 60 pictures per second. */
+  frame = (now: number) => { requestAnimationFrame(this.frame); const raw = Math.max(0, (now - this.last) / 1000); this.last = now; this.adapt(raw); this.tick(Math.min(0.1, raw)); if (!this.lost) this.draw(); };
+  /** Lowers or raises the inner resolution to keep 60 pictures per second. Resizing empties the canvas, so this comes before drawing. */
   private adapt(dt: number) {
-    if (dt > 0.5 || document.hidden) return; this.frames.push(dt); if (save.settings.fps && (this.fpsT += dt) > 0.5) { this.fpsT = 0; this.fpsEl ??= document.body.appendChild(h('div', { cls: 'fps' })); const f = this.frames.slice(-30), a = f.reduce((x, y) => x + y, 0) / f.length; this.fpsEl.textContent = `${Math.round(1 / a)} fps, ${Math.round(this.scale * 100)} %`; }
-    if (this.frames.length < 90) return; const s = [...this.frames].sort((a, b) => a - b), med = s[45], hi = s[75]; this.frames.length = 0; if (save.settings.quality !== 'auto' || (this.state !== 'race' && this.state !== 'intro')) return;
-    const top = Math.min(1, 1.5 / Math.min(devicePixelRatio || 1, 2)); if (med > 0.0205 || hi > 0.03) { this.scale = Math.max(0.45, this.scale - (med > 0.03 ? 0.2 : 0.1)); if (this.scale < 0.72) this.printer.setSamples(0); this.hold = 6; if (this.view) this.view.fx.density = this.scale < 0.6 ? 0.5 : 1; } else if (med < 0.0172 && this.scale < top && --this.hold <= 0) { this.scale = Math.min(top, this.scale + 0.05); this.hold = 4; }
+    if (dt > 0.5 || document.hidden) return; this.frames.push(dt); this.spent += dt; if (save.settings.fps && (this.fpsT += dt) > 0.5) { this.fpsT = 0; this.fpsEl ??= document.body.appendChild(h('div', { cls: 'fps' })); const f = this.frames.slice(-30), a = f.reduce((x, y) => x + y, 0) / f.length; this.fpsEl.textContent = `${Math.round(1 / a)} fps, ${Math.round(this.scale * 100)} %`; }
+    if (this.spent < 1 || this.frames.length < 12) return; this.spent = 0; const s = [...this.frames].sort((a, b) => a - b), med = s[s.length >> 1], hi = s[Math.floor(s.length * 0.83)]; this.frames.length = 0; if (save.settings.quality !== 'auto' || (this.state !== 'race' && this.state !== 'intro')) return;
+    const top = Math.min(1, 1.5 / Math.min(devicePixelRatio || 1, 2)); if (med > 0.0205 || hi > 0.03) { this.scale = Math.max(0.45, this.scale * clamp(Math.sqrt(0.0155 / med), 0.65, 0.92)); this.resize(); this.hold = 6; if (this.view) this.view.fx.density = this.scale < 0.6 ? 0.5 : 1; } else if (med < 0.0172 && this.scale < top && --this.hold <= 0) { this.scale = Math.min(top, this.scale + 0.05); this.resize(); this.hold = 4; }
   }
   /** What this phone shows right now. */
   private look = (slot: number): Omit<View, 'v'> => {
@@ -153,9 +154,9 @@ export class Game {
     persist(); this.leave(); sound.music('menu'); this.show(new Results(this));
   }
   draw() {
-    const P = this.printer; if (this.stage) { const n = this.state === 'podium' ? 1 : this.plan.players; P.mat.uniforms.uInk.value.set('#1a0b2e'); for (let i = 0; i < n; i++) { const [x, y, w, H] = n === 1 ? [0, 0, innerWidth, innerHeight] : [i * innerWidth / 2, 0, innerWidth / 2, innerHeight]; P.draw(this.stage.scene, this.stage.camera(i, n, w / H), x, y, w, H, this.scale, 0, this.fade); } return; }
+    const P = this.printer; if (this.stage) { const n = this.state === 'podium' ? 1 : this.plan.players; P.mat.uniforms.uInk.value.set('#1a0b2e'); for (let i = 0; i < n; i++) { const [x, y, w, H] = n === 1 ? [0, 0, innerWidth, innerHeight] : [i * innerWidth / 2, 0, innerWidth / 2, innerHeight]; P.draw(this.stage.scene, this.stage.camera(i, n, w / H), x, y, w, H, 0, this.fade); } return; }
     const V = this.view, R = this.race; if (!V || !R) return; P.mat.uniforms.uInk.value.set(PALETTES[this.trackId].ink); const live = this.state === 'race' || this.state === 'paused' || this.state === 'results', n = live ? V.cams.length : 1, hum = R.racers.filter(r => r.isHuman).sort((a, b) => a.e.human - b.e.human), dt = this.state === 'paused' ? 0 : Math.min(0.05, this.frames[this.frames.length - 1] ?? 0.016), al = clamp(this.acc / DT, 0, 1);
-    for (let i = 0; i < n; i++) { const [x, y, w, H] = this.rect(i, n), c = live ? V.chase(i, V.actors[hum[i].i], al, dt, w / H) : V.cinema(0, this.t, w / H, this.state === 'menu'); const back = V.clearLens(c.cam); P.draw(V.world.scene, c.cam, x, y, w, H, this.scale, live && V.motion > 0.5 ? c.speed : 0, Math.max(this.fade, c.cut * 0.8)); back(); }
+    for (let i = 0; i < n; i++) { const [x, y, w, H] = this.rect(i, n), c = live ? V.chase(i, V.actors[hum[i].i], al, dt, w / H) : V.cinema(0, this.t, w / H, this.state === 'menu'); V.look(i, P.pixels(H)); const back = V.clearLens(c.cam); P.draw(V.world.scene, c.cam, x, y, w, H, live && V.motion > 0.5 ? c.speed : 0, Math.max(this.fade, c.cut * 0.8)); back(); }
   }
 }
 

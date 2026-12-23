@@ -1,18 +1,24 @@
 import * as THREE from 'three';
 import { ink } from './ink.ts';
+import { lod } from './geo.ts';
 import { thing } from './models.ts';
 
 interface P { x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; max: number; size: number; grow: number; g: number; rot: number; vr: number; col: THREE.Color; shape: number }
 export interface Burst { n: number; col: string[]; size?: number; speed?: number; up?: number; life?: number; g?: number; shape?: 0 | 1 | 2; grow?: number; spread?: number; vel?: THREE.Vector3 }
-const SHAPES = ['puff', 'shard', 'note'];
+const SHAPES: [string, number][] = [['puff', 0], ['shard', 2], ['note', 1]]; // and their level of detail: they are small and many
 const o = new THREE.Object3D(), colors = new Map<string, THREE.Color>();
 const col = (c: string) => { let v = colors.get(c); if (!v) colors.set(c, (v = new THREE.Color(c))); return v; };
 
+/** Shows the first n copies and sends only those to the graphics card. */
+export function fill(m: THREE.InstancedMesh, n: number) {
+  m.count = n; m.visible = n > 0; if (!n) return;
+  for (const a of [m.instanceMatrix, m.instanceColor]) if (a) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }
+}
 /** Solid cut-out particles: they shrink instead of fading, like paper confetti. */
 export class Fx {
   list: P[] = []; meshes: THREE.InstancedMesh[]; density = 1;
   private max: number; constructor(scene: THREE.Scene, max = 420) { this.max = max;
-    this.meshes = SHAPES.map(s => { const m = new THREE.InstancedMesh(thing(s), ink({ glow: 0.75, line: 0.7, near: 4.6 }), max); m.setColorAt(0, new THREE.Color()); m.count = 0; m.frustumCulled = false; scene.add(m); return m; });
+    this.meshes = SHAPES.map(([s, k]) => { const m = new THREE.InstancedMesh(lod(thing(s), k), ink({ glow: 0.75, line: 0.7, near: 4.6 }), max); m.setColorAt(0, new THREE.Color()); m.count = 0; m.visible = false; m.frustumCulled = false; scene.add(m); return m; });
   }
   burst(at: THREE.Vector3, b: Burst) {
     const n = b.n * this.density, k = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0), sp = b.speed ?? 5, sr = b.spread ?? 0.3;
@@ -31,6 +37,6 @@ export class Fx {
       const m = this.meshes[p.shape], i = n[p.shape]++; m.setMatrixAt(i, o.matrix); m.setColorAt(i, p.col); this.list[w++] = p;
     }
     this.list.length = w;
-    this.meshes.forEach((m, i) => { m.count = n[i]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+    this.meshes.forEach((m, i) => { fill(m, n[i]); });
   }
 }

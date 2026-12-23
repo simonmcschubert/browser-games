@@ -27,7 +27,7 @@ const parts = {
   },
   async leaks(p, ok) {
     const r = await p.evaluate(async () => { const g = window.game, m = []; g.bot = true; for (let i = 0; i < 5; i++) { g.startTrack('freezer'); const f = g.after; g.after = null; g.fadeTo = 0; g.fade = 0; f(); g.t = 99; g.tick(0.001); g.step([{}, {}]); g.tick(0.016); g.renderer.setSize(200, 120, false); g.draw(); m.push([g.renderer.info.memory.geometries, g.renderer.info.memory.textures, g.renderer.info.programs.length]); await new Promise(r => setTimeout(r, 10)); } return m; });
-    ok(r[4][0] <= r[1][0] + 3 && r[4][1] <= r[1][1] + 1 && r[4][2] <= r[1][2] + 1, 'five races in a row use the same memory: ' + JSON.stringify(r));
+    ok(r[4][0] <= r[1][0] + 1 && r[4][1] <= r[1][1] + 1 && r[4][2] <= r[1][2] + 1, 'five races in a row use the same memory: ' + JSON.stringify(r));
     const ms = await p.evaluate(() => { const g = window.game; let t = 0; for (let i = 0; i < 240; i++) { const a = performance.now(); g.step([{}, {}]); g.view.update(0.5, 0.016); g.hud.update(0.016); g.view.chase(0, g.view.actors[7], 0.5, 0.016, 1); t += performance.now() - a; } return t / 240; }); ok(ms < 4, `game logic takes ${ms.toFixed(2)} ms per picture`);
   },
   // One check for every bug found in review, so none of them comes back.

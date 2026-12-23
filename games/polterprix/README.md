@@ -22,6 +22,10 @@ The furniture gallops on its own and has no brake. **Settings** has classic cont
 
 - [sim/](src/sim) holds the rules without any graphics: tracks, racing, computer drivers. It runs at 60 steps per second.
 - [render/](src/render) builds all models and rooms from code with three.js and prints them in ink. No picture files are loaded.
+  - Every model exists in three levels of detail ([geo.ts](src/render/geo.ts)). Before each view is drawn, [crowd.ts](src/render/crowd.ts) leaves out what it can't see and picks the level by size on screen. Copies of a model belong in a `Crowd`, single things go through `World.solid`.
+  - A racer is one mesh and one draw. Its groups only hold the pose.
+  - Materials without `near`, `alpha` or `cut` contain no `discard`, so hidden pixels cost nothing. Draw order (`renderOrder`): near things, road, far things, ground, sky.
+  - The print pass draws the ink lines from depth and normals, and a last pass smooths them. Only the picture quality "high" uses multisampling, which costs much more.
 - [audio/](src/audio) plays music and effects from code. [ui/](src/ui) has the menus, the race display and the messages for new achievements.
 - [game.ts](src/game.ts) connects the parts and lowers the resolution when pictures take too long.
 
