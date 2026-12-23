@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { availableParallelism } from 'node:os';
 import { chromium } from 'playwright';
 let url = process.argv[2], server, bad = 0;
 if (!url) {
@@ -15,7 +16,10 @@ if (!url) {
 const games = JSON.parse(readFileSync('games.json', 'utf8')).filter(g => !g.hidden);
 const ok = (part, good, what) => { console.log(`${good ? 'ok  ' : 'FAIL'} ${part}: ${what}`); if (!good) bad++; };
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-async function open(part, path, work) {
+// Without a graphics card a game needs about two processors. More games at once only run into time limits.
+let free = Math.max(1, Math.floor(availableParallelism() / 2)); const queue = [];
+async function open(...part) { if (free > 0) free--; else await new Promise(r => queue.push(r)); await play(...part); const next = queue.shift(); if (next) next(); else free++; }
+async function play(part, path, work) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 760 } }), page = await context.newPage(), errors = []; let bytes = 0;
   page.on('console', m => m.type() === 'error' && errors.push(m.text())); page.on('pageerror', e => errors.push(e.message));
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });

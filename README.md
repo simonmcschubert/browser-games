@@ -53,6 +53,4 @@ Pictures are stored ready for the web (AVIF, or WebP where it is smaller). The l
 2. Add `home/art/<id>.avif` and `home/art/<id>-logo.avif` or `.svg`, and a color block for the id in [style.css](home/style.css).
 3. Add a check to [test/site.mjs](test/site.mjs).
 
-`"hidden": true` in `games.json` publishes a game without showing it on the home page.
-
 Quitting a game opens `../`. All games share one browser storage, so each game's keys need their own prefix.
