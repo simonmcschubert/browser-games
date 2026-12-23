@@ -93,7 +93,12 @@ All six places are playable, about five minutes each. Each leads straight into t
 
 ```sh
 node games/unterm-schnee/tools/bilder.mjs /tmp/pictures [filter] [width]     # still pictures of the scenes in tools/bilder.json
+node games/unterm-schnee/tools/shader.mjs                                 # flag unsafe GLSL powers
+HDR=1 node games/unterm-schnee/tools/bilder.mjs /tmp/hdr . 240              # fail on NaN, infinity or negative scene pixels before bloom
+MESSEN=5 node games/unterm-schnee/tools/bilder.mjs /tmp/perf 'h3b|2-gehen' 480  # median warm frame, all passes, one scene at a time
 node games/unterm-schnee/tools/roh.mjs /tmp/raw                              # takes over raw pictures, models and sounds
 node games/unterm-schnee/tools/irren.mjs /tmp/stray 20                       # place 2 with 1, 3 and 8 people who wander off: 20 games by the real rules, 4 seconds each
 node games/unterm-schnee/tools/spielen.mjs http://localhost:8787 /tmp/play 3 4  # plays everything with 3 simulated phones at 4x speed; ORT=4 starts at the dreams
 ```
+
+HDR and MESSEN seed the random numbers for comparisons. HDR counts affected RGB pixels in the resolved half-float scene, with mirrors capped at the test picture size. MESSEN uses the regular mirrors and reports draw calls, triangles, allocated textures and milliseconds. Compare the same camera and width on an equally busy machine. Software times do not predict the TV frame rate.
