@@ -30,7 +30,7 @@ export interface Ort {
   stueck?(p: Person): Stueck | { z: [number, number] } | null; vom?(p: Person, m: VomHandy): void;
 }
 export interface OrtKlasse { new (w: Welt, m: Record<string, T.Object3D>): Ort; bilder: string[]; modelle: string[] }
-const IMMER = ['mantel', 'mantel-normal', 'rinde', 'schnee-normal', 'schnee-hoehe'];
+const IMMER = ['1-strick', 'mantel', 'mantel-normal', 'rinde', 'schnee-normal', 'schnee-hoehe'];
 /** What all places share: travellers, lanterns, sparks, snow, camera, picture. */
 export class Welt {
   gl: T.WebGLRenderer; cam = new T.PerspectiveCamera(42, 16 / 9, 0.1, 3000); ort!: Ort; t = 20; phase: Phase = 'lobby'; phaseT = 0; nr = 0; ruhe = 0; leute = new Map<string, Person>(); on: (e: Ereignis, a?: number, wer?: Person | null, x?: number) => void = () => {};
@@ -102,7 +102,7 @@ export class Welt {
   private laufe(dt: number) {
     const w = this.wach(), alle = [...this.leute.values()], o = this.ort, y = o.y.bind(o); if (w.length) { let x = 0, z = 0; for (const p of w) { x += p.x; z += p.z; } x /= w.length; z /= w.length; let r = 0; for (const p of w) r = Math.max(r, Math.hypot(p.x - x, p.z - z)); const k = 1 - Math.exp(-dt * 1.7); this.mitte.x += (x - this.mitte.x) * k; this.mitte.z += (z - this.mitte.z) * k; this.weit += (r - this.weit) * k; } this.mitte.y += (y(this.mitte.x, this.mitte.z) - this.mitte.y) * Math.min(1, dt * 3);
     const cs = Math.cos(this.gier), sn = Math.sin(this.gier), frei = o.frei();
-    for (const p of alle) { const l = Math.hypot(p.ix, p.iz); p.still = l > 0.12 ? 0 : p.still + dt; const m = l > 1 ? 1 / l : 1, jx = frei && l > 0.12 ? p.ix * m : 0, jz = frei && l > 0.12 ? p.iz * m : 0, wx = jx * cs - jz * sn, wz = jx * sn + jz * cs, k = 1 - Math.exp(-dt * 6); p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k; const ax = p.x, az = p.z; gehe(p, p.vx, p.vz, dt, o.hart, this.mitte, p.da ? 17 : 6); for (const q of alle) if (q !== p) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d < 0.95 && d > 0.001) { p.x += (dx / d) * (0.95 - d) * 0.5; p.z += (dz / d) * (0.95 - d) * 0.5; } } o.begrenze?.(p); const e = Math.max(dt, 0.001); let gx = (p.x - ax) / e, gz = (p.z - az) / e; const g = Math.hypot(gx, gz); if (g > TEMPO * 1.4) { gx *= (TEMPO * 1.4) / g; gz *= (TEMPO * 1.4) / g; } p.w.schritt(dt, p.x, y(p.x, p.z), p.z, gx, gz); }
+    for (const p of alle) { const l = Math.hypot(p.ix, p.iz); p.still = l > 0.12 ? 0 : p.still + dt; const m = l > 1 ? 1 / l : 1, jx = frei && l > 0.12 ? p.ix * m : 0, jz = frei && l > 0.12 ? p.iz * m : 0, wx = jx * cs - jz * sn, wz = jx * sn + jz * cs, k = 1 - Math.exp(-dt * 6); p.vx += (wx - p.vx) * k; p.vz += (wz - p.vz) * k; const ax = p.x, az = p.z; gehe(p, p.vx, p.vz, dt, o.hart, this.mitte, p.da ? 17 : 6); for (const q of alle) if (q !== p) { const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz); if (d < 0.95 && d > 0.001) { p.x += (dx / d) * (0.95 - d) * 0.5; p.z += (dz / d) * (0.95 - d) * 0.5; } } o.begrenze?.(p); const e = Math.max(dt, 0.001); let gx = (p.x - ax) / e, gz = (p.z - az) / e; const g = Math.hypot(gx, gz); if (g > TEMPO * 1.4) { gx *= (TEMPO * 1.4) / g; gz *= (TEMPO * 1.4) / g; } p.w.schritt(dt, p.x, y(p.x, p.z), p.z, gx, gz, y); }
     if (frei) this.ruhe += dt; if (this.phase === 'lobby') for (const p of alle) p.w.dreh = Math.PI + Math.sin(p.nr * 2.1) * 0.25;
   }
   /** Moves the camera softly to where the place wants it. */
