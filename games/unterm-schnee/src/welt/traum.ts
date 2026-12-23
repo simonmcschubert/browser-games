@@ -80,7 +80,7 @@ export class Traum implements Ort {
   }
   ring(x: number, z: number, c: T.Color, k = 1) { const i = this.ri++ % RINGE; this.ringe.value[i].set(x, z, G.uT.value, k); this.ringF.value[i].copy(c); }
 
-  start() { this.w.gl.setClearColor('#3a1c33'); this.w.mitte.set(0, 0, 84); G.uZug.value = 0; G.uTraum.value = 1; G.uAurK.value = 0; G.uWarm.value = 0; G.uFrei.value.w = 0; G.uKarte.value = null; }
+  start() { this.w.gl.setClearColor('#3a1c33'); this.w.mitte.set(0, 0, 84); G.uZug.value = 0; G.uOrt.value = 4; G.uAurK.value = 0; G.uWarm.value = 0; G.uFrei.value.w = 0; G.uKarte.value = null; }
   platz(nr: number) { const a = [0, -1.5, 1.4, -2.8, 2.7, -0.8, 0.7, 2][nr], b = [0, 0.5, 0.2, 1, 0.9, -1.6, -1.8, -1.2][nr]; return this.w.phaseT < 5 || this.w.phase === 'lobby' ? { x: a, z: 84 + b } : { x: this.w.mitte.x + a, z: this.w.mitte.z + b }; }
   y(x: number, z: number) { return this.flug >= 0 ? Math.max(0, this.rueckenY(x, z)) : 0; }
   frei() { return this.w.phase !== 'lobby' && this.w.phase !== 'ende'; }
@@ -95,7 +95,7 @@ export class Traum implements Ort {
   walZurueck(wer: Person | null) { const q = this.wale[2]; if (q.z !== 'handy') return; const M = this.w.mitte, g = this.w.gier; q.z = 'fliegt'; q.t = 0; q.wer = wer; q.w.farbe.value.copy(TUERKIS).lerp(wer?.farbe ?? GOLD, 0.45); q.w.feuer.value = 1; q.w.front.value = 1.3; q.w.o.visible = true; q.w.o.position.set(M.x - Math.cos(g) * 38 + Math.sin(g) * 22, 7, M.z - Math.sin(g) * 38 - Math.cos(g) * 22); q.w.v.set(Math.cos(g), 0.12, Math.sin(g)).multiplyScalar(9); q.w.o.lookAt(q.w.o.position.clone().add(q.w.v)); this.w.on('walKommt'); this.w.ruhe = 0; }
 
   schritt(dt: number, wach: Person[]) {
-    const w = this.w, M = w.mitte; G.uTraum.value = 1; G.uAurK.value = 0; G.uZug.value = 0; if (w.phase === 'lobby') { this.wale.forEach((q) => q.w.schritt(dt)); return; }
+    const w = this.w, M = w.mitte; G.uOrt.value = 4; G.uAurK.value = 0; G.uZug.value = 0; if (w.phase === 'lobby') { this.wale.forEach((q) => q.w.schritt(dt)); return; }
     this.wale.forEach((q, i) => {
       const o = q.w.o.position, v = q.w.v; q.t += dt; let bank = 0;
       if (q.z === 'schlaeft') { o.y = 8.05 + Math.sin(w.t * 0.45 + i) * 0.3; const L = PLAETZE[i], nah = wach.map((p) => ({ p, d: Math.hypot(p.x - L.x, p.z - L.z) })).sort((a, b) => a.d - b.d)[0]; if (nah && nah.d < 26 && w.t - q.ruf > 11) { q.ruf = w.t; w.on('walSchlaf', i, null, o.x); }
