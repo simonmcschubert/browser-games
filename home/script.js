@@ -29,7 +29,13 @@ function go(i) {
 
 // Cards that pass by on the way are not selected.
 row.addEventListener('scroll', () => { if (!moving) mark(nearest()); });
-for (const how of ['wheel', 'touchstart']) row.addEventListener(how, stop, { passive: true });
+row.addEventListener('touchstart', stop, { passive: true });
+row.addEventListener('wheel', e => {
+  if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return stop(); // Sideways, the browser scrolls the row.
+  const next = now + Math.sign(e.deltaY);
+  // An ordinary mouse wheel moves one card, unless it zooms or the page itself has to scroll.
+  if (!moving && !e.ctrlKey && games[next] && document.documentElement.scrollHeight <= innerHeight) go(next);
+}, { passive: true });
 games.forEach((game, i) => {
   // A click on a card at the side brings it to the middle. Clicks without a pointer, such as from a screen reader, open it.
   game.addEventListener('click', e => { if (i !== now && e.detail && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); go(i); } });

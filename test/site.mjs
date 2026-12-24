@@ -41,10 +41,10 @@ await Promise.all([
     for (let i = 0; i < games.length; i++) { await page.keyboard.press('ArrowRight'); ids.push(await chosen()); await middle(ids[i]); }
     ok(ids.join() === [...games.slice(1), games[0]].map(g => g.id).join(), 'arrow keys choose: ' + ids);
     await page.waitForTimeout(400); const side = games[1].id; await page.locator('#' + side).click({ position: { x: 30, y: 200 } }); await middle(side); ok(page.url() === url && await chosen() === side, 'a click at the side selects');
-    await page.waitForTimeout(400); await page.evaluate(() => { document.querySelector('main').scrollLeft = 1e5; }); await page.waitForSelector(`#${games.at(-1).id}[aria-current]`); await middle(games.at(-1).id); ok(await chosen() === games.at(-1).id, 'scrolling selects');
+    await page.waitForTimeout(400); await page.evaluate(() => { document.querySelector('main').scrollLeft = 1e5; }); await page.waitForSelector(`#${games.at(-1).id}[aria-current]`); await middle(games.at(-1).id); ok(await chosen() === games.at(-1).id, 'scrolling selects'); await page.waitForTimeout(400); await page.mouse.move(640, 380); await page.mouse.wheel(0, -100); await middle(games.at(-2).id); ok(await chosen() === games.at(-2).id, 'the mouse wheel selects');
     await page.evaluate(() => Promise.all([...document.images].map(i => i.decode()))); ok(true, 'all pictures load');
     await page.setViewportSize({ width: 390, height: 780 }); ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a phone');
-    await page.setViewportSize({ width: 1280, height: 760 }); await middle('thornkeep'); await page.locator('#thornkeep').hover(); await page.waitForTimeout(1500); await page.locator('#thornkeep').click();
+    await page.setViewportSize({ width: 1280, height: 760 }); await page.keyboard.press('ArrowRight'); await middle('thornkeep'); await page.locator('#thornkeep').hover(); await page.waitForTimeout(1500); await page.locator('#thornkeep').click();
     await page.waitForSelector('html[data-ready=yes]'); ok(page.url() === url + 'thornkeep/', 'a click on the selected game opens it');
     await page.goto(url); await page.keyboard.press('ArrowRight'); await middle(games[1].id); await page.waitForTimeout(400); await page.evaluate(() => { document.querySelector('main').scrollLeft = 1e5; }); await page.waitForSelector(`#${games.at(-1).id}[aria-current]`); await page.keyboard.press('Enter'); await page.waitForURL(url + games.at(-1).id + '/'); ok(true, 'Enter opens the selected game');
   }),
