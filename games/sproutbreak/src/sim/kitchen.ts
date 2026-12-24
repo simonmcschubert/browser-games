@@ -26,11 +26,15 @@ export const heats = (t: SpotType): t is Heat => t === 'pot' || t === 'pan' || t
 /** Alive food runs away. Gingerbread wakes up a second time after baking. */
 export const alive = (i: Item) => i.kind === 'food' && (i.stage === 'raw' || (i.food === 'dough' && i.stage === 'done'));
 
+/** Whether the spoon of a cook reaches this. */
+export const inFront = (c: Cook, o: { x: number; z: number }) => { const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); return d < 0.6 || (d < T.whackR && (dx * c.fx + dz * c.fz) / d > 0.1); };
+
 /** One round in one kitchen. Everything here follows from the seed and the inputs. */
 export class Kitchen {
   level: Level; n: number; w: number; h: number; rng: Rng; time = 0; left: number; score = 0; served = 0; missed = 0; lastGuest = 0; streak = 0; over = false;
   tiles: string[][]; spots: Spot[] = []; grid: (Spot | null)[][]; items: Item[] = []; cooks: Cook[] = []; orders: Order[] = []; events: Ev[] = []; puddles: { x: number; z: number; r: number; t: number }[] = [];
   /** Height of the gravy, 0 to 1. */ tide = 0; /** How far the house leans. */ lean = { x: 0, z: 0 }; leanTo = { x: 0, z: 0 }; peck: { x: number; z: number; t: number } | null = null; gravyWarn = false; dishes: Dish[];
+  /** The first dinner, without clock, trouble or rush: what the guests still order. Null in a real round. */ lesson: string[] | null = null;
   private ids = 1; private nextOrder = 0.6; private nextTrouble = 20; private phase = 0; private gooseWait = 16; private burst = 13; private swap: [Spot, Spot] | null = null; private guest = 0;
 
   constructor(level: Level, cooks: number, seed = 1) {
@@ -58,9 +62,11 @@ export class Kitchen {
     if (!this.solid(Math.round(x), Math.round(z))) return { x, z }; let best = { x: this.cooks[0].x, z: this.cooks[0].z }, d = 1e9;
     for (let r = 0; r < this.h; r++) for (let c = 0; c < this.w; c++) if (!this.solid(c, r)) { const q = Math.hypot(c - x, r - z); if (q < d) { d = q; best = { x: clamp(x, c - 0.3, c + 0.3), z: clamp(z, r - 0.3, r + 0.3) }; } } return best;
   }
-  /** Whether a food may join a plate: some dish of this kitchen must still be possible. */
-  fits(p: Item, i: Item) { return i.kind === 'food' && i.stage === ready(i.food) && !p.parts.includes(i.food) && this.dishes.some(d => [...p.parts, i.food].every(f => d.parts.includes(f))); }
-  private plate(p: Item, i: Item) { p.parts.push(i.food); this.gone(i); this.say('plate', p.x, p.z, { food: i.food }); }
+  /** Whether a food, or what lies on another plate, may join a plate: some dish of this kitchen must still be possible. */
+  fits(p: Item, i: Item) { const add = i.kind === 'plate' ? i.parts : i.stage === ready(i.food) ? [i.food] : []; return add.length > 0 && !add.some(f => p.parts.includes(f)) && this.dishes.some(d => [...p.parts, ...add].every(f => d.parts.includes(f))); }
+  private plate(p: Item, i: Item) { p.parts.push(...(i.kind === 'plate' ? i.parts : [i.food])); this.gone(i); this.say('plate', p.x, p.z, { food: i.food }); }
+  /** Ready food goes straight onto a fresh plate from the pile. */
+  dishUp(s: Spot, i: Item) { return s.type === 'plates' && i.kind === 'food' && !s.fire && !s.hop && this.fits({ ...i, parts: [] }, i); }
   /** Whether a spot has a use for this thing, apart from just storing it. */
   wants(s: Spot, i: Item): boolean {
     if (s.fire || s.hop) return false; if (s.type === 'bin') return i.kind === 'food' || i.parts.length > 0; if (s.type === 'plates') return i.kind === 'plate' && !i.parts.length;
@@ -85,9 +91,16 @@ export class Kitchen {
 
   // --- One step
   step(inputs: Input[]) {
-    if (this.over) return; const dt = T.dt; this.time += dt; this.left -= dt; if (this.left <= 0) { this.left = 0; this.over = true; this.say('end', this.w / 2, this.h / 2); return; }
-    this.order(dt); this.trouble(dt); this.cooks.forEach((c, i) => this.cook(c, inputs[i] ?? REST, dt)); this.push(); for (const s of this.spots) this.spot(s, dt); for (const i of this.items) this.thing(i, dt);
+    if (this.over) return; const dt = T.dt; this.time += dt; if (!this.lesson) this.left -= dt; if (this.left <= 0) { this.left = 0; this.over = true; this.say('end', this.w / 2, this.h / 2); return; }
+    if (this.lesson) this.teach(this.lesson); else { this.order(dt); this.trouble(dt); } this.cooks.forEach((c, i) => this.cook(c, inputs[i] ?? REST, dt)); this.push(); for (const s of this.spots) this.spot(s, dt); for (const i of this.items) this.thing(i, dt);
     if (this.items.some(i => i.at === 'gone')) this.items = this.items.filter(i => i.at !== 'gone'); this.puddles = this.puddles.filter(p => (p.t -= dt) > 0);
+  }
+  /** Starts the first dinner with these dishes. */
+  learn(dishes = ['confetti', 'bathers']) { this.lesson = [...dishes]; this.teach(this.lesson); }
+  /** One dish after the other. Everybody gets their own as long as there are stoves. */
+  private teach(next: string[]) {
+    if (this.orders.length || this.over) return; const id = next.shift(); if (!id) { this.over = true; this.say('learned', this.w / 2, this.h / 2); return; }
+    const dish = DISHES[id], stoves = dish.parts.map(f => FOODS[f].heat).filter(Boolean).map(t => this.spots.filter(s => s.type === t).length); for (let i = 0; i < Math.min(this.n, ...stoves); i++) this.orders.push({ id: this.ids++, dish, guest: this.guest++ % 6, left: 60, total: 60 }); this.say('order', this.w / 2, 0, { text: dish.name });
   }
   private order(dt: number) {
     for (const o of this.orders) o.left -= dt; const late = this.orders.filter(o => o.left <= 0); for (const o of late) { this.orders.splice(this.orders.indexOf(o), 1); this.missed++; this.streak = 0; this.score = Math.max(0, this.score - 8); this.say('miss', this.w / 2, 0, { text: o.dish.name, n: -8 }); }
@@ -104,7 +117,7 @@ export class Kitchen {
     if (c.dash > 0) { c.vx = c.fx * T.dash * (gravy ? 0.5 : 1); c.vz = c.fz * T.dash * (gravy ? 0.5 : 1); this.hit(c); }
     else { const v = T.speed * (gravy ? 0.45 : 1), k = 1 - Math.exp(-(slick ? 1.9 : 16) * dt); c.vx += (ix * v - c.vx) * k; c.vz += (iz * v - c.vz) * k; }
     c.x += (c.vx + this.lean.x * 1.5 + (gravy ? 1.5 : 0)) * dt; c.z += (c.vz + this.lean.z * 1.5) * dt; this.collide(c, T.cookR);
-    if (c.hold) { const i = c.hold; i.x = c.x + c.fx * 0.45; i.z = c.z + c.fz * 0.45; if (alive(i)) { i.calm += dt; if (i.calm > FOODS[i.food].grip) { c.hold = null; const a = this.rng.to(0, 6.28); this.toFloor(i, c.x + c.fx * 0.5, c.z + c.fz * 0.5, Math.cos(a) * 4, Math.sin(a) * 4); this.say('escape', i.x, i.z, { food: i.food, cook: c.i }); } } }
+    if (c.hold) { const i = c.hold; i.x = c.x + c.fx * 0.45; i.z = c.z + c.fz * 0.45; if (alive(i) && !this.lesson) { i.calm += dt; if (i.calm > FOODS[i.food].grip) { c.hold = null; const a = this.rng.to(0, 6.28); this.toFloor(i, c.x + c.fx * 0.5, c.z + c.fz * 0.5, Math.cos(a) * 4, Math.sin(a) * 4); this.say('escape', i.x, i.z, { food: i.food, cook: c.i }); } } }
     this.aim(c); if (c.stun > 0) return; if (q.a) this.grab(c); if (q.b) this.whack(c); this.aim(c);
     const s = c.work; if (!s) return; if (s.hop || Math.hypot(s.x - c.x, s.z - c.z) > 1.7) { c.work = null; return; }
     if (s.fire) { s.douse += dt; if (s.douse >= T.douse) { s.fire = s.douse = 0; if (s.item) s.item.stage = 'burnt'; this.say('out', s.x, s.z); c.work = null; } return; }
@@ -137,6 +150,7 @@ export class Kitchen {
     }
     const i = c.hold;
     if (f && i.kind === 'plate' && this.fits(i, f)) return this.plate(i, f); if (f && f.kind === 'plate' && this.fits(f, i)) { c.hold = null; return this.plate(f, i); }
+    if (s && this.dishUp(s, i)) { const p = this.make('plate'); p.x = i.x; p.z = i.z; c.hold = null; this.plate(p, i); return this.toHand(c, p); }
     if (s) { const stay = i.kind === 'plate' && s.type !== 'hatch' && s.type !== 'counter' && s.type !== 'plates', wants = this.wants(s, i); if (this.put(s, i, c)) { c.hold = null; return; } if (wants && (stay || i.kind === 'plate')) return; return this.say(s.type === 'hatch' && i.kind === 'plate' && i.parts.length ? 'wrong' : 'no', s.x, s.z, { cook: c.i }); }
     c.hold = null; this.toFloor(i, c.x + c.fx * 0.6, c.z + c.fz * 0.6); this.say('put', i.x, i.z);
   }
@@ -144,13 +158,12 @@ export class Kitchen {
   private whack(c: Cook) {
     const i = c.hold;
     if (i?.kind === 'food') { c.hold = null; i.at = 'air'; i.by = c.i; i.calm = -1; i.x = c.x + c.fx * 0.4; i.z = c.z + c.fz * 0.4; i.y = 1; i.vy = 3.2; i.vx = c.fx * T.throwV; i.vz = c.fz * T.throwV; c.swing = 0.25; return this.say('throw', c.x, c.z, { food: i.food }); }
-    if (!i && c.spot?.fire) { c.work = c.spot; return; } const prey = !i && this.items.some(q => q.at === 'floor' && alive(q) && q.stun <= 0 && q.mode !== 'under' && this.inFront(c, q)), s = c.spot; if (!i && !prey && s && !s.hop && s.type === 'board' && s.item?.stage === 'raw') { c.work = s; return; }
+    if (!i && c.spot?.fire) { c.work = c.spot; return; } const prey = !i && this.items.some(q => q.at === 'floor' && alive(q) && q.stun <= 0 && q.mode !== 'under' && inFront(c, q)), s = c.spot; if (!i && !prey && s && !s.hop && s.type === 'board' && s.item?.stage === 'raw') { c.work = s; return; }
     if (c.wait > 0) return; c.wait = T.dashWait; c.dash = T.dashTime; if (!i) { c.swing = 0.3; c.whacks++; } this.say('swing', c.x, c.z, { cook: c.i }); this.hit(c);
   }
-  private inFront(c: Cook, o: { x: number; z: number }) { const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); return d < 0.6 || (d < T.whackR && (dx * c.fx + dz * c.fz) / d > 0.1); }
   private hit(c: Cook) {
-    if (!c.hold) for (const i of this.items) { if (i.at !== 'floor' || !alive(i) || i.stun > T.stun - 0.4 || i.mode === 'under' || !this.inFront(c, i)) continue; i.stun = T.stun; i.mode = 'idle'; i.vx = c.fx * 3; i.vz = c.fz * 3; this.say('whack', i.x, i.z, { food: i.food, cook: c.i }); if (i.loot) { const l = i.loot; i.loot = null; this.toFloor(l, i.x - c.fx * 0.3, i.z - c.fz * 0.3, -c.fx, -c.fz); } }
-    for (const o of this.cooks) if (o !== c && Math.hypot(o.x - c.x, o.z - c.z) < 0.85 && this.inFront(c, o) && Math.hypot(o.vx, o.vz) < 6) { o.vx += c.fx * 7; o.vz += c.fz * 7; this.say('bump', o.x, o.z, { cook: o.i }); }
+    if (!c.hold) for (const i of this.items) { if (i.at !== 'floor' || !alive(i) || i.stun > T.stun - 0.4 || i.mode === 'under' || !inFront(c, i)) continue; i.stun = T.stun; i.mode = 'idle'; i.vx = c.fx * 3; i.vz = c.fz * 3; this.say('whack', i.x, i.z, { food: i.food, cook: c.i }); if (i.loot) { const l = i.loot; i.loot = null; this.toFloor(l, i.x - c.fx * 0.3, i.z - c.fz * 0.3, -c.fx, -c.fz); } }
+    for (const o of this.cooks) if (o !== c && Math.hypot(o.x - c.x, o.z - c.z) < 0.85 && inFront(c, o) && Math.hypot(o.vx, o.vz) < 6) { o.vx += c.fx * 7; o.vz += c.fz * 7; this.say('bump', o.x, o.z, { cook: o.i }); }
   }
   private drop(c: Cook) { const i = c.hold; if (!i) return; c.hold = null; c.drops++; this.toFloor(i, c.x + c.fx * 0.5, c.z + c.fz * 0.5, this.rng.to(-2, 2), this.rng.to(-2, 2)); }
 
@@ -160,9 +173,9 @@ export class Kitchen {
     if (!i) return; i.x = s.x; i.z = s.z;
     if (heats(s.type)) {
       if (i.stage === 'cut' || i.stage === 'raw') { s.heat += dt; if (s.heat >= FOODS[i.food].cook) { i.stage = 'done'; s.over = 0; this.say('done', s.x, s.z, { food: i.food }); } }
-      else if (i.stage === 'done') { const old = s.over; s.over += dt; if (s.over > T.burn * 0.55 && Math.floor(s.over * 2) !== Math.floor(old * 2)) this.say('beep', s.x, s.z); if (s.over > T.burn) { i.stage = 'burnt'; s.fire = 0.01; this.say('fire', s.x, s.z); } } return;
+      else if (i.stage === 'done' && !this.lesson) { const old = s.over; s.over += dt; if (s.over > T.burn * 0.55 && Math.floor(s.over * 2) !== Math.floor(old * 2)) this.say('beep', s.x, s.z); if (s.over > T.burn) { i.stage = 'burnt'; s.fire = 0.01; this.say('fire', s.x, s.z); } } return;
     }
-    if (!alive(i)) return; i.calm += dt; const wait = s.type === 'board' ? T.boardWait : T.counterWait; if (i.calm <= wait) return;
+    if (!alive(i) || this.lesson) return; i.calm += dt; const wait = s.type === 'board' ? T.boardWait : T.counterWait; if (i.calm <= wait) return;
     s.item = null; const p = this.free(s.x, s.z); this.toFloor(i, p.x, p.z, (p.x - s.x) * 3, (p.z - s.z) * 3); this.say('escape', i.x, i.z, { food: i.food });
   }
 
@@ -170,7 +183,7 @@ export class Kitchen {
   private near(i: { x: number; z: number }) { let best = this.cooks[0], d = 1e9; for (const c of this.cooks) { const q = Math.hypot(c.x - i.x, c.z - i.z); if (q < d) { d = q; best = c; } } return { c: best, d }; }
   private thing(i: Item, dt: number) {
     if (i.at === 'air') return this.fly(i, dt); if (i.at !== 'floor') return; const wet = this.wet(i.x, i.z), gravy = this.flooded(i.x, i.z), drag = Math.exp(-(wet || gravy ? 1.2 : 5) * dt);
-    if (!alive(i) || i.stun > 0 || (i.wait > 0 && i.mode === 'idle')) { i.stun = Math.max(0, i.stun - dt); i.wait -= dt; i.vx *= drag; i.vz *= drag; } else this.live(i, dt);
+    if (!alive(i) || this.lesson || i.stun > 0 || (i.wait > 0 && i.mode === 'idle')) { i.stun = Math.max(0, i.stun - dt); i.wait -= dt; i.vx *= drag; i.vz *= drag; } else this.live(i, dt);
     if (i.mode !== 'under') { i.x += (i.vx + this.lean.x * (alive(i) ? 1.5 : 2.6) + (gravy ? 1.5 : 0)) * dt; i.z += (i.vz + this.lean.z * (alive(i) ? 1.5 : 2.6)) * dt; if (this.collide(i, 0.26) && alive(i) && i.stun <= 0) this.turn(i); }
     if (i.loot) { i.loot.x = i.x; i.loot.z = i.z; }
   }
@@ -244,6 +257,6 @@ export class Kitchen {
   hint(c: Cook): { a: string; b: string } {
     const i = c.hold, s = c.spot, f = c.item, name = (q: Item) => (q.kind === 'plate' ? 'plate' : FOODS[q.food].name.toLowerCase()); let a = '', b = 'Whack';
     if (!i) { if (f) a = `Grab ${name(f)}`; else if (s?.fire) a = ''; else if (s?.item) a = heats(s.type) && s.item.stage !== 'done' && s.item.stage !== 'burnt' ? '' : `Take ${name(s.item)}`; else if (s?.type === 'crate') a = `Take ${FOODS[s.food!].name.toLowerCase()}`; else if (s?.type === 'plates') a = 'Take plate'; if (s?.fire) b = 'Put out'; else if (s?.type === 'board' && s.item?.stage === 'raw') b = 'Chop'; }
-    else { b = i.kind === 'food' ? 'Throw' : 'Dash'; if (s && this.wants(s, i)) a = s.type === 'hatch' ? 'Serve' : s.type === 'bin' ? 'Throw away' : i.kind === 'plate' && s.item ? `Plate ${name(s.item)}` : s.item ? 'Onto the plate' : s.type === 'crate' || s.type === 'plates' ? 'Put back' : s.type === 'board' ? 'Onto the board' : `Into the ${s.type}`; else if (!s || (s.type === 'counter' && !s.item)) a = 'Put down'; } return { a, b };
+    else { b = i.kind === 'food' ? 'Throw' : 'Dash'; if (s && this.dishUp(s, i)) a = 'Onto a plate'; else if (s && this.wants(s, i)) a = s.type === 'hatch' ? 'Serve' : s.type === 'bin' ? 'Throw away' : i.kind === 'plate' && s.item ? (s.item.kind === 'plate' ? 'Put together' : `Plate ${name(s.item)}`) : s.item ? 'Onto the plate' : s.type === 'crate' || s.type === 'plates' ? 'Put back' : s.type === 'board' ? 'Onto the board' : `Into the ${s.type}`; else if (!s || (s.type === 'counter' && !s.item)) a = 'Put down'; } return { a, b };
   }
 }

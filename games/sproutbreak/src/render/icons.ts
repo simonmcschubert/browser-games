@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Food, Stage } from '../sim/data.ts';
+import type { SpotType } from '../sim/kitchen.ts';
 import { mesh, model, Sculpt } from './clay.ts';
 import { COLORS, CookView } from './cooks.ts';
 import { food, plateModel } from './foods.ts';
@@ -22,6 +23,6 @@ export class Icons {
   food(f: Food, stage: Stage = 'raw') { return this.shot(f + stage, () => mesh(food(f, stage)), stage === 'raw' ? 0.3 : 0.8); }
   plate() { return this.shot('plate', () => mesh(plateModel()), 0.9); }
   guest(i: number) { return this.shot('guest' + i, () => { const m = mesh(guestModel(i)); return m; }, 0.1, 0); }
-  spot(t: 'board' | 'pot' | 'pan' | 'oven' | 'hatch' | 'bin') { return this.shot(t, () => new SpotView({ id: 0, type: t, food: null, x: 0, z: 0, item: null, heat: 0, over: 0, fire: 0, douse: 0, shake: 0, hop: 0, fx: 0, fz: 0 }, THEMES.home.style, 'icon').root, 0.95, 0.35); }
+  spot(t: Exclude<SpotType, 'crate' | 'plates'>) { return this.shot(t, () => new SpotView({ id: 0, type: t, food: null, x: 0, z: 0, item: null, heat: 0, over: 0, fire: 0, douse: 0, shake: 0, hop: 0, fx: 0, fz: 0 }, THEMES.home.style, 'icon').root, 0.95, 0.35); }
   cook(char: number, seat: number) { return this.shot(`cook${char}.${seat}`, () => { const c = new CookView(char, COLORS[seat], false); c.pose(0.3, 0, 0); return c.root; }, 0.12, 0.2); }
 }
