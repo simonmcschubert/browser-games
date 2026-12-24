@@ -6,8 +6,9 @@ One website for all browser games: https://games.simonmcschubert.workers.dev
 - [Thornkeep](games/thornkeep/README.md): tower defense
 - [Overcommit](games/overcommit/README.md): real-time strategy
 - [Lanternfall](games/unterm-schnee/README.md): exploring together, one TV and up to eight phones
+- [Silent Bite](games/silent-bite/README.md): cooking a Christmas dinner that bites back, with one to four players
 
-One Cloudflare Worker named `games` serves everything as plain files, so requests are free and unlimited. Only `/api/*` runs code ([server/index.ts](server/index.ts)): it passes messages between the big screen and the phones of Lanternfall and Polterprix through a Durable Object. The free plan allows 100,000 requests a day for both games together; 20 messages from a phone count as one request.
+One Cloudflare Worker named `games` serves everything as plain files, so requests are free and unlimited. Only `/api/*` runs code ([server/index.ts](server/index.ts)): it passes messages between the big screen and the phones of Lanternfall, Polterprix and Silent Bite through a Durable Object. The free plan allows 100,000 requests a day for all of them together; 20 messages from a phone count as one request.
 
 ## Commands
 
@@ -42,6 +43,7 @@ gh variable delete PUBLISHING && gh workflow run publish.yml   # go on, and publ
 ## Structure
 
 - `games/<id>/`: one folder per game. Every `*.html` file directly in it becomes a page. The page names its script, style and pictures with relative addresses, for example `src/page.js`.
+- `shared/`: code that several games use, such as the line between phone and big screen.
 - `home/`: the page that shows all games. [games.json](games.json) sets their order and texts.
 - [build.mjs](build.mjs): packs everything into `dist`. File names there change with their content, so browsers use their stored copies at once. Fonts are cut down to the letters the game uses.
 
