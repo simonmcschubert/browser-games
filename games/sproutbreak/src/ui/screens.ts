@@ -1,5 +1,5 @@
 import { renderSVG } from 'uqr';
-import logo from '../../../../home/art/silent-bite-logo.svg';
+import logo from '../../../../home/art/sproutbreak-logo.svg';
 import { DISHES, FOODS, type Food } from '../sim/data.ts';
 import { LEVELS } from '../sim/levels.ts';
 import { CAST, COLORS, NAMES } from '../render/cooks.ts';
@@ -29,7 +29,7 @@ export class Title extends Screen {
   private join = h('div', { cls: 'join' }); private row = h('div', { cls: 'seats' }); private seen = '';
   constructor(g: Game) {
     super(g, 'title');
-    this.el.append(h('div', { cls: 'head' }, h('h1', null, h('img', { src: logo, alt: 'Silent Bite' })), h('p', { cls: 'pill' }, 'Christmas dinner for six. Dinner disagrees.'), h('nav', null, this.btn('Start cooking', () => g.fromTitle(), 'big'), this.btn('Settings', () => g.settings()), this.btn('All games', () => g.quit()))), this.join, this.row); this.focus(0); this.tick();
+    this.el.append(h('div', { cls: 'head' }, h('h1', null, h('img', { src: logo, alt: 'Sproutbreak' })), h('p', { cls: 'pill' }, 'Christmas dinner for six. Dinner disagrees.'), h('nav', null, this.btn('Start cooking', () => g.fromTitle(), 'big'), this.btn('Settings', () => g.settings()), this.btn('All games', () => g.quit()))), this.join, this.row); this.focus(0); this.tick();
   }
   act(a: Act, seat: number) { if (seat >= 0 && (a === 'left' || a === 'right')) { this.g.seats.turn(seat, a === 'left' ? -1 : 1); persist(); this.g.sound.play('move'); return; } if (a === 'back') return this.g.leave(seat); super.act(a, seat); }
   tick() {
