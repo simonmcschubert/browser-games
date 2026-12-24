@@ -107,7 +107,7 @@ export class Wanderer {
     this.hoch += ((this.hebt ? 1 : 0) - this.hoch) * Math.min(1, dt * 6);
     this.stab.rotation.x = -s * .12 * k;
     this.stab.position.y = 1 - this.leib.position.y + Math.max(0, -c) * .06 * k + this.hoch * .5;
-    this.lampe.position.copy(this.haken).sub(this.stab.position).applyQuaternion(this.stab.quaternion).add(this.stab.position);
+    this.lampe.position.copy(this.haken).sub(this.stab.position).applyQuaternion(this.stab.quaternion).add(this.stab.position); this.lampe.position.y += this.hoch * .5;
     if (this.tempo > 0.4) { this.lauf += dt * (2.2 + this.tempo * 1.35); if (this.lauf > Math.PI) { this.lauf -= Math.PI; this.seite *= -1; const q = this.dreh; this.onSchritt(x + Math.cos(q) * 0.14 * this.seite, z - Math.sin(q) * 0.14 * this.seite, q, this.seite); } }
     // The lantern swings like a pendulum behind every change of speed.
     this.o.updateWorldMatrix(true, true); const h = this.lampe.getWorldPosition(new T.Vector3()), nv = h.clone().sub(this.alt).divideScalar(Math.max(dt, 0.001)); if (nv.length() > 20) nv.set(0, 0, 0); const ax = (nv.x - this.av.x) / Math.max(dt, 0.001), az = (nv.z - this.av.z) / Math.max(dt, 0.001); this.av.copy(nv); this.alt.copy(h); const cs = Math.cos(this.dreh), sn = Math.sin(this.dreh), lx = ax * cs - az * sn, lz = ax * sn + az * cs, B = (q: number) => Math.max(-14, Math.min(14, q));
