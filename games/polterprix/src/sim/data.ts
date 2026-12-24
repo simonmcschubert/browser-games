@@ -22,6 +22,17 @@ export const GHOSTS: GhostDef[] = [
   { id: 'grumbles', name: 'Old Grumbles', tag: 'Was asleep. Is furious', color: '#ff5449' },
 ];
 
+/** With two players each one owns a colour: the frame around their view, their ghost, the ring under their furniture and their phone. */
+export const PLAYER_COLORS = ['#a4e02a', '#19b5fe'];
+/** The ghosts whose own colours come close to those. */
+const ALIKE = ['mildew', 'ohm'].map(id => GHOSTS.findIndex(g => g.id === id));
+export const colorOf = (e: { ghost: number; color?: string }) => e.color ?? GHOSTS[e.ghost].color;
+/** Gives both players their colour. A rival who would look alike takes over the colour that a player's ghost left behind, so all racers differ. */
+export function dress<T extends { human: number; ghost: number; color?: string }>(entries: T[]): T[] {
+  const me = entries.filter(e => e.human >= 0); if (me.length < 2) return entries; const left = me.map(e => e.ghost).filter(g => !ALIKE.includes(g));
+  for (const e of entries) if (e.human >= 0) e.color = PLAYER_COLORS[e.human]; else if (ALIKE.includes(e.ghost)) e.color = GHOSTS[left.shift()!].color; return entries;
+}
+
 /** What a surprise box can hold. `does` stands next to the picture during the race, `text` in the help. */
 export type SpellId = 'tea' | 'quack' | 'giant' | 'moths' | 'comet';
 export const SPELLS: Record<SpellId, { name: string; does: string; text: string; /** How likely it is for the first and for the last racer. */ luck: [number, number] }> = {

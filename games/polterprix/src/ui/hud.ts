@@ -1,4 +1,4 @@
-import { GHOSTS, HEXES, type SpellId, SPELLS } from '../sim/data.ts';
+import { colorOf, GHOSTS, HEXES, type SpellId, SPELLS } from '../sim/data.ts';
 import { type Ev, type Race, type Racer } from '../sim/race.ts';
 import { h, kbd, ord, time } from './dom.ts';
 import { keysFor, type Device } from '../input.ts';
@@ -15,7 +15,7 @@ class Panel {
   card: HTMLElement; private key = h('span', { cls: 'key' });
   r: Racer; private by: Device[]; constructor(r: Racer, race: Race, by: Device[]) { this.r = r; this.by = by;
     const trial = race.cfg.mode === 'trial', solo = race.racers.length === 1; this.card = keyCard(r.e.human, by[r.e.human], trial);
-    this.el = h('div', { cls: 'hud', style: { '--me': GHOSTS[r.e.ghost].color } }, this.flash, h('div', { cls: 'hud-top' }, h('div', { cls: 'chip' }, this.lap), h('div', { cls: 'chip thin' }, this.clock)), solo ? null : h('div', { cls: 'rank' }, this.rank, this.suf), trial ? null : h('div', { cls: 'spell' }, this.key, this.pic, this.does), this.bar, this.card, this.big, this.msg);
+    this.el = h('div', { cls: 'hud', style: { '--me': colorOf(r.e) } }, this.flash, h('div', { cls: 'hud-top' }, h('div', { cls: 'chip' }, this.lap), h('div', { cls: 'chip thin' }, this.clock)), solo ? null : h('div', { cls: 'rank' }, this.rank, this.suf), trial ? null : h('div', { cls: 'spell' }, this.key, this.pic, this.does), this.bar, this.card, this.big, this.msg);
   }
   /** Shows the spell in hand, what it does, and the key that casts it. */
   hold(s: SpellId | '') { this.does.textContent = s && SPELLS[s].does; this.pic.innerHTML = s && spellSvg(s); const p = this.r.e.human; this.key.replaceChildren(this.by[p] === 'keys' ? kbd(keysFor(p, 'cast')[0]) : kbdText(this.by[p] === 'pad' ? 'X' : 'Double tap')); this.pic.parentElement?.classList.toggle('on', !!s); }
@@ -57,6 +57,6 @@ export class Hud {
       if (p.msgT > 0 && (p.msgT -= dt) <= 0) p.msg.classList.remove('in');
     }
     if (race.hex) this.hexT.style.transform = `scaleX(${Math.max(0, race.hex.t / 14)})`;
-    if ((this.lastMap += dt) > 0.05) { this.lastMap = 0; const g = this.map.getContext('2d')!; g.clearRect(0, 0, 260, 260); g.drawImage(this.bg, 0, 0); const n = this.pts.length; for (const r of [...race.racers].sort((a, b) => a.e.human - b.e.human)) { const i = Math.floor((((r.dist % race.L) + race.L) % race.L) / race.track.ds) % n, [x, y] = this.pts[i]; const R = r.isHuman ? 12 : 7; g.fillStyle = GHOSTS[r.e.ghost].color; g.strokeStyle = '#1a0b2e'; g.lineWidth = 3.5; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.stroke(); if (r.isHuman) { g.fillStyle = '#1a0b2e'; g.font = '800 15px "Bricolage Grotesque"'; g.textAlign = 'center'; g.fillText(String(r.e.human + 1), x, y + 5.5); } } }
+    if ((this.lastMap += dt) > 0.05) { this.lastMap = 0; const g = this.map.getContext('2d')!; g.clearRect(0, 0, 260, 260); g.drawImage(this.bg, 0, 0); const n = this.pts.length; for (const r of [...race.racers].sort((a, b) => a.e.human - b.e.human)) { const i = Math.floor((((r.dist % race.L) + race.L) % race.L) / race.track.ds) % n, [x, y] = this.pts[i]; const R = r.isHuman ? 12 : 7; g.fillStyle = colorOf(r.e); g.strokeStyle = '#1a0b2e'; g.lineWidth = 3.5; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.stroke(); if (r.isHuman) { g.fillStyle = '#1a0b2e'; g.font = '800 15px "Bricolage Grotesque"'; g.textAlign = 'center'; g.fillText(String(r.e.human + 1), x, y + 5.5); } } }
   }
 }

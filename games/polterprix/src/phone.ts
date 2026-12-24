@@ -23,7 +23,7 @@ function hear(m: ToPhone) {
 }
 function show(w: View) {
   if (w.s === 'full') { view = null; return note('Two phones are playing already.'); } const old = view; view = w; if (old?.s !== w.s) { release(); body.dataset.s = w.s; }
-  body.style.setProperty('--c', w.c); $('who').textContent = w.two ? `Player ${w.p + 1}` : 'Player'; $('name').textContent = w.name; body.toggleAttribute('data-trial', w.trial); if (old?.spell !== w.spell) { $('hand').classList.toggle('full', !!w.spell); if (w.spell) { $('does').textContent = SPELLS[w.spell].does; $('pic').innerHTML = spellSvg(w.spell); } } send(true);
+  body.style.setProperty('--c', w.c); $('who').textContent = w.two ? `Player ${w.p + 1}` : 'Player'; $('name').textContent = w.name; body.toggleAttribute('data-trial', w.trial); body.toggleAttribute('data-two', w.two); if (old?.spell !== w.spell) { $('hand').classList.toggle('full', !!w.spell); if (w.spell) { $('does').textContent = SPELLS[w.spell].does; $('pic').innerHTML = spellSvg(w.spell); } } send(true);
 }
 const status = () => { $('bad').textContent = view && !linked && !quick() ? 'Connection lost …' : ''; };
 

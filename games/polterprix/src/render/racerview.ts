@@ -16,8 +16,8 @@ function join(list: { g: THREE.BufferGeometry; part: number; wob?: number }[]) {
 export class Rider {
   root = new THREE.Group(); tilt = new THREE.Group(); ride = new THREE.Group(); ghost = new THREE.Group(); legs: THREE.Group[] = []; face = new THREE.Group(); spin: THREE.Group | null = null; swing = false;
   mesh: THREE.Mesh; mat: THREE.ShaderMaterial; private lods: THREE.BufferGeometry[]; seat = new THREE.Vector3(); color: string;
-  g: number; r: number; constructor(g: number, r: number) { this.g = g; this.r = r;
-    const R = rideModel(RIDES[r].id), D = GHOSTS[g], H = ghostModel(D.id, D.color); this.color = D.color;
+  g: number; r: number; constructor(g: number, r: number, color = GHOSTS[g].color) { this.g = g; this.r = r;
+    const R = rideModel(RIDES[r].id), D = GHOSTS[g], H = ghostModel(D.id, color); this.color = color;
     // Groups hold the pose, and the one mesh takes its part matrices from them.
     const parts: { g: Model; o: THREE.Object3D; wob?: number }[] = [{ g: R.body, o: this.ride }];
     R.hips.forEach(h => { const p = new THREE.Group(); p.position.set(...h); this.ride.add(p); this.legs.push(p); parts.push({ g: R.leg, o: p }); });

@@ -6,7 +6,7 @@ import { drive } from './ai.ts';
 export interface Input { steer: number; gas: boolean; brake: boolean; cast: boolean }
 export const noInput = (): Input => ({ steer: 0, gas: false, brake: false, cast: false });
 export type Mode = 'race' | 'trial';
-export interface Entry { human: number; ghost: number; ride: number; assist?: boolean }
+export interface Entry { human: number; ghost: number; ride: number; assist?: boolean; /** Replaces the colour of the ghost. */ color?: string }
 export interface RaceConfig { track: Track; laps: number; cls: number; mode: Mode; entries: Entry[]; seed: number; hexes: boolean; grip?: number; gravity?: number }
 export type HitKind = 'spin' | 'tumble' | 'squash' | 'duck';
 export interface Ev { t: string; r: number; d?: any }

@@ -131,7 +131,7 @@ function ghost(id: string, c: string): GhostModel {
 const memo = new Map<string, unknown>();
 const once = <T,>(k: string, f: () => T): T => { if (!memo.has(k)) memo.set(k, f()); return memo.get(k) as T; };
 export const rideModel = (id: string) => once('r' + id, RIDE[id]);
-export const ghostModel = (id: string, c: string) => once('g' + id, () => ghost(id, c));
+export const ghostModel = (id: string, c: string) => once('g' + id + c, () => ghost(id, c));
 
 export const thing = (id: string): Model => once('t' + id, () => {
   const g = new Geo();
