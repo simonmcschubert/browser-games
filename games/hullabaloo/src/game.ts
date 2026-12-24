@@ -29,6 +29,8 @@ export class Game {
   private resize() { const most = save.settings.quality === 'high' ? 8.3e6 : 2.3e6, r = Math.min(devicePixelRatio || 1, Math.sqrt(most / Math.max(1, innerWidth * innerHeight))) * this.scale; this.canvas.width = Math.max(1, Math.round(innerWidth * r)); this.canvas.height = Math.max(1, Math.round(innerHeight * r)); }
   get count() { return this.seats.filter(Boolean).length; }
   get keyboard() { return this.seats.some(s => s?.src === 'key'); }
+  /** A place whose phone is not there. Its player keeps it for coming back. */
+  private away(seat: number) { const src = this.seats[seat]?.src; return !!src && src !== 'key' && !this.phones.slots[+src.slice(1)]?.on; }
   /** A picture of the player for the menus. */
   face(seat: number) { const c = this.art.crew[seat].c, e = document.createElement('canvas'); e.width = c.width; e.height = c.height; e.className = 'face'; e.getContext('2d')!.drawImage(c, 0, 0); return e; }
 
@@ -38,12 +40,13 @@ export class Game {
   home() { this.state = 'title'; this.hud?.el.remove(); this.hud = null; this.crew = []; this.begin(new Dream(1, 1), [0]); this.phones.welcome = true; this.show(new Title(this)); sound.music('dusk'); }
   quit() { location.href = '../'; }
   play() {
-    if (!this.count) this.join('key'); this.crew = this.seats.flatMap((s, i) => (s ? [i] : [])); const n = this.crew.length, helper = n === 1 || (n === 2 && save.zed2); this.begin(new Dream(n, this.seed++, helper), this.crew); this.zed = helper ? new Brain(this.dream, n, 0.5) : null; this.bots = this.auto ? this.crew.map((_, i) => new Brain(this.dream, i, 0.35)) : []; this.stage.showNames = 7;
+    // Whoever is gone now does not dream along.
+    this.phones.clean(); this.seats = this.seats.map((s, i) => (this.away(i) ? null : s)); if (!this.count) this.join('key'); this.crew = this.seats.flatMap((s, i) => (s ? [i] : [])); const n = this.crew.length, helper = n === 1 || (n === 2 && save.zed2); this.begin(new Dream(n, this.seed++, helper), this.crew); this.zed = helper ? new Brain(this.dream, n, 0.5) : null; this.bots = this.auto ? this.crew.map((_, i) => new Brain(this.dream, i, 0.35)) : []; this.stage.showNames = 7;
     this.state = 'play'; this.phones.welcome = false; this.overT = 0; this.show(null); this.hud?.el.remove(); this.hud = new Hud(this); this.ui.append(this.hud.el); this.rest(); this.advise();
   }
   private rest() { for (const s of this.phones.slots) s?.release(); this.held.clear(); this.taps = { a: false, b: false }; }
   pause(why = '') { if (this.state !== 'play' || this.auto) return; this.state = 'pause'; this.show(new Pause(this, why)); }
-  resume() { if (this.state !== 'pause') return; this.state = 'play'; this.show(null); this.rest(); }
+  resume() { if (this.state !== 'pause') return; this.state = 'play'; this.show(null); this.rest(); this.crew.forEach((seat, i) => { if (this.away(seat)) this.dream.leave(this.dream.crew[i]); }); }
   settings() { const from = this.screen; if (!from) return; from.el.remove(); this.screen = new Settings(this, () => { this.screen?.el.remove(); this.under = null; this.screen = from; this.ui.append(from.el); }); this.under = from; this.ui.append(this.screen.el); }
   private finish() { const d = this.dream, i = d.n - 1, record = d.score > save.best[i]; save.best[i] = Math.max(save.best[i], d.score); save.stars[i] = Math.max(save.stars[i], d.stars); persist(); this.state = 'results'; this.phones.welcome = true; this.hud?.el.remove(); this.hud = null; this.show(new Results(this, record)); for (let i = 0; i < d.stars; i++) setTimeout(() => sound.play('star'), 300 + i * 380); }
   /** Zed goes where the player points. The same place again, or 'auto': Zed decides. */

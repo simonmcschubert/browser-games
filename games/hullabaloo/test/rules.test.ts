@@ -49,3 +49,7 @@ test('the wheel keeps its angle near the middle', () => { assert.equal(wheel(3, 
 test('a phone never loses a tap, and returns to its place', () => { const s = new Slot('a', 0); const m = { k: 'i', x: 0, y: 0, b: 0, tb: 0, v: 0 } as const; s.input({ ...m, n: 1, ta: 4 }, 0); s.input({ ...m, n: 3, ta: 6 }, 1); s.input({ ...m, n: 2, ta: 5 }, 2); assert.deepEqual([s.take().a, s.take().a, s.take().a], [true, true, false]); const l = new Slots(); for (const id of 'abcd') l.place(id, 0); assert.equal(l.place('e', 0), -1); l.lose(l.slots[2]!); assert.equal(l.place('c', 1), 2); });
 test('a damaged save does no harm', () => { assert.equal(parseSave('{').best[0], 0); const s = parseSave('{"stars":[3,9],"best":[120,"x"],"settings":{"music":7,"sfx":0}}'); assert.deepEqual([s.stars, s.best, s.settings.music, s.settings.sfx], [[3, 0, 0, 0], [120, 0, 0, 0], 0.6, 0]); });
 test('Zed obeys', () => { const d = quiet(1, true), z = new Brain(d, 1); for (const s of STATIONS) { z.order = s; for (let i = 0; i < 400; i++) d.step([REST, z.think()]); assert.equal(d.crew[1].at, s); } });
+test('a phone is lost when it is silent, not when the computer stood still', () => {
+  const l = new Slots(); l.place('a', 0); l.silent(0); assert.deepEqual(l.silent(5000), []); let t = 5000; const until = (end: number) => { while (t < end) { t += 16; const gone = l.silent(t); if (gone.length) return gone; } return []; };
+  assert.deepEqual(until(7000), []); assert.deepEqual(until(8000), [0]); assert.ok(t > 7550 && t < 7700);
+});

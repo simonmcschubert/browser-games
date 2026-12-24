@@ -23,12 +23,15 @@ export class Slot {
   take() { const r = { a: this.a1 > 0, b: this.b1 > 0 }; if (r.a) this.a1--; if (r.b) this.b1--; return r; }
 }
 export class Slots {
-  slots: (Slot | null)[] = Array(SEATS).fill(null);
+  slots: (Slot | null)[] = Array(SEATS).fill(null); private looked = 0;
   /** Finds the phone's place. Known phones return to theirs, new ones take a free place or that of a phone that is gone. -1: full. */
   place(id: string, now: number, free = true): number { let i = this.slots.findIndex(s => s?.id === id); if (i >= 0) return i; if (!free) return -1; i = this.slots.findIndex(s => !s); if (i < 0) i = this.slots.findIndex(s => !s!.on); if (i >= 0) this.slots[i] = new Slot(id, now); return i; }
   lose(s: Slot) { s.on = false; s.release(); }
-  /** Places whose phone went silent just now. */
-  silent(now: number): number[] { return this.slots.flatMap((s, i) => { if (!s?.on || now - s.seen <= SILENT) return []; this.lose(s); return [i]; }); }
+  /** Places whose phone went silent just now. Call once per picture: while the computer itself stood still, nobody could be heard. */
+  silent(now: number): number[] {
+    const stood = now - this.looked; this.looked = now; if (stood > BEAT) this.slots.forEach(s => { if (s) s.seen = Math.min(now, s.seen + stood); });
+    return this.slots.flatMap((s, i) => { if (!s?.on || now - s.seen <= SILENT) return []; this.lose(s); return [i]; });
+  }
   count() { return this.slots.filter(s => s?.on).length; }
 }
 
