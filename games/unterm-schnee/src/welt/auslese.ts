@@ -1,6 +1,6 @@
 import * as T from 'three';
-/** Layer of things that only throw a shadow: simple copies that the lamp sees and the camera does not. */
-export const NUR_SCHATTEN = 1;
+/** Layer of things that only throw a shadow: simple copies that the lamp sees and the camera does not. 1 and 2 belong to `Stelzen`. */
+export const NUR_SCHATTEN = 3;
 /** So many pixels a simpler model may be off before a finer one is drawn. */
 const GENAU = 1.1;
 /** One version of a thing. `f` is how far its surface is off the finest one, in metres. `von` and `bis` limit it to a distance from the camera; where two versions overlap, both are drawn and their shaders fade between them. */

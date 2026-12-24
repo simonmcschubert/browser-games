@@ -14,8 +14,8 @@ const GLAS = [[22, 6, 3.4, 1.3, 0], [33, -5.5, 5.6, 0.9, 2], [58, 6.5, 4.2, 1.5,
 interface Glas { o: T.Object3D; h: T.Vector3; p: T.Vector3; r: number; an: number; ziel: number; k: { value: number }; f: { value: T.Color }; nr: number; hart: boolean }
 const atem = (x: number, z: number) => G.uZug.value * (0.62 + 0.34 * Math.sin(x * 0.021 + 1) * Math.cos(z * 0.017));
 const neben = (s: number, d: number) => { const p = amWeg(s), v = amWeg(s + 1); return { x: p.x - (v.z - p.z) * d, z: p.z + (v.x - p.x) * d }; };
-/** Where the gingerbread people hide, and what they have hoarded. */
-const LUGT = [[14, 4.6], [40, -4.4], [66, 4.8], [96, -4.6], [126, 4.5], [150, -4.8], [175, 4.6]].map(([s, d]) => neben(s, d));
+/** Where the one gingerbread family hides, and what it has hoarded. */
+const LUGT = [neben(126, 5.2)];
 const FELLKRAM = ([['keks_1', 9, -2.6, 1.1, 0.3], ['stange_2', 27, 3.6, 0.7, 0.1], ['geschenk_2', 38, 3, 0.9, 0.2], ['keks_3', 55, -3, 1.5, 0.5], ['kerze', 72, 3.4, 1.2, 0], ['orange', 88, 2.8, 1.2, 0], ['zimt', 90, 3.6, 1.4, 0.1], ['stange_1', 104, -3.2, 1.5, 0.15], ['brezel', 118, 3, 1.6, 0.6], ['nuss', 133, -2.8, 1.4, 0], ['geschenk_4', 146, 3.2, 1.2, 0.2], ['kerze', 160, -3.4, 1.4, 0], ['keks_2', 182, 3, 1.5, 0.5]] as [string, number, number, number, number][]).map(([art, s, d, g, schief], i): Ding => { const p = neben(s, d); return [art, p.x, p.z, g, i * 1.9, schief, 0.06]; });
 /** Place 2: a forest without branches. Lanterns wake moths, a bell and three crystal flowers; in the clearing the whole forest shivers. */
 export class Fellwald implements Ort {
@@ -59,7 +59,7 @@ export class Fellwald implements Ort {
       void main() { vec3 d = normalize(vD), c = himmel(d), st = vec3(0.); float klar = .10 + .90 * uSchlag; for (int k = 0; k < 2; k++) { float s = k == 0 ? 95. : 210.; vec3 q = d * s, i = floor(q), h = hsh3(i + float(k) * 71.), f = fract(q) - .5 - (h - .5) * .7; float g = pow(fract(h.x * 57.3), k == 0 ? 9. : 5.), r = length(f), tw = .7 + .3 * sin(uT * (1.5 + h.y * 4.) + h.z * 40.); st += mix(vec3(.72, .84, 1.), vec3(1., .86, .7), h.y) * (1. - smoothstep(.0, .16 + g * .12, r)) * step(k == 0 ? .80 : .70, h.z) * (.25 + g * 2.8) * tw; }
         c += st * smoothstep(.0, .25, d.y) * klar * 1.1; float m = dot(d, uMond), R = .99955; vec3 a = richtung(cross(uMond, vec3(0., 1., 0.))), b = cross(a, uMond); vec2 mp = vec2(dot(d, a), dot(d, b)) / .03; c = mix(c, vec3(1.5, 1.46, 1.34) * (.72 + .38 * fbm(mp * 2.6 + 3.)), smoothstep(R - .00004, R + .00004, m) * (.45 + .55 * uSchlag)); c += vec3(.55, .62, .74) * (pow(max(m, 0.), 900.) * .20 + pow(max(m, 0.), 90.) * .06); gl_FragColor = vec4(c, 1.); }` })); kuppel.frustumCulled = false; kuppel.renderOrder = ZULETZT; this.szene.add(kuppel);
     yield;
-    this.gast = new Wesen(w, this, m, { dinge: FELLKRAM, stamm: LUGT, heim: LICHTUNG, haus: { x: 35.5, z: 18, dreh: Math.PI, s: 1.2 } }); this.alleHart.push(...this.hart);
+    this.gast = new Wesen(w, this, m, { dinge: FELLKRAM, stamm: LUGT, heim: LICHTUNG, haus: { x: 35.5, z: 18, dreh: Math.PI, s: 1.2 }, huscht: () => w.phase === 'reise' && this.flug < 0 && (w.nr === 1 && this.s < 92 || w.nr === 3) }); this.alleHart.push(...this.hart);
   }
   start() {
     const w = this.w, p = amWeg(3); w.gl.setClearColor('#070c16'); w.mitte.set(p.x, 0, p.z); this.haare.start(); F.uLand.value = this.land; F.uWoge.value.set(LICHTUNG.x, LICHTUNG.z, -99, 0); F.uPuls.value = 0; F.uSchneeda.value = 1; F.uBoe.value = 1; F.uSekN.value = 0; G.uOrt.value = 2; G.uDreh.value.identity(); G.uAurK.value = 0; G.uHell.value = 1; G.uWarm.value = 0; G.uGlut.value = 0; G.uSchlag.value = 0; G.uKarte.value = null; G.uMilch.value = w.tex.milchstrasse; G.uFrei.value.set(p.x, hoeheF(p.x, p.z) + 1.1, p.z, 0); w.tiefe = 1;

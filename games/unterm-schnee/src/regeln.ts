@@ -46,7 +46,7 @@ export function gehe(p: { x: number; z: number }, ix: number, iz: number, dt: nu
 }
 
 /** What the TV can show on a phone, and what a phone sends. */
-export type Bild = { b: 'laterne'; c: string; los: boolean; an: boolean; stern: number; z?: [zeichen: number, nr: number] } | Stueck | { b: 'dunkel' } | { b: 'wal'; hell: boolean }
+export type Bild = { b: 'laterne'; c: string; /** The button that starts the game or the next place. */ los: '' | 'Set off' | 'Go on'; an: boolean; stern: number; z?: [zeichen: number, nr: number] } | Stueck | { b: 'dunkel' } | { b: 'wal'; hell: boolean }
   | { b: 'stern'; c: string } | { b: 'pause'; an: boolean };
 /** A piece of a puzzle: some bells (color, size, and whether they call), or a patch of ticklish skin: `i` is the number of the itch and x, y where it sits (0 to 1), 0 means that nothing itches here. Or a lever: `i` is how much is broken already, `r` the last, red one. */
 export type Stueck = { b: 'glocke'; c: string; g: { i: number; c: string; s: number; ruft?: boolean }[] } | { b: 'haut'; c: string; i: number; x: number; y: number }

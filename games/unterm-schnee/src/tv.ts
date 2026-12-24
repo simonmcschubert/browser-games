@@ -25,17 +25,24 @@ const REISE: [string, OrtKlasse, RegExp][] = [['1', Schneefeld, /^(m1|a-(wind|ei
   ['6', Bruch, /^m?b-|^s-klein-schrei/],
   ['7', Erwachen, /^(6-|m6-|a6-|a-(wind|fell)|kugel|schnee|schritt-[1-9])/]], IMMER = /^(laterne-an|stern-nimm|atem|stein-klang)$|^[lk]-/; let hier = Math.max(0, REISE.findIndex(([n]) => n === frag.get('ort'))), weiter: Promise<Ort> | null = null;
 const handys = new Map<string, { id: string; nr: number; da: boolean; p: Person; alt: string; wal?: boolean }>(); let code = '', laden: Promise<void> | null = null, laeuft = false, pausiert = false;
+/** The start and every new place wait for players. `offen`: the code is on the TV and a phone can set off. `knopf`: what its button says. */
+let offen = true, knopf: 'Set off' | 'Go on' = 'Set off'; const nummern = new Map<string, number>();
 const lade = () => (laden ??= welt.bereite(REISE[hier][1], (k) => los.style.setProperty('--k', String(k))).then((o) => welt.betrete(o))); lade().catch((e) => { melde('Laden', e); laden = null; $('satz').textContent = 'Loading did not work. Please reload the page.'; });
 
 /** The next place is built while everybody is still walking through this one. */
 function voraus() { const n = REISE[hier + 1]; if (n && !weiter) { ton.hole(n[2]); weiter = welt.bereite(n[1]); weiter.catch((e) => { melde('Naechster Ort', e); weiter = null; }); } }
-async function naechster() { const n = REISE[hier + 1]; if (!n) { (window as any).fertig = true; return; } const w = Date.now(); voraus(); try { const o = await weiter!; if (!n[1].schmilzt) await new Promise((r) => setTimeout(r, Math.max(0, (TEST ? 200 : 2600) - (Date.now() - w)))); hier++; adresse(REISE[hier][0]); weiter = null; welt.betrete(o); ton.vergiss((k) => IMMER.test(k) || REISE[hier][2].test(k)); setTimeout(voraus, TEST ? 0 : 8000); welt.groesse(); vor = performance.now(); welt.schwarz = 0; ton.lautstaerke(1, 1.5); zeig(); klangbild(); } catch (e) { melde('Naechster Ort', e); setTimeout(naechster, 3000); } }
+async function naechster() { const n = REISE[hier + 1]; if (!n) { (window as any).fertig = true; return; } const w = Date.now(); voraus(); try { const o = await weiter!; if (!n[1].schmilzt) await new Promise((r) => setTimeout(r, Math.max(0, (TEST ? 200 : 2600) - (Date.now() - w)))); hier++; adresse(REISE[hier][0]); weiter = null; offen = false; knopf = 'Go on'; raeume(); welt.betrete(o); ton.vergiss((k) => IMMER.test(k) || REISE[hier][2].test(k)); setTimeout(voraus, TEST ? 0 : 8000); welt.groesse(); vor = performance.now(); welt.schwarz = 0; ton.lautstaerke(1, 1.5); zeig(); klangbild(); } catch (e) { melde('Naechster Ort', e); setTimeout(naechster, 3000); } }
+/** Whoever has left makes room and can come back later. */
+function raeume() { for (const h of [...handys.values()]) if (!h.da) { handys.delete(h.id); welt.weg(h.id); } }
+/** The new place is on the TV: now it shows the code and waits. */
+function oeffne() { offen = true; raeume(); $('lobby').classList.remove('weg'); zeig(); }
+function aufbruch() { welt.los(); setTimeout(voraus, TEST ? 0 : 6000); $('lobby').classList.add('weg'); }
 /** The address remembers the place: going back or reloading after an exit by mistake starts there again. */
 function adresse(ort: string) { const u = new URL(location.href); u.searchParams.set('ort', ort); history.replaceState(null, '', u); }
 /** Timers that wait while the game is paused. */
 interface Uhr { ms: number; f: () => void }
 const uhren = new Set<Uhr>(), nach = (f: () => void, ms: number) => { const u = { ms, f }; uhren.add(u); return u; };
-function pause() { if (!laeuft || welt.phase === 'lobby') return; pausiert = !pausiert; $('pause').hidden = !pausiert; ton.pause(pausiert); for (const h of handys.values()) if (h.da) anHandy(h.id, { b: 'pause', an: pausiert }); }
+function pause() { if (!laeuft || (welt.phase === 'lobby' && !pausiert)) return; pausiert = !pausiert; $('pause').hidden = !pausiert; ton.pause(pausiert); for (const h of handys.values()) if (h.da) anHandy(h.id, { b: 'pause', an: pausiert }); }
 /** The third whale leaves the TV and swims across the phones, one after the other, until somebody touches it. */
 let walUhr: Uhr[] = []; const walStopp = () => { walUhr.forEach((u) => uhren.delete(u)); walUhr = []; };
 function walLos() {
@@ -46,14 +53,14 @@ function walLos() {
 function walZu(h: { id: string; p: Person; wal?: boolean } | null) { const o = welt.ort; if (!(o instanceof Traum) || o.wale[2].z !== 'handy') return; walStopp(); for (const x of handys.values()) { x.alt = ''; x.wal = x === h; } if (h) { anHandy(h.id, { b: 'wal', hell: true }); ton.klang('wal-licht', 1); nach(() => { h.wal = false; zeig(); }, 3400); } zeig(); nach(() => o.walZurueck(h?.p ?? null), h ? 1500 : 0); }
 /** A phone that holds a piece of the puzzle shows it. A sign keeps the lantern and its stars, bells and rings replace them. */
 function stueck(p: Person, b: Bild): Bild { const s = welt.phase === 'lobby' ? null : welt.ort.stueck?.(p); return !s ? b : 'z' in s ? { ...b, ...s } as Bild : s; }
-function bildFuer(h: { nr: number; p: Person }): Bild { return welt.phase === 'ende' ? (welt.ort instanceof Erwachen ? { b: 'stern', c: FARBEN[h.nr] } : { b: 'dunkel' }) : stueck(h.p, { b: 'laterne', c: FARBEN[h.nr], los: welt.phase === 'lobby', an: true, stern: h.p.sterne }); }
-function zeig() { for (const h of handys.values()) { if (!h.da || h.wal) continue; const b = bildFuer(h), s = JSON.stringify(b); if (s !== h.alt) { h.alt = s; anHandy(h.id, b); } } $('tun').textContent = [...handys.values()].some((h) => h.da) ? 'Everyone here? Then set off on one phone.' : 'Scan with your phone'; }
+function bildFuer(h: { nr: number; p: Person }): Bild { return welt.phase === 'ende' ? (welt.ort instanceof Erwachen ? { b: 'stern', c: FARBEN[h.nr] } : { b: 'dunkel' }) : stueck(h.p, { b: 'laterne', c: FARBEN[h.nr], los: welt.phase === 'lobby' && offen ? knopf : '', an: true, stern: h.p.sterne }); }
+function zeig() { for (const h of handys.values()) { if (!h.da || h.wal) continue; const b = bildFuer(h), s = JSON.stringify(b); if (s !== h.alt) { h.alt = s; anHandy(h.id, b); } } $('tun').textContent = [...handys.values()].some((h) => h.da) ? `Everyone here? Tap “${knopf}” on one phone.` : 'Scan with your phone'; }
 function kommt(id: string) {
-  let h = handys.get(id); if (!h) { const nr = [0, 1, 2, 3, 4, 5, 6, 7].find((n) => ![...handys.values()].some((x) => x.nr === n && x.da)) ?? 0; for (const [k, x] of handys) if (x.nr === nr) { handys.delete(k); welt.weg(k); } h = { id, nr, da: true, p: welt.neu(id, nr), alt: '' }; handys.set(id, h); ton.klang('laterne-an', 0.8); } else if (!h.da) ton.klang('laterne-an', 0.6);
+  let h = handys.get(id); if (!h) { const nr = [nummern.get(id) ?? 0, 0, 1, 2, 3, 4, 5, 6, 7].find((n) => ![...handys.values()].some((x) => x.nr === n && x.da)) ?? 0; for (const [k, x] of handys) if (x.nr === nr) { handys.delete(k); welt.weg(k); } h = { id, nr, da: true, p: welt.neu(id, nr), alt: '' }; handys.set(id, h); nummern.set(id, nr); ton.klang('laterne-an', 0.8); } else if (!h.da) ton.klang('laterne-an', 0.6);
   h.da = h.p.da = true; h.alt = ''; zeig(); anHandy(id, { b: 'pause', an: pausiert });
 }
 function geht(id: string) { const h = handys.get(id); if (!h) return; h.da = false; welt.schlaeft(h.p); if (welt.phase === 'lobby') { handys.delete(id); welt.weg(id); } zeig(); }
-function vom(id: string, m: VomHandy) { const h = handys.get(id); if (!h) return; if (m.k === 'joy') { h.p.ix = Math.max(-1, Math.min(1, +m.x || 0)); h.p.iz = Math.max(-1, Math.min(1, +m.y || 0)); } else if (m.k === 'wal') { if (!pausiert) walZu(h); } else if (m.k === 'laeut' || m.k === 'kitzel') { if (!pausiert && Number.isFinite(m.i) && (m.k === 'laeut' || Number.isFinite(m.w))) welt.ort.vom?.(h.p, m); } else if (m.k === 'hebel') { if (!pausiert) { welt.ort.vom?.(h.p, m); zeig(); } } else if (m.k === 'los' && welt.phase === 'lobby') { welt.los(); setTimeout(voraus, TEST ? 0 : 6000); $('lobby').classList.add('weg'); ton.klang('stern-nimm', 0.4); } }
+function vom(id: string, m: VomHandy) { const h = handys.get(id); if (!h) return; if (m.k === 'joy') { h.p.ix = Math.max(-1, Math.min(1, +m.x || 0)); h.p.iz = Math.max(-1, Math.min(1, +m.y || 0)); } else if (m.k === 'wal') { if (!pausiert) walZu(h); } else if (m.k === 'laeut' || m.k === 'kitzel') { if (!pausiert && Number.isFinite(m.i) && (m.k === 'laeut' || Number.isFinite(m.w))) welt.ort.vom?.(h.p, m); } else if (m.k === 'hebel') { if (!pausiert) { welt.ort.vom?.(h.p, m); zeig(); } } else if (m.k === 'los' && welt.phase === 'lobby' && offen) { aufbruch(); ton.klang('stern-nimm', 0.4); } }
 
 const seite = (x?: number) => (x === undefined ? 0 : Math.max(-0.7, Math.min(0.7, (x - welt.mitte.x) / 16))); let kn = 0, letzte = 0;
 welt.on = (e, a = 0, _wer, x) => {
@@ -97,7 +104,7 @@ function klangbild() {
 }
 let atem = -1, vor = 0, uhr = 0, bote = 0;
 function bild(jetzt: number) {
-  requestAnimationFrame(bild); const ms = jetzt - vor; vor = jetzt; if (ms <= 0 || !laeuft || pausiert) return; for (const u of uhren) if ((u.ms -= ms) <= 0) { uhren.delete(u); u.f(); } let dt = Math.min(0.1, ms / 1000) * (TEST || 1); while (dt > 0.0005) { const d = Math.min(0.05, dt); welt.schritt(d); dt -= d; } if ((bote += ms) > 120) { bote = 0; zeig(); }
+  requestAnimationFrame(bild); const ms = jetzt - vor; vor = jetzt; if (ms <= 0 || !laeuft || pausiert) return; for (const u of uhren) if ((u.ms -= ms) <= 0) { uhren.delete(u); u.f(); } let dt = Math.min(0.1, ms / 1000) * (TEST || 1); while (dt > 0.0005) { const d = Math.min(0.05, dt); welt.schritt(d); dt -= d; } if (!offen && welt.phase === 'lobby' && welt.zer > 1.5 && welt.schwarzIst === 0) oeffne(); if ((bote += ms) > 120) { bote = 0; zeig(); }
   const a = Math.floor(welt.t / ATEM_S); if (a !== atem) { atem = a; if (!(welt.ort instanceof Santa) && !(welt.ort instanceof Bruch) && !(welt.ort instanceof Erwachen && (welt.ort.augeT > 0 || welt.ort.akt !== 'feld'))) ton.klang('atem', welt.ort instanceof Traum ? 0.22 : 0.75 + Math.min(1, welt.tiefe - 1) * 0.5, { echo: 0 }); } if ((uhr += ms) > 400) { uhr = 0; klangbild(); } welt.male(document.hidden ? 0 : ms);
 }
 los.addEventListener('click', async () => {
@@ -108,6 +115,6 @@ los.addEventListener('click', async () => {
   verbinde(code, 'tv=1', (m) => { if (m.t === 'alle') m.ids.forEach(kommt); else if (m.t === 'da') kommt(m.id); else if (m.t === 'weg') geht(m.id); else if (m.t === 'h') vom(m.id, m.m); }, (s) => { $('netz').hidden = s === 'ok'; if (s === 'kein-raum') { sessionStorage.removeItem(KENN); location.reload(); } });
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && laeuft) try { void (navigator as any).wakeLock?.request('screen').catch(() => {}); } catch { /* not offered */ } });
-addEventListener('keydown', (e) => { if (e.repeat) return; if (e.key === 'Escape') { location.href = laeuft ? location.pathname : '../'; return; } if (!laeuft) return; if (e.key === ' ') { e.preventDefault(); pause(); } if (pausiert) return; if (e.key === 'n') { if (welt.phase === 'lobby') $('lobby').classList.add('weg'); welt.weiter(); zeig(); } if (e.key === 'q') $('mini').hidden = !$('mini').hidden; if (e.key === 'R') { adresse('1'); sessionStorage.removeItem(KENN); location.reload(); } });
+addEventListener('keydown', (e) => { if (e.repeat) return; if (e.key === 'Escape') { location.href = laeuft ? location.pathname : '../'; return; } if (!laeuft) return; if (e.key === ' ') { e.preventDefault(); pause(); } if (pausiert) return; if (e.key === 'n') { if (welt.phase === 'lobby') aufbruch(); else welt.weiter(); zeig(); } if (e.key === 'q') $('mini').hidden = !$('mini').hidden; if (e.key === 'R') { adresse('1'); sessionStorage.removeItem(KENN); location.reload(); } });
 addEventListener('error', (e) => melde('Fernseher', e.message)); setInterval(() => { if (laeuft) zeig(); }, 1500);
 (window as any).spiel = { welt, handys, get code() { return code; } };

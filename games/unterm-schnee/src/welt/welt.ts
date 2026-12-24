@@ -36,7 +36,7 @@ export interface Ort {
   stueck?(p: Person): Stueck | { z: [number, number] } | null; vom?(p: Person, m: VomHandy): void;
   /** The place turns the camera itself, along its own way. */ schwenkt?: boolean;
 }
-export interface OrtKlasse { new (w: Welt, m: Record<string, T.Object3D>): Ort; /** Its number in the shaders, `uOrt`. */ nr: number; /** So far the shaders of this place move things, in metres. */ regt?: number; bilder: string[]; modelle: string[]; /** The picture before runs down the TV instead of fading. */ schmilzt?: boolean }
+export interface OrtKlasse { new (w: Welt, m: Record<string, T.Object3D>): Ort; /** Its number in the shaders, `uOrt`. */ nr: number; /** So far the shaders of this place move things, in metres. */ regt?: number; bilder: string[]; modelle: string[]; /** The picture before runs down the TV instead of fading. */ schmilzt?: boolean; /** The group falls into this place. The wait for players starts when it has landed: the place then sets the phase 'lobby'. */ faellt?: boolean }
 /** Fastest turn of the camera while people walk, in radians per second. */
 export const DREHT = 0.2;
 /** So many seconds without touching the stick count as a rest. */
@@ -71,9 +71,9 @@ export class Welt {
     this.vorlage = m.wanderer; G.uSchneeN.value = this.tex['schnee-normal']; G.uSchneeH.value = this.tex['schnee-hoehe']; await h.luft(true); const o = new K(this, m); if (o.baue) for (const _ of o.baue(m)) await h.luft(); for (const _ of (o.auslese ??= new Auslese(o.szene)).ordne(o.szene, K.regt)) await h.luft(); await h.luft(true); ortsfest(o.szene, K.nr); fort(0.85);
     const wir = this.leute.size ? [...this.leute.values()].map((p) => p.w.o) : [new Wanderer(this.vorlage, this.tex, SPIELER[0], 0).o]; await waerme(this.gl, o.szene, this.cam, this.comp.renderTarget1, [this.schnee.o, this.staubF.o, this.scheinF.o, ...wir.slice(0, 1)], h, b.map((n) => this.tex[n]), o.nebenher); fort(1); return o;
   }
-  /** Steps into a place, with everybody. */
+  /** Steps into a place, with everybody. The story waits there until somebody sets off (`los`), like at the start. */
   betrete(o: Ort) { this.ort?.verlasse?.();
-    const alt = this.ort as Ort | undefined; if (alt && (o.constructor as OrtKlasse).schmilzt && this.phase !== 'lobby') this.fange(); this.ort = o; this.pass.scene = o.szene; this.nr = 0; this.tiefe = 1; this.phaseT = this.ruhe = 0; this.fertig = false; this.staub = []; this.camOk = false; this.gier = 0; if (this.phase !== 'lobby') this.phase = 'reise'; o.szene.add(this.schnee.o, this.staubF.o, this.scheinF.o); o.start(); for (const p of this.leute.values()) { Object.assign(p, o.platz(p.nr), { vx: 0, vz: 0, sterne: 0 }); p.w.dreh = Math.PI; o.szene.add(p.w.o); o.auslese?.alle(p.w.o); }
+    const alt = this.ort as Ort | undefined; if (alt && (o.constructor as OrtKlasse).schmilzt) this.fange(); this.ort = o; this.pass.scene = o.szene; this.nr = 0; this.tiefe = 1; this.phaseT = this.ruhe = 0; this.fertig = false; this.staub = []; this.camOk = false; this.gier = 0; if (alt && (o.constructor as OrtKlasse).faellt) this.phase = 'reise'; else { this.phase = 'lobby'; this.dist = 14; } o.szene.add(this.schnee.o, this.staubF.o, this.scheinF.o); o.start(); for (const p of this.leute.values()) { Object.assign(p, o.platz(p.nr), { vx: 0, vz: 0, sterne: 0 }); p.w.dreh = Math.PI; o.szene.add(p.w.o); o.auslese?.alle(p.w.o); }
     if (alt && alt !== o) this.raeumeAuf(alt, o);
   }
   /** Keeps the picture on the screen, so that it can melt off the next place. */

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { NUR_SCHATTEN } from './auslese.ts';
 /** So many milliseconds of one picture the preparation of the next place may take. */
 const ANTEIL = 5;
 /** Does long work in small pieces between the pictures, so that the game never stands still. While nothing is shown yet, it hurries. */
@@ -26,7 +27,7 @@ export async function waerme(gl: T.WebGLRenderer, szene: T.Scene, cam: T.Perspec
   szene.updateMatrixWorld(true); const alle = [szene, ...gaeste].flatMap(zeichenbar), fertig = new Set<string>(), warten: Promise<unknown>[] = [], nebenher = !!gl.getContext().getExtension('KHR_parallel_shader_compile'), pause = () => (nebenher ? h.luft() : h.leer(gl));
   const uebersetze = (d: Ding, m: T.Material) => { const k = [m.uuid, d.isInstancedMesh, !!d.instanceColor, d.isSkinnedMesh, d.receiveShadow, Object.keys(d.geometry.attributes).join(), Object.keys(d.geometry.morphAttributes).join()].join(' '); if (fertig.has(k)) return false; fertig.add(k); const alt = d.material, kinder = d.children; d.material = m; d.children = []; try { warten.push(mit(() => gl.compileAsync(d, auge, szene)).catch(() => {})); } finally { d.material = alt; d.children = kinder; } return true; };
   for (const d of alle) {
-    if (d.layers.mask & 1) for (const m of [d.material].flat()) if (uebersetze(d, m)) await pause();
+    if (d.layers.mask !== 1 << NUR_SCHATTEN) for (const m of [d.material].flat()) if (uebersetze(d, m)) await pause();
     // What throws a shadow is drawn once more with this one, set up as three.js does it.
     const t = d.customDepthMaterial as T.MeshDepthMaterial | undefined, m = [d.material].flat()[0] as T.MeshStandardMaterial; if (t && d.castShadow && gl.shadowMap.enabled) { t.side = m.shadowSide ?? KEHRT[m.side]; t.alphaTest = m.alphaTest; t.map = m.map ?? null; if (uebersetze(d, t)) await pause(); }
   }

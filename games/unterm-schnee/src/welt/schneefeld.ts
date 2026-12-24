@@ -26,7 +26,7 @@ export class Schneefeld implements Ort {
     this.zeichen = new SteinZeichen(this.wald.steine); this.szene.add(this.zeichen.o, this.himmel.o, this.boden.o, this.wald.o, this.strahl.o, this.mond, this.mond.target, new T.HemisphereLight('#5f86c8', '#141c2c', 0.13));
     this.wald.onKugel = (nr, kx, kz) => { if (Math.hypot(kx - w.mitte.x, kz - w.mitte.z) < 40) w.on('kugel', nr, null, kx); }; this.wald.onStein = (i) => w.on('stein', i); this.wald.onSchnee = (a, c) => this.rieseln(a, c);
     yield; this.sterne = STERNE.map((o, i) => ({ i, z: 'oben', p: V(o.x, 60, o.z), v: V(), n: V(o.x, 0, o.z), t: 0, wer: null, huepf: 0, k: 0 }));
-    this.gast = new Wesen(w, this, m, { dinge: SCHNEEKRAM, erster: { x: 6.5, z: 41, dreh: -0.35 }, maenner: () => (w.phase === 'baum' ? 7 : [1, 1, 3, 4, 5][w.nr] ?? 5), erlaubt: (x, z) => Math.hypot(x - SEE.x, z - SEE.z) > SEE.r + 2 && Math.hypot(x - BAUM.x, z - BAUM.z) > 8 && Math.hypot(x, z) < 95 });
+    this.gast = new Wesen(w, this, m, { dinge: SCHNEEKRAM, mann: (x, z) => Math.hypot(x - SEE.x, z - SEE.z) > SEE.r + 2 && Math.hypot(x - BAUM.x, z - BAUM.z) > 8 && Math.hypot(x, z) < 95 });
   }
   start() { this.w.gl.setClearColor('#0b1626'); this.w.mitte.set(START.x, 0, START.z); }
   platz(nr: number) { return this.w.phase === 'lobby' ? { x: START.x + [0, -1.5, 1.4, -2.8, 2.7, -0.8, 0.7, 2][nr], z: START.z + [0, 0.5, 0.2, 1, 0.9, -1.6, -1.8, -1.2][nr] } : { x: this.w.mitte.x + Math.sin(nr * 2.4) * 2, z: this.w.mitte.z + Math.cos(nr * 2.4) * 2 }; }
