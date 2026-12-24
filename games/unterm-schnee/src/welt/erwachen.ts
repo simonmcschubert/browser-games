@@ -1,6 +1,7 @@
 import * as T from 'three';
-import { FELL, SEE, START, hoehe, stufe, wald, zug } from '../regeln.ts';
+import { SEE, START, hoehe, stufe, wald, zug } from '../regeln.ts';
 import { G, GLSL, stoff } from './glsl.ts';
+import { Auslese } from './auslese.ts';
 import { Himmel } from './himmel.ts';
 import { Boden } from './boden.ts';
 import { Wald } from './wald.ts';
@@ -15,18 +16,20 @@ const VOR = { x: SEE.x, z: SEE.z + 29 };
 interface Station { wer: Person; x: number; z: number; i: number; z6: 'dunkel' | 'steigt' | 'brennt'; t: number; nah: number }
 /** Place 6: the lake is an eye, the hills stand up, the antlers carry the stars, and the giant walks into the morning. */
 export class Erwachen implements Ort {
-  static bilder = [...new Set(['berge', 'eis', 'fell', 'milchstrasse', 'rinde', 'rinde-normal', 'schnee-hoehe', 'schnee-normal', 'stein', 'stein-normal', 'tanne-ast', '6-iris', '6-lid', '6-lid-normal', '6-pelz', '6-pelz-normal', '6-geweih', '6-geweih-normal', '6-morgen', '6-wolkenmeer'])]; static modelle = ['baum', 'steine', 'tanne-1', 'tanne-2', 'tanne-3', '6-krone', '6-tier'];
-  szene = new T.Scene(); hart: { x: number; z: number; r: number }[] = []; schneefall = 0.9; auge: Auge; krone: Krone; weite: Weite; plaetze: Station[] = []; akt: 'feld' | 'krone' | 'weite' = 'feld'; augeT = -1; kroneT = 0; finT = -1;
-  private w: Welt; private feld = new T.Group(); private himmel: Himmel; private boden: Boden; private wald: Wald; private mond = new T.DirectionalLight('#a4bfff', 0.42); private karten: (T.Texture | null)[]; private weich = new T.DirectionalLight('#86b4d8', 0.16); private halb = new T.HemisphereLight('#5f86c8', '#141c2c', 0.13); private weiss = { k: { value: 0 }, f: { value: new T.Color('#9fb6d8') }, r: { value: 0 } }; private still = 0; private guete = 1; private ziel = new T.Vector2(); private ruck = 0; private beben = 0; private gesagt = new Set<string>(); private wartet = 0;
-  constructor(w: Welt, m: Record<string, T.Object3D>) {
-    this.w = w; const x = w.tex; for (const n of ['6-pelz', '6-pelz-normal', '6-geweih', '6-geweih-normal', '6-lid', '6-lid-normal']) x[n].wrapS = x[n].wrapT = T.RepeatWrapping; for (const n of ['6-morgen', '6-wolkenmeer']) { x[n].wrapS = T.RepeatWrapping; x[n].wrapT = T.ClampToEdgeWrapping; x[n].needsUpdate = true; }
+  static nr = 6; static bilder = [...new Set(['berge', 'eis', 'fell', 'milchstrasse', 'rinde', 'rinde-normal', 'schnee-hoehe', 'schnee-normal', 'stein', 'stein-normal', 'tanne-ast', '6-iris', '6-lid', '6-lid-normal', '6-pelz', '6-pelz-normal', '6-geweih', '6-geweih-normal', '6-morgen', '6-wolkenmeer'])]; static modelle = ['baum', 'steine', 'tanne-1', 'tanne-2', 'tanne-3', '6-krone', '6-tier'];
+  szene = new T.Scene(); auslese = new Auslese(this.szene); hart: { x: number; z: number; r: number }[] = []; schneefall = 0.9; auge!: Auge; krone!: Krone; weite!: Weite; plaetze: Station[] = []; akt: 'feld' | 'krone' | 'weite' = 'feld'; augeT = -1; kroneT = 0; finT = -1;
+  private w: Welt; private feld = new T.Group(); private himmel!: Himmel; private boden!: Boden; private wald!: Wald; private mond = new T.DirectionalLight('#a4bfff', 0.42); private karten!: (T.Texture | null)[]; private weich = new T.DirectionalLight('#86b4d8', 0.16); private halb = new T.HemisphereLight('#5f86c8', '#141c2c', 0.13); private weiss = { k: { value: 0 }, f: { value: new T.Color('#9fb6d8') }, r: { value: 0 } }; private still = 0; private guete = 1; private ziel = new T.Vector2(); private ruck = 0; private beben = 0; private gesagt = new Set<string>(); private wartet = 0;
+  constructor(w: Welt) { this.w = w; }
+  *baue(m: Record<string, T.Object3D>): Generator<void> {
+    const w = this.w, x = w.tex; for (const n of ['6-pelz', '6-pelz-normal', '6-geweih', '6-geweih-normal', '6-lid', '6-lid-normal']) x[n].wrapS = x[n].wrapT = T.RepeatWrapping; for (const n of ['6-morgen', '6-wolkenmeer']) { x[n].wrapS = T.RepeatWrapping; x[n].wrapT = T.ClampToEdgeWrapping; x[n].needsUpdate = true; }
     const kopf = (a: number, b: number) => Math.hypot((a - SEE.x) * 0.92, SEE.z - b - 5) < 63 && b < SEE.z + 12, frei = (a: number, b: number) => Math.abs(a - SEE.x) < 17 && b > SEE.z && b < SEE.z + 70, weg = (a: number, b: number) => { const k = Math.max(0, Math.min(1, (START.x - a) / (START.x - VOR.x))); return Math.abs(b - misch(START.z, VOR.z, k)) < 6 && a < START.x + 3; }, alle = wald(), hang = alle.filter((b) => kopf(b.x, b.z));
     for (let i = 0; i < 70; i++) { const a = i * 2.39996, r = 30 + 34 * Math.sqrt(i / 70), b = { x: SEE.x + Math.cos(a) * r, z: SEE.z - 5 + Math.sin(a) * r }; if (kopf(b.x, b.z) && b.z < SEE.z - 4 && !hang.some((h) => Math.hypot(h.x - b.x, h.z - b.z) < 4.5)) hang.push({ ...b, art: (i % 3) as 0 | 1 | 2, s: 0.7 + ((i * 0.618) % 1) * 0.6, dreh: a, kugeln: false }); }
-    this.himmel = new Himmel(x.milchstrasse, x.berge, w.leicht ? 256 : 768); this.boden = new Boden({ sn: x['schnee-normal'], sh: x['schnee-hoehe'], eis: x.eis, fell: x.fell }); this.karten = [G.uKarte.value, G.uSpur.value, G.uAurora.value]; this.wald = new Wald(m, x, w.px, alle.filter((b) => !kopf(b.x, b.z) && !frei(b.x, b.z) && !weg(b.x, b.z)));
-    this.auge = new Auge(x, w.px, w.leicht); this.krone = new Krone(w, m); this.weite = new Weite(w, m); this.hart = [{ x: SEE.x, z: SEE.z, r: SEE.r + 1.5 }, ...this.wald.hart];
-    // The warm wind has melted a wide patch where everybody comes out: again the long brown grass.
-    { const h = this.boden.halme, M = new T.Matrix4(), dx = START.x - FELL.x, dz = START.z - FELL.z, e = h.instanceMatrix.array as Float32Array; for (let i = 0; i < h.count; i++) { h.getMatrixAt(i, M); e[i * 16 + 12] += dx; e[i * 16 + 14] += dz; e[i * 16 + 13] = hoehe(e[i * 16 + 12], e[i * 16 + 14]) - 0.06; } h.instanceMatrix.needsUpdate = true; }
-    this.mond.position.copy(G.uMond.value).multiplyScalar(120); this.mond.castShadow = !w.leicht; const s = this.mond.shadow, b = 46; s.mapSize.set(2048, 2048); s.camera.near = 10; s.camera.far = 260; s.camera.left = s.camera.bottom = -b; s.camera.right = s.camera.top = b; s.bias = -0.0006; s.normalBias = 0.08; s.radius = 3;
+    this.himmel = new Himmel(x.milchstrasse, x.berge, w.leicht ? 256 : 768); this.boden = new Boden({ sn: x['schnee-normal'], sh: x['schnee-hoehe'], eis: x.eis, fell: x.fell }, this.auslese, START); yield* this.boden.baue(); this.karten = [G.uKarte.value, G.uSpur.value, G.uAurora.value];
+    this.mond.castShadow = !w.leicht; { const s = this.mond.shadow, b = 46; s.mapSize.set(2048, 2048); s.camera.near = 10; s.camera.far = 260; s.camera.left = s.camera.bottom = -b; s.camera.right = s.camera.top = b; s.bias = -0.0006; s.normalBias = 0.08; s.radius = 3; s.camera.updateProjectionMatrix(); }
+    // The warm wind has melted a wide patch where everybody comes out: again the long brown grass, see `Boden`.
+    yield; this.wald = new Wald(); yield* this.wald.baue(m, x, w.px, w.gl, this.auslese, this.mond, alle.filter((b) => !kopf(b.x, b.z) && !frei(b.x, b.z) && !weg(b.x, b.z)));
+    yield; this.auge = new Auge(); yield* this.auge.baue(x, w.px, w.leicht); yield; this.krone = new Krone(); yield* this.krone.baue(w, m, this.auslese); yield; this.weite = new Weite(w, m); yield; this.hart = [{ x: SEE.x, z: SEE.z, r: SEE.r + 1.5 }, ...this.wald.hart];
+    this.mond.position.copy(G.uMond.value).multiplyScalar(120);
     this.weich.position.set(-0.3, 0.8, 1); this.feld.add(this.boden.o, this.wald.o, this.auge.o); this.pflanze(m, x, hang); this.szene.add(this.himmel.o, this.feld, this.krone.o, this.weite.o, this.mond, this.mond.target, this.weich, this.halb); this.baueWeiss(); this.wald.baum.front.value = 1.15; this.wald.onKugel = (nr, kx, kz) => { if (Math.hypot(kx - w.mitte.x, kz - w.mitte.z) < 40) w.on('kugel', nr, null, kx); };
   }
   /** Firs that grow on the head: they lean with it, tip over and go down with the snow. */
@@ -48,6 +51,7 @@ export class Erwachen implements Ort {
   }
   tritt(p: Person, x: number, z: number, r: number) { if (this.akt === 'feld') { this.boden.stapfe(x, z, r); this.w.on('schritt', 0, p, x); } else if (this.akt === 'krone') this.w.on(Math.hypot(x, z) > 6 ? 'tritt6' : 'schritt', 0, p, x); }
   schlaeft() { /* nothing is carried here */ }
+  get nebenher() { return [...this.himmel.nebenher, ...this.boden.nebenher]; }
   vorher(gl: T.WebGLRenderer) { this.himmel.zeichne(gl, this.w.t); if (this.akt === 'feld') this.boden.zeichne(gl); }
   /** For the simulated phones: something to print, and how far the story is. */
   get sterne() { return this.plaetze.map((s) => ({ z: s.z6 })); }
@@ -123,7 +127,7 @@ export class Erwachen implements Ort {
       von.set(X - fx * w.dist, M.y + misch(2.6 + w.dist * 0.14, 6.6 + w.dist * 0.10, nah) + 10 * stufe(ERHEBT, ERHEBT + 9, t), M.z - fz * w.dist); von.y = Math.max(von.y, boden(von.x, von.z) + 1.5); const n = Math.atan2(M.y + 0.9 - von.y, w.dist) + 0.16; auf.set(von.x + fx * 20, von.y + Math.tan(n) * 20, von.z + fz * 20); if (nah > 0) { const z = V(misch(X, SEE.x, 0.6), 7.4 + 2.6 * stufe(3, 12, t) - 1.3 * stufe(27, 44, t) + 6 * stufe(ERHEBT, ERHEBT + 7, t), SEE.z + 6); auf.lerp(z, nah); } fov = misch(44, 48, nah); tempo = t > 0 ? 1.1 : 1.9;
     } else if (this.akt === 'krone') { w.gier += (0 - w.gier) * Math.min(1, dt); fov = this.krone.kamera(von, auf, M, w.weit, this.kroneT, this.finT); tempo = this.finT > 0 ? 0.9 : 1.5; } else { fov = this.weite.kamera(von, auf, this.finT); tempo = 30; }
     if (this.beben > 0.01 && this.akt !== 'weite') { const b = this.beben * 0.16, t = w.t; auf.x += (Math.sin(t * 23) + Math.sin(t * 31.7)) * b; auf.y += (Math.sin(t * 27.1) + Math.sin(t * 19.3)) * b; }
-    if (Math.abs(c.fov - fov) > 12 || !w.camOk) { c.fov = fov; c.updateProjectionMatrix(); } w.stelle(dt, von, auf, tempo, fov); w.px.value = (w.gl.domElement.height) / (2 * Math.tan((c.fov / 2) * Math.PI / 180));
+    if (Math.abs(c.fov - fov) > 12 || !w.camOk) { c.fov = fov; c.updateProjectionMatrix(); } w.stelle(dt, von, auf, tempo, fov); w.px.value = w.hoch / (2 * Math.tan((c.fov / 2) * Math.PI / 180));
     G.uFrei.value.set(M.x, M.y + 1.1, M.z, this.akt === 'feld' ? Math.min(9, 2.6 + w.weit) : 0); if (this.akt === 'feld') { const s = 68 / 2048 * 4, fx = Math.sin(w.gier), fz = -Math.cos(w.gier); this.mond.target.position.set(Math.round((M.x + fx * 12) / s) * s, M.y, Math.round((M.z + fz * 12) / s) * s); } else this.mond.target.position.set(0, 20, 0); this.mond.position.copy(this.mond.target.position).addScaledVector(G.uMond.value, 120);
   }
   weiter() {
