@@ -2,34 +2,34 @@
   {
     "id": "polterprix",
     "title": "Polterprix",
-    "pitch": "Race possessed furniture in split screen.",
-    "players": "1 or 2 players on one keyboard"
-  },
-  {
-    "id": "thornkeep",
-    "title": "Thornkeep",
-    "pitch": "Build towers and protect the last moon moth.",
-    "players": "1 player"
-  },
-  {
-    "id": "overcommit",
-    "title": "Overcommit",
-    "pitch": "Send enough spirits to win, but keep enough at home.",
-    "players": "1 player against up to 11 rivals"
+    "pitch": "Race haunted furniture.",
+    "players": "1–2 players"
   },
   {
     "id": "lanternfall",
     "folder": "unterm-schnee",
     "was": "unterm-schnee",
     "title": "Lanternfall",
-    "pitch": "Walk into a winter night together.",
-    "players": "1 to 8 players, each with a phone"
+    "pitch": "Explore a strange winter night together.",
+    "players": "1–8 players"
   },
   {
     "id": "sproutbreak",
     "was": "silent-bite",
     "title": "Sproutbreak",
-    "pitch": "Cook Christmas dinner together. It bites back.",
-    "players": "1 to 4 players, on phones or the keyboard"
+    "pitch": "Cook a Christmas dinner.",
+    "players": "1–4 players"
+  },
+  {
+    "id": "overcommit",
+    "title": "Overcommit",
+    "pitch": "Be the last sanctuary standing.",
+    "players": "1 player"
+  },
+  {
+    "id": "thornkeep",
+    "title": "Thornkeep",
+    "pitch": "Tower defense.",
+    "players": "1 player"
   }
 ]

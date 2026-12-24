@@ -57,15 +57,14 @@ async function home() {
   const text = file => readFileSync('home/' + file, 'utf8').trim(), safe = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
   const picture = name => { const data = readFileSync('home/art/' + name), [width, height] = size(name, data); return `src="${save('', name, data)}" width="${width}" height="${height}"`; };
   const shown = games.filter(g => !g.hidden); // hidden: online, but without a card on the home page
-  const cards = shown.map(g => `<a id="${g.id}" href="${g.id}/">
-<img class="view" ${picture(g.id + '.avif')} alt="">
-<img class="logo" ${picture(g.id + (existsSync(`home/art/${g.id}-logo.svg`) ? '-logo.svg' : '-logo.avif'))} alt="${safe(g.title)}">
-<span class="info"><span class="pitch">${safe(g.pitch)}</span><span>${safe(g.players)}</span><span class="play">Play</span></span></a>`);
+  const cards = shown.map((g, i) => `<a id="${g.id}" href="${g.id}/"${i ? '' : ' aria-current="true"'}>
+<span class="view"><img class="art" ${picture(g.id + '.avif')} alt=""><img class="logo" ${picture(g.id + (existsSync(`home/art/${g.id}-logo.svg`) ? '-logo.svg' : '-logo.avif'))} alt="${safe(g.title)}"></span>
+<span class="info"><span class="text"><span class="pitch">${safe(g.pitch)}</span><span class="players">${safe(g.players)}</span></span><span class="play">Play</span></span></a>`);
   const letters = [...new Set(text('index.html') + JSON.stringify(shown) + 'Play')].join('');
   const font = await subset(readFileSync('node_modules/@fontsource/figtree/files/figtree-latin-600-normal.woff2'), letters, { targetFormat: 'woff2' });
   const style = `@font-face{font-family:Figtree;font-weight:600;src:url(data:font/woff2;base64,${font.toString('base64')})}` + text('style.css').replace(/\n\s*/g, ''), script = text('script.js');
-  // The browser gets a game ready as soon as the pointer or finger settles on it.
-  const rules = JSON.stringify({ prerender: [{ where: { href_matches: shown.map(g => `/${g.id}/`) }, eagerness: 'moderate' }] });
+  // The browser gets the selected game ready as soon as the pointer or finger settles on it.
+  const rules = JSON.stringify({ prerender: [{ where: { selector_matches: 'main a[aria-current]' }, eagerness: 'moderate' }] });
   const parts = { ICON: save('', 'icon.svg', text('icon.svg')), STYLE: style, RULES: rules, GAMES: cards.join('\n'), SCRIPT: script };
   writeFileSync('dist/index.html', text('index.html').replace(/\b(ICON|STYLE|RULES|GAMES|SCRIPT)\b/g, (_, k) => parts[k]));
   writeFileSync('dist/404.html', text('404.html'));
