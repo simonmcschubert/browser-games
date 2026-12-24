@@ -151,6 +151,7 @@ export class Main extends Control {
         case Mode.SETTINGS:
           this._action('back');
           break;
+        case Mode.TITLE:
         case Mode.RESULTS:
           this._action('quit');
           break;

@@ -31,15 +31,22 @@ async function play(part, path, work) {
   ok(part, !errors.length, 'no errors ' + errors.join(' | ').slice(0, 400)); console.log(`     ${part}: ${(bytes / 1e6).toFixed(2)} MB sent`); await context.close();
 }
 const quit = async (page, ok) => { await page.waitForURL(url, { timeout: process.env.CI ? 30000 : 5000 }).catch(() => {}); ok(page.url() === url, 'quitting returns to all games'); };
+const escape = async (page, ok, path, ready) => { await page.goto(url + path); await page.waitForSelector(ready); await page.keyboard.press('Escape'); await page.waitForURL(url, { timeout: process.env.CI ? 30000 : 5000 }).catch(() => {}); ok(page.url() === url, 'Esc on the start page returns to all games'); };
 await Promise.all([
   open('home', '', async (page, ok) => {
     ok(await page.locator('main a').count() === games.length, 'all games are there'); const ids = [];
-    for (let i = 0; i < games.length; i++) { await page.keyboard.press('ArrowRight'); ids.push(await page.evaluate(() => document.activeElement.id)); }
-    ok(new Set(ids).size === games.length && !ids.includes(''), 'arrow keys choose: ' + ids);
+    // The selected game is the only marked one, and it ends up in the middle.
+    const chosen = () => page.locator('main a[aria-current]').evaluateAll(all => all.map(a => a.id).join()), middle = id => page.waitForFunction(id => { const b = document.getElementById(id).getBoundingClientRect(); return Math.abs(b.x + b.width / 2 - innerWidth / 2) < 3; }, id);
+    ok(await chosen() === games[0].id, 'the first game is selected');
+    for (let i = 0; i < games.length; i++) { await page.keyboard.press('ArrowRight'); ids.push(await chosen()); await middle(ids[i]); }
+    ok(ids.join() === [...games.slice(1), games[0]].map(g => g.id).join(), 'arrow keys choose: ' + ids);
+    await page.waitForTimeout(400); const side = games[1].id; await page.locator('#' + side).click({ position: { x: 30, y: 200 } }); await middle(side); ok(page.url() === url && await chosen() === side, 'a click at the side selects');
+    await page.waitForTimeout(400); await page.evaluate(() => { document.querySelector('main').scrollLeft = 1e5; }); await page.waitForSelector(`#${games.at(-1).id}[aria-current]`); await middle(games.at(-1).id); ok(await chosen() === games.at(-1).id, 'scrolling selects');
     await page.evaluate(() => Promise.all([...document.images].map(i => i.decode()))); ok(true, 'all pictures load');
     await page.setViewportSize({ width: 390, height: 780 }); ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a phone');
-    await page.setViewportSize({ width: 1280, height: 760 }); await page.locator('#thornkeep').hover(); await page.waitForTimeout(1500); await page.locator('#thornkeep').click();
-    await page.waitForSelector('html[data-ready=yes]'); ok(page.url() === url + 'thornkeep/', 'a click opens the game');
+    await page.setViewportSize({ width: 1280, height: 760 }); await middle('thornkeep'); await page.locator('#thornkeep').hover(); await page.waitForTimeout(1500); await page.locator('#thornkeep').click();
+    await page.waitForSelector('html[data-ready=yes]'); ok(page.url() === url + 'thornkeep/', 'a click on the selected game opens it');
+    await page.goto(url); await page.keyboard.press('ArrowRight'); await middle(games[1].id); await page.waitForTimeout(400); await page.evaluate(() => { document.querySelector('main').scrollLeft = 1e5; }); await page.waitForSelector(`#${games.at(-1).id}[aria-current]`); await page.keyboard.press('Enter'); await page.waitForURL(url + games.at(-1).id + '/'); ok(true, 'Enter opens the selected game');
   }),
   open('headers', '', async (page, ok) => {
     const html = await (await get(url)).text(), head = async p => (await get(url + p)).headers;
@@ -51,7 +58,7 @@ await Promise.all([
     await page.waitForSelector('.menu .btn'); await page.getByRole('button', { name: /Quick race/ }).click(); await page.waitForSelector('.setup'); ok(true, 'the setup opens');
     for (const k of ['Space', 'Space', 'Space', 'Slash', 'Slash', 'Slash']) await page.keyboard.press(k); await page.waitForSelector('.tracks'); ok(true, 'both players join on one keyboard');
     await page.keyboard.press('Space'); await page.waitForTimeout(2500); ok(!await page.locator('.tracks').count(), 'a race starts');
-    await page.reload(); await page.getByRole('button', { name: 'Quit' }).click(); await quit(page, ok);
+    await page.reload(); await page.getByRole('button', { name: 'Quit' }).click(); await quit(page, ok); await escape(page, ok, 'polterprix/', '.menu .btn');
   }),
   open('polterprix-phone', 'polterprix/', async (page, ok) => {
     await page.click('text=Smartphones'); await page.waitForSelector('.qr svg'); const code = await page.locator('.code').innerText(), phone = await page.context().newPage(); await phone.setViewportSize({ width: 390, height: 760 }); await phone.goto(url + 'polterprix/phone#' + code);
@@ -62,12 +69,12 @@ await Promise.all([
     const box = await page.locator('#ground').boundingBox(), gold = () => page.locator('#gold').innerText(), before = await gold();
     await page.mouse.move(box.x + box.width * 0.42, box.y + box.height * 0.45); await page.waitForTimeout(100); await page.keyboard.press('e'); await page.waitForTimeout(200); ok(await gold() !== before, 'a tower grows');
     await page.keyboard.press('Space'); await page.waitForTimeout(1200); ok(/Pause/.test(await page.locator('#start').innerText()), 'a wave runs');
-    await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'Quit game' }).first().click(); await quit(page, ok);
+    await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'Quit game' }).first().click(); await quit(page, ok); await escape(page, ok, 'thornkeep/', 'html[data-ready=yes]');
   }),
   open('overcommit', 'overcommit/?test', async (page, ok) => {
     await page.waitForSelector('.ready'); const mode = () => page.evaluate(() => game.ui.mode), title = await mode();
     await page.keyboard.press('Enter'); await page.waitForTimeout(700); ok(await mode() !== title && await page.evaluate(() => game.game.elapsed > 0), 'a battle runs');
-    await page.keyboard.press('Escape'); await page.waitForTimeout(200); await page.evaluate(() => { game._action('quit'); game._action('quit'); }); await quit(page, ok);
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200); await page.evaluate(() => { game._action('quit'); game._action('quit'); }); await quit(page, ok); await escape(page, ok, 'overcommit/', '.ready');
   }),
   open('lanternfall', 'lanternfall/?leicht&test=4', async (page, ok) => {
     await page.click('#los'); await page.waitForFunction(() => spiel.code && document.querySelector('#tor.weg')); ok(true, 'the TV opens a room');
@@ -82,7 +89,7 @@ await Promise.all([
     const gone = await join(); await page.waitForFunction(() => spiel.welt.leute.size === 2); await gone.close(); await page.waitForFunction(() => [...spiel.handys.values()].some(h => !h.da));
     await phone.mouse.up(); await page.evaluate(() => { spiel.welt.phase = 'ende'; spiel.welt.schwarz = 1; spiel.welt.on('ende'); }); await phone.getByRole('button', { name: 'Go on' }).waitFor(); ok(await page.evaluate(() => spiel.welt.phase === 'lobby' && !document.querySelector('#lobby.weg') && location.search.includes('ort=2')) && await count() === 1, 'the next place waits with the code, without the one who left');
     const late = await join(); await page.waitForFunction(() => spiel.welt.leute.size === 2); ok(await page.evaluate(() => spiel.welt.phase === 'lobby'), 'somebody joins in the break'); await phone.click('#rein'); await page.waitForFunction(() => spiel.welt.phase === 'reise' && document.querySelector('#lobby.weg')); ok(true, 'one tap goes on'); await late.close();
-    await phone.goto(url + 'unterm-schnee/handy#ABCD'); ok(phone.url() === url + 'lanternfall/handy#ABCD', 'the old address leads to the new one'); await page.keyboard.press('Escape'); await page.waitForSelector('#los:enabled'); ok(await page.evaluate(() => !location.search), 'Esc exits to the start page'); await page.keyboard.press('Escape'); await quit(page, ok);
+    await phone.goto(url + 'unterm-schnee/handy#ABCD'); ok(phone.url() === url + 'lanternfall/handy#ABCD', 'the old address leads to the new one'); await page.keyboard.press('Escape'); await page.waitForSelector('#los:enabled'); ok(await page.evaluate(() => !location.search), 'Esc exits to the start page'); await page.keyboard.press('Escape'); await quit(page, ok); await escape(page, ok, 'lanternfall/', '#los:enabled');
   }),
   open('sproutbreak', 'sproutbreak/?test', async (page, ok) => {
     await page.evaluate(() => localStorage.setItem('silentbite.save.v1', JSON.stringify({ settings: { quality: 'low' } }))); await page.reload(); await page.waitForSelector('.qr svg'); const code = await page.locator('.code').textContent(), phone = await page.context().newPage(); await phone.setViewportSize({ width: 390, height: 760 }); await phone.goto(url + 'sproutbreak/phone#' + code); await phone.waitForSelector('body[data-s=pad]'); ok(true, 'a phone joins');
@@ -90,7 +97,7 @@ await Promise.all([
     await tap('#a', '.courses'); await tap('#a', '.intro'); await tap('#a', '.hud'); ok(true, 'the phone opens a kitchen'); await page.waitForSelector('.bubble img'); ok(/carrots/.test(await page.locator('.lesson .coach').innerText()), 'the first dinner says what to do'); await phone.waitForFunction(() => /carrots/.test(document.getElementById('note2').textContent)); ok(true, 'the phone says it, too'); await page.waitForFunction(() => game.kitchen.time > 0); const at = i => page.evaluate(i => game.kitchen.cooks[i].x, i), [a, b] = [await at(0), await at(1)], box = await phone.locator('#stick').boundingBox();
     await phone.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await phone.mouse.down(); await phone.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2); await page.keyboard.down('KeyD'); await page.waitForFunction(([a, b]) => Math.abs(game.kitchen.cooks[0].x - a) > .3 && Math.abs(game.kitchen.cooks[1].x - b) > .3, [a, b]); ok(true, 'phone and keyboard walk'); await page.keyboard.up('KeyD');
     const old = await page.context().newPage(); await old.goto(url + 'silent-bite/phone#ABCD'); ok(old.url() === url + 'sproutbreak/phone#ABCD', 'the old address leads to the new one'); await old.close();
-    await phone.close(); await page.waitForSelector('.pause'); ok(/lost the phone/.test(await page.locator('.pause h2').textContent()), 'a lost phone pauses'); await page.getByRole('button', { name: 'Leave the kitchen' }).click(); await page.waitForSelector('.courses'); await page.keyboard.press('Escape'); await page.waitForSelector('.title'); await page.getByRole('button', { name: 'All games' }).click(); await quit(page, ok);
+    await phone.close(); await page.waitForSelector('.pause'); ok(/lost the phone/.test(await page.locator('.pause h2').textContent()), 'a lost phone pauses'); await page.getByRole('button', { name: 'Leave the kitchen' }).click(); await page.waitForSelector('.courses'); await page.keyboard.press('Escape'); await page.waitForSelector('.title'); await page.getByRole('button', { name: 'All games' }).click(); await quit(page, ok); await escape(page, ok, 'sproutbreak/', '.title');
   }),
 ]);
 await browser.close(); if (server) process.kill(-server.pid);

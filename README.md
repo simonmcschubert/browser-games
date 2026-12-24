@@ -3,10 +3,10 @@
 One website for all browser games: https://games.simonmcschubert.workers.dev
 
 - [Polterprix](games/polterprix/README.md): split-screen racing with possessed furniture
-- [Thornkeep](games/thornkeep/README.md): tower defense
-- [Overcommit](games/overcommit/README.md): real-time strategy
 - [Lanternfall](games/unterm-schnee/README.md): exploring together, one TV and up to eight phones
 - [Sproutbreak](games/sproutbreak/README.md): cooking a Christmas dinner that bites back, with one to four players
+- [Overcommit](games/overcommit/README.md): real-time strategy
+- [Thornkeep](games/thornkeep/README.md): tower defense
 
 One Cloudflare Worker named `games` serves everything as plain files, so requests are free and unlimited. Only `/api/*` runs code ([server/index.ts](server/index.ts)): it passes messages between the big screen and the phones of Lanternfall, Polterprix and Sproutbreak through a Durable Object. The free plan allows 100,000 requests a day for all of them together; 20 messages from a phone count as one request.
 
@@ -44,7 +44,7 @@ gh variable delete PUBLISHING && gh workflow run publish.yml   # go on, and publ
 
 - `games/<id>/`: one folder per game. Every `*.html` file directly in it becomes a page. The page names its script, style and pictures with relative addresses, for example `src/page.js`.
 - `shared/`: code that several games use, such as the line between phone and big screen.
-- `home/`: the page that shows all games. [games.json](games.json) sets their order and texts.
+- `home/`: the page that shows all games. [games.json](games.json) sets their order and texts: games for several players first, Thornkeep last. The card in the middle is the selected one.
 - [build.mjs](build.mjs): packs everything into `dist`. File names there change with their content, so browsers use their stored copies at once. Fonts are cut down to the letters the game uses.
 
 Pictures are stored ready for the web (AVIF, or WebP where it is smaller). The larger originals and the older history are in the archived repositories [polterprix](https://github.com/simonmcschubert/polterprix), [thornkeep](https://github.com/simonmcschubert/thornkeep) and [overcommit](https://github.com/simonmcschubert/overcommit).
@@ -52,7 +52,7 @@ Pictures are stored ready for the web (AVIF, or WebP where it is smaller). The l
 ## Add a game
 
 1. Create `games/<id>/` with an `index.html` and add the game to `games.json`. For a renamed game, `folder` names its source folder and `was` its former address, which then redirects.
-2. Add `home/art/<id>.avif` and `home/art/<id>-logo.avif` or `.svg`, and a color block for the id in [style.css](home/style.css).
+2. Add `home/art/<id>.avif` and `home/art/<id>-logo.avif` or `.svg`, and a line for the id in [style.css](home/style.css): the part of the picture that phones show, the colors and the logo's width.
 3. Add a check to [test/site.mjs](test/site.mjs).
 
-Quitting a game opens `../`. All games share one browser storage, so each game's keys need their own prefix.
+Quitting a game opens `../`, and so does Esc on its start page. All games share one browser storage, so each game's keys need their own prefix.

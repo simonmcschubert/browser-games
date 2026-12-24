@@ -1276,7 +1276,7 @@ document.addEventListener('keydown', (e) => {
   if (key === 'f') return toggleFullscreen();
   if (key === '?') return $('guide').click();
   if (atMenu()) {
-    if (key === 'escape' && run) showMenu(false);
+    if (key === 'escape') return run ? showMenu(false) : quit();
     if (key === 'arrowup' || key === 'arrowdown') {
       const items = [...$('menu').querySelectorAll('button:not([hidden])')];
       const next = items.indexOf(document.activeElement) + (key === 'arrowup' ? -1 : 1);

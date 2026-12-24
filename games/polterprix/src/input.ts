@@ -8,7 +8,7 @@ export type MenuAct = 'left' | 'right' | 'up' | 'down' | 'ok' | 'back' | 'pause'
 export type Device = 'keys' | 'pad' | 'phone';
 /** Keyboard, gamepads and phones. One pad belongs to player 2 (player 1 has the keyboard); two pads take one player each. */
 export class Controls {
-  held = new Set<string>(); tapped = new Set<string>(); players = 2; onMenu: (p: number, a: MenuAct) => void = () => {}; capture: ((code: string) => void) | null = null; onAny: () => void = () => {};
+  held = new Set<string>(); tapped = new Set<string>(); players = 2; onMenu: (p: number, a: MenuAct) => void = () => {}; onEscape = () => {}; capture: ((code: string) => void) | null = null; onAny: () => void = () => {};
   /** Before the start, galloping alone must not count as holding the gas: that would be a false start. */ countdown: number | null = null; /** What each player used last, for the keys shown on screen. */ by: Device[] = ['keys', 'keys']; phones = new Phones(); private castAt: (number | null)[] = []; private castWas: boolean[] = []; /** While racing, Ctrl and Alt are ordinary keys. */ playing = false; private padPrev = new Map<number, Record<string, boolean>>(); private rep = new Map<string, number>();
   constructor() {
     addEventListener('keydown', e => {
@@ -21,7 +21,7 @@ export class Controls {
   }
   private menuKey(c: string, rep: boolean) {
     const K = save.settings.keys, dir: [keyof typeof K[0], MenuAct][] = [['left', 'left'], ['right', 'right'], ['gas', 'up'], ['down', 'down']];
-    if (c === 'Escape') return void (!rep && this.onMenu(-1, 'pause')); if (c === 'Backspace') return void (!rep && this.onMenu(-1, 'back'));
+    if (c === 'Escape') return void (!rep && this.onEscape()); if (c === 'Backspace') return void (!rep && this.onMenu(-1, 'back'));
     for (const p of [0, 1]) { for (const [k, a] of dir) if (K[p][k] === c) return this.onMenu(this.players === 1 ? 0 : p, a); if (!rep && K[p].cast === c) return this.onMenu(this.players === 1 ? 0 : p, 'ok'); }
     if (!rep && (c === 'Enter' || c === 'NumpadEnter')) this.onMenu(this.players === 1 ? 0 : 1, 'ok');
   }

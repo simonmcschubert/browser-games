@@ -39,7 +39,7 @@ export class Game {
     ph.onInput = (i, b) => { this.input.by[this.input.whose(i)] = 'phone'; if (b & CAST && this.state === 'intro') this.menu(this.input.whose(i), 'ok'); };
     // A phone that rings, locks or loses its connection must not cost its player the race.
     ph.onGone = i => { const p = this.input.whose(i); if (this.input.by[p] !== 'phone' || this.input.hasPhone(p)) return; away(); }; ph.onBack = () => { if (document.hasFocus()) this.wait = false; };
-    this.input.onMenu = (p, a) => this.menu(p, a); this.input.onAny = () => sound.start(); this.input.players = this.plan.players; this.applySettings();
+    this.input.onMenu = (p, a) => this.menu(p, a); this.input.onEscape = () => { if (this.screen instanceof Title) this.quit(); else this.menu(-1, 'pause'); }; /* Only the keyboard leaves the game, no phone or gamepad. */ this.input.onAny = () => sound.start(); this.input.players = this.plan.players; this.applySettings();
   }
   boot() { this.ui.append(this.toast.el); if (save.settings.controls === 'phones' && this.input.phones.known) void this.input.phones.open(); this.home(true); requestAnimationFrame(t => { this.last = t; this.frame(t); }); }
   /** The canvas has as many pixels as the picture inside. The browser enlarges it. */
