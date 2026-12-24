@@ -112,7 +112,9 @@ Creatures are background. Most of the time none is in the picture; each place ha
 
 ## Walking together
 
-- Every traveller has a ring of light in their own color under their feet ([ring.ts](src/welt/ring.ts)). It swells once when a thumb moves after a rest, so everybody finds themselves again.
+- Every traveller has a ring of light in their own color under their feet ([ring.ts](src/welt/ring.ts)). It swells once when a thumb moves after a rest, so everybody finds themselves again. After more than four seconds of rest a beam in the same color also rises above the head for two seconds, in front of everything that could hide it.
+- While the group waits for players, a touch on the phone (`hier`) answers on the TV: that traveller raises the lantern, with ring and beam. The same happens when somebody joins.
+- The eight colors are `FARBEN` in [regeln.ts](src/regeln.ts); a test keeps them apart. Scarf and coat glow a little in that color, because the warm lanterns would otherwise turn yellow into olive and blue into mint.
 - While people steer, the camera turns with at most `DREHT` (12 degrees per second) and starts and stops softly. Places set `gier`; `Welt` slows it down. A place that turns the camera along its own way sets `schwenkt` (the ear).
 - The stick follows the direction the picture shows, also while the camera is still turning.
 - Whoever has not touched the stick for 12 seconds does not hold the group back: the camera stays with those who walk, and the others stroll after them. A place says with `harrt(p)` who stands still for a reason: at a stone, below a bell, on the crown.

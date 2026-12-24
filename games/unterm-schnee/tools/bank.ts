@@ -30,7 +30,8 @@ import { pruefe, messe } from './messen.ts';
   if (o.fell) fell(w, a, l, o);
   // Guests: `mann` puts the snowman there, `stelzen` sends so many of them along the horizon, `kommt` calls the centipede or the snowman with moons. `t` says how long ago.
   if (o.mann) Object.assign(a.gast.m, { x: o.mann[0], z: o.mann[1], da: true, dreh: Math.atan2(w.mitte.x - o.mann[0], w.mitte.z - o.mann[1]), pose: o.pose ?? 'ruhe' }); if (o.stelzen) { w.schritt(0.04); a.stelzen.ziehe(o.stelzen, o.fern ?? 128); } if (o.kommt) a[o.kommt].komm();
-  w.groesse(); const T = o.t ?? 2; for (let i = 0; i < T / 0.04; i++) { if (o.vor) l.forEach((p: any) => { const g = w.gier, z = a.zielOrt(), dx = z.x - p.x, dz = z.z - p.z, q = Math.hypot(dx, dz) || 1; p.ix = ((dx * Math.cos(g) + dz * Math.sin(g)) / q) * o.vor; p.iz = ((-dx * Math.sin(g) + dz * Math.cos(g)) / q) * o.vor; }); if (o.geh) l.forEach((p: any, j) => { p.ix = o.geh[0] + Math.sin(j * 3) * 0.1; p.iz = o.geh[1]; }); w.schritt(0.04); if (i % 10 === 9 && !o.ohr && !o.pruefen) a.vorher(w.gl); }
+  // `ruft` [seconds ago, traveller, traveller, …]: these have just touched their phone.
+  w.groesse(); const T = o.t ?? 2; for (let i = 0; i < T / 0.04; i++) { if (o.ruft && i === Math.round((T - o.ruft[0]) / 0.04)) for (const j of o.ruft.slice(1)) (l[j] as any).ring.rufe(); if (o.vor) l.forEach((p: any) => { const g = w.gier, z = a.zielOrt(), dx = z.x - p.x, dz = z.z - p.z, q = Math.hypot(dx, dz) || 1; p.ix = ((dx * Math.cos(g) + dz * Math.sin(g)) / q) * o.vor; p.iz = ((-dx * Math.sin(g) + dz * Math.cos(g)) / q) * o.vor; }); if (o.geh) l.forEach((p: any, j) => { p.ix = o.geh[0] + Math.sin(j * 3) * 0.1; p.iz = o.geh[1]; }); w.schritt(0.04); if (i % 10 === 9 && !o.ohr && !o.pruefen) a.vorher(w.gl); }
   if (o.messen) return messe(w.gl, () => w.male(), o.messen);
   if (o.pruefen) {
     // A mirror can outsize a small test picture by two orders of magnitude.

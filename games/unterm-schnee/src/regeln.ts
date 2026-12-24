@@ -1,5 +1,6 @@
 /** Rules and landscape of the first place. Pure functions, used by TV, phone and tests. */
-export const FARBEN = ['#ff8a3c', '#4fc3ff', '#ff5f8f', '#9be564', '#c39bff', '#ffd84a', '#3fe0c0', '#f4f7ff'];
+/** The colours of the travellers. They must stay apart on the TV too, in the light of a warm lantern. */
+export const FARBEN = ['#ff7a1f', '#3d8bff', '#ff4f9a', '#6fdc3c', '#c07cff', '#ffe034', '#2fe6d0', '#f4f7ff'];
 export const TEMPO = 4.3, GRENZE = 104, ATEM_S = 9;
 export interface Ort { x: number; z: number; r: number }
 export const START: Ort = { x: 2, z: 52, r: 8 }, SEE: Ort = { x: -45, z: 8, r: 19 }, KREIS: Ort = { x: 48, z: -14, r: 9 }, FELL: Ort = { x: -37, z: -47, r: 14 }, BAUM: Ort = { x: 0, z: -72, r: 8 }, HAIN: Ort = { x: 30, z: 27, r: 12 };
@@ -51,4 +52,4 @@ export type Bild = { b: 'laterne'; c: string; /** The button that starts the gam
 /** A piece of a puzzle: some bells (color, size, and whether they call), or a patch of ticklish skin: `i` is the number of the itch and x, y where it sits (0 to 1), 0 means that nothing itches here. Or a lever: `i` is how much is broken already, `r` the last, red one. */
 export type Stueck = { b: 'glocke'; c: string; g: { i: number; c: string; s: number; ruft?: boolean }[] } | { b: 'haut'; c: string; i: number; x: number; y: number }
   | { b: 'hebel'; c: string; i: number; r: boolean };
-export type VomHandy = { k: 'joy'; x: number; y: number } | { k: 'los' } | { k: 'wal' } | { k: 'laeut'; i: number } | { k: 'kitzel'; i: number; w: number } | { k: 'hebel' };
+export type VomHandy = { k: 'joy'; x: number; y: number } | { k: 'los' } | /** A finger touches the phone: here I am. */ { k: 'hier' } | { k: 'wal' } | { k: 'laeut'; i: number } | { k: 'kitzel'; i: number; w: number } | { k: 'hebel' };

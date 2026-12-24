@@ -4,10 +4,10 @@ import { G, stoff } from './glsl.ts';
 export const boden = (x: number, z: number) => Math.max(hoehe(x, z), Math.hypot(x - SEE.x, z - SEE.z) < SEE.r + 5 ? EIS_Y : -99) + hebt(x, z) * G.uZug.value;
 /** A hooded traveller: coat, waving scarf, swinging lantern. */
 export class Wanderer {
-  /** A snowman may borrow the scarf. */ schal: T.Object3D; o = new T.Group(); licht = new T.Vector3(); hell = 0; an = true; dreh = Math.PI; private leib = new T.Group(); private l: T.Object3D; private r: T.Object3D; private stab: T.Object3D; private lampe = new T.Group(); private gang = 0; private tempo = 0; private uSchritt = { value: 0 }; private uW = { value: new T.Vector4() }; private uAn = { value: 0 }; private pend = new T.Vector2(); private pv = new T.Vector2(); private alt = new T.Vector3(); private av = new T.Vector3(); private haken = new T.Vector3(); onSchritt: (x: number, z: number, a: number, seite: number) => void = () => {}; private seite = 1; private lauf = 0;
+  /** A snowman may borrow the scarf. */ schal: T.Object3D; o = new T.Group(); licht = new T.Vector3(); hell = 0; an = true; /** Holds the lantern up; `hoch` follows, 0 to 1. */ hebt = false; hoch = 0; dreh = Math.PI; private leib = new T.Group(); private l: T.Object3D; private r: T.Object3D; private stab: T.Object3D; private lampe = new T.Group(); private gang = 0; private tempo = 0; private uSchritt = { value: 0 }; private uW = { value: new T.Vector4() }; private uAn = { value: 0 }; private pend = new T.Vector2(); private pv = new T.Vector2(); private alt = new T.Vector3(); private av = new T.Vector3(); private haken = new T.Vector3(); onSchritt: (x: number, z: number, a: number, seite: number) => void = () => {}; private seite = 1; private lauf = 0;
   constructor(vorlage: T.Object3D, tex: Record<string, T.Texture>, farbe: T.Color, nr: number) {
     const v = vorlage.clone(true), w = this.uW, uAn = this.uAn;
-    const uni = { uW: w, uAn, uFaden: { value: farbe.clone().lerp(new T.Color('#ded1c3'), .07) }, uDocht: { value: farbe }, uLicht: { value: this.licht }, uSchritt: this.uSchritt };
+    const uni = { uW: w, uAn, uFaden: { value: farbe.clone() }, uDocht: { value: farbe }, uLicht: { value: this.licht }, uSchritt: this.uSchritt };
     const vorn = 'uniform vec4 uW; uniform float uSchritt; varying vec3 vL;';
     const kopf = 'uniform vec4 uW; uniform float uAn; uniform vec3 uFaden, uDocht, uLicht; varying vec3 vL;';
     const p = (o: T.MeshStandardMaterialParameters, s: Parameters<typeof stoff>[1]) => stoff(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, ...o }), { uni, vorn, kopf, schatten: true, ...s, vertex: 'vL = position; ' + (s!.vertex ?? '') });
@@ -16,7 +16,7 @@ export class Wanderer {
       vec3 V = richtung(cameraPosition - vW), L = uLicht - vW;
       float rim = 1. - clamp(dot(nW, V), 0., 1.);
       float weich = max(0., dot(nW, richtung(L)) * .64 + .36);
-      vec3 gold = mix(uDocht, vec3(1., .54, .20), .45);
+      vec3 gold = mix(uDocht, vec3(1., .54, .20), .25);
       vec3 faser = mix(vec3(.24, .33, .50), uFaden, .19);
       outgoingLight += faser * rim * rim * (.12 + .48 * max(nW.y, 0.)) * vColor.r;
       outgoingLight += gold * (.22 * diffuseColor.rgb + .044 + rim * rim * .22) * weich * uAn * vColor.r / (.20 + dot(L, L) * 2.4);
@@ -42,7 +42,7 @@ export class Wanderer {
         `,
         farbe: `
           float k = vColor.g;
-          vec3 filz = (diffuseColor.rgb * 5. + .029) * mix(vec3(.48, .55, .69), uFaden * 1.45, .60);
+          vec3 filz = (diffuseColor.rgb * 5. + .029) * mix(vec3(.48, .55, .69), uFaden * 3.2, .9) + uFaden * .022;
           vec3 borte = mix(vec3(.46, .26, .086), vec3(.71, .52, .26), uAn * .65);
           if (k < .2) filz = borte;
           else if (k < .4) filz = mix(filz, uFaden * .7, .52);
@@ -70,9 +70,9 @@ export class Wanderer {
         `,
         farbe: `
           float muster = diffuseColor.r * (vL.y < .1 ? 1. : .40);
-          diffuseColor.rgb = mix(uFaden * .54, vec3(.94, .72, .43), muster * .9) * vColor.r;
+          diffuseColor.rgb = mix(uFaden * .62, uFaden * .75 + .2, muster * .9) * vColor.r;
         `,
-        licht: `{ ${wolle} outgoingLight += diffuseColor.rgb * .136; }`
+        licht: `{ ${wolle} outgoingLight += diffuseColor.rgb * .30; }`
       }),
       leder: p({ color: '#543932', roughness: .72 }, { licht: 'outgoingLight += vec3(.022, .017, .015) * vColor.r * smoothstep(.1, .9, nW.y);' }),
       holz: p({ map: tex.rinde, color: '#97765a' }, { licht: 'if (vColor.g < .2) outgoingLight = vec3(.29, .146, .045) * (.25 + .75 * uAn) * vColor.r;' }),
@@ -104,8 +104,9 @@ export class Wanderer {
     stiefel(this.l, 1); stiefel(this.r, -1);
     this.leib.position.y = (.012 + c * c * .04) * k + Math.sin(t * 1.4 + this.uW.value.w) * .007;
     this.leib.rotation.set(.025 + .066 * k, s * .058 * k, -c * .028 * k);
+    this.hoch += ((this.hebt ? 1 : 0) - this.hoch) * Math.min(1, dt * 6);
     this.stab.rotation.x = -s * .12 * k;
-    this.stab.position.y = 1 - this.leib.position.y + Math.max(0, -c) * .06 * k;
+    this.stab.position.y = 1 - this.leib.position.y + Math.max(0, -c) * .06 * k + this.hoch * .5;
     this.lampe.position.copy(this.haken).sub(this.stab.position).applyQuaternion(this.stab.quaternion).add(this.stab.position);
     if (this.tempo > 0.4) { this.lauf += dt * (2.2 + this.tempo * 1.35); if (this.lauf > Math.PI) { this.lauf -= Math.PI; this.seite *= -1; const q = this.dreh; this.onSchritt(x + Math.cos(q) * 0.14 * this.seite, z - Math.sin(q) * 0.14 * this.seite, q, this.seite); } }
     // The lantern swings like a pendulum behind every change of speed.

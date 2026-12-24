@@ -33,7 +33,7 @@ function lass() { if (finger === null) return; finger = null; jx = jy = 0; stick
 setInterval(() => { if (finger !== null && !document.body.classList.contains('pause')) sende(); }, 50);
 const ort = () => { stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; punkt.style.left = sx + jx * R + 'px'; punkt.style.top = sy + jy * R + 'px'; };
 /** This finger is the stick now. */
-function fasse(e: PointerEvent) { finger = e.pointerId; sx = e.clientX; sy = e.clientY; jx = jy = 0; stick.hidden = punkt.hidden = stueck.art === 'glocke'; ort(); }
+function fasse(e: PointerEvent) { finger = e.pointerId; sx = e.clientX; sy = e.clientY; jx = jy = 0; stick.hidden = punkt.hidden = stueck.art === 'glocke'; ort(); vomHandy({ k: 'hier' }); }
 document.addEventListener('pointerdown', (e) => { if (!bild || document.body.classList.contains('pause') || (e.target as Element).closest('button') || stueck.unten(e) || finger !== null) return; fasse(e); });
 addEventListener('pointermove', (e) => { stueck.bewegt(e); if (finger === null && e.buttons && bild?.b === 'laterne' && !stueck.art && !document.body.classList.contains('pause') && !(e.target as Element).closest?.('button')) fasse(e); /* a finger that tickled or pulled goes on as the stick */ if (e.pointerId !== finger) return; let dx = e.clientX - sx, dy = e.clientY - sy; const l = Math.hypot(dx, dy); if (l > R) { sx += dx * (1 - R / l); sy += dy * (1 - R / l); dx *= R / l; dy *= R / l; } jx = dx / R; jy = dy / R; if (stick.hidden && l > 14) stick.hidden = punkt.hidden = false; ort(); sende(); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { stueck.oben(e as PointerEvent); if ((e as PointerEvent).pointerId === finger) lass(); });
