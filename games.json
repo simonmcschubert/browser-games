@@ -21,6 +21,13 @@
     "players": "1–4 players"
   },
   {
+    "id": "hullabaloo",
+    "title": "Hullabaloo",
+    "pitch": "Fly a sleeping head through its own dream.",
+    "players": "1 to 4 players, each with a phone",
+    "hidden": true
+  },
+  {
     "id": "overcommit",
     "title": "Overcommit",
     "pitch": "Be the last sanctuary standing.",
