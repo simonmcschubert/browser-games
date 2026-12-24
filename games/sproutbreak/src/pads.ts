@@ -1,7 +1,7 @@
 /** What a phone shows and sends. No browser features here, so tests can run it. */
 export const SEATS = 4;
 /** What the phone shows. `v` counts changes: a phone that reports an old number gets the view again. */
-export interface View { v: number; /** full: no place. wait: joins in the next kitchen. */ s: 'menu' | 'cook' | 'full' | 'wait'; seat: number; c: string; name: string; /** Labels of the two buttons. */ a: string; b: string; note: string }
+export interface View { v: number; /** full: no place. wait: joins in the next kitchen. */ s: 'menu' | 'cook' | 'full' | 'wait'; seat: number; c: string; name: string; /** Labels of the two buttons. */ a: string; b: string; note: string; /** Which button to press now. */ go?: 'a' | 'b' | '' }
 export type FromPhone = { k: 'i'; n: number; x: number; y: number; b: number; /** How often each button went down so far, so a lost message never costs a tap. */ ta: number; tb: number; v: number } | { k: 'pause' } | { k: 'bye' } | { k: 'rtc'; sdp: string };
 export type ToPhone = { k: 'view'; view: View } | { k: 'buzz'; ms: number } | { k: 'rtc'; sdp: string } | { k: 'echo'; n: number };
 /** A phone sends at least every BEAT ms. After SILENT ms without a word it counts as gone. */

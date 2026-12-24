@@ -24,6 +24,10 @@ export abstract class Screen {
 
 /** What happens to an ingredient, in small pictures. */
 export function steps(g: Game, f: Food) { const i = FOODS[f]; return h('span', { cls: 'steps' }, i.board && img(g.icons.spot('board')), i.heat && img(g.icons.spot(i.heat))); }
+/** How every dish ends: on a plate, then at the hatch. */
+export const finish = (g: Game) => h('span', { cls: 'finish' }, img(g.icons.plate()), img(g.icons.spot('hatch')));
+/** One picture with its name in a recipe. */
+const step = (pic: string, name: string) => h('figure', null, img(pic), h('figcaption', null, name));
 
 export class Title extends Screen {
   private join = h('div', { cls: 'join' }); private row = h('div', { cls: 'seats' }); private seen = '';
@@ -55,15 +59,15 @@ export class Intro extends Screen {
   constructor(g: Game, i: number) {
     super(g, 'intro'); const l = LEVELS[i], foods = [...new Set(l.dishes.flatMap(d => DISHES[d].parts))];
     this.el.append(h('div', { cls: 'card' }, h('p', { cls: 'at' }, l.clock), h('h2', null, l.name), h('p', { cls: 'warn' }, l.warn),
-      h('div', { cls: 'recipes' }, foods.map(f => h('div', null, img(g.icons.food(f)), steps(g, f), img(g.icons.food(f, FOODS[f].heat ? 'done' : 'cut'))))), h('p', { cls: 'tip' }, l.tip),
-      i === 0 && h('div', { cls: 'keys' }, h('p', null, h('b', null, 'Grab'), ' takes things, puts them down and serves plates at the red hatch.'), h('p', null, h('b', null, 'Whack'), ' hits loose food, chops on a board, puts out fires and throws what you hold.')), h('nav', null, this.btn('Open the kitchen', () => g.open(i), 'big')))); this.focus(0);
+      h('div', { cls: 'recipes' }, foods.map(f => { const q = FOODS[f]; return h('div', null, step(g.icons.food(f), q.name), q.board && step(g.icons.spot('board'), 'Chop'), q.heat && step(g.icons.spot(q.heat), { pot: 'Boil', pan: 'Fry', oven: 'Bake' }[q.heat])); }), h('div', { cls: 'end' }, h('b', null, 'Then'), step(g.icons.plate(), 'Plate'), step(g.icons.spot('hatch'), 'Serve'))), h('p', { cls: 'tip' }, l.tip),
+      i === 0 && h('div', { cls: 'keys' }, h('p', null, h('b', null, 'Grab'), ' takes things, puts them down and serves plates at the red hatch.'), h('p', null, h('b', null, 'Whack'), ' hits loose food, chops on a board, puts out fires and throws what you hold.')), h('nav', null, i || save.learned ? this.btn('Open the kitchen', () => g.open(i), 'big') : this.btn('Show me how', () => g.open(i, true), 'big'), i === 0 && (save.learned ? this.btn('Show me how again', () => g.open(i, true)) : this.btn('Skip, start the clock', () => g.open(i)))))); this.focus(0);
   }
   back() { this.g.menu(); }
   pad() { return { a: 'Start', b: 'Back', note: '' }; }
 }
 
 export class Pause extends Screen {
-  constructor(g: Game, why: string) { super(g, 'pause'); this.el.append(h('div', { cls: 'card' }, h('h2', null, why || 'Paused'), h('p', null, why ? 'It comes back by itself. Then go on.' : 'Dinner waits. Reluctantly.'), h('nav', null, this.btn('Go on', () => g.resume(), 'big'), this.btn('Start again', () => g.again()), this.btn('Settings', () => g.settings()), this.btn('Leave the kitchen', () => g.menu())))); this.focus(0); }
+  constructor(g: Game, why: string) { super(g, 'pause'); this.el.append(h('div', { cls: 'card' }, h('h2', null, why || 'Paused'), h('p', null, why ? 'It comes back by itself. Then go on.' : 'Dinner waits. Reluctantly.'), h('nav', null, this.btn('Go on', () => g.resume(), 'big'), g.kitchen.lesson ? this.btn('Skip the practice', () => g.graduate()) : this.btn('Start again', () => g.again()), this.btn('Settings', () => g.settings()), this.btn('Leave the kitchen', () => g.menu())))); this.focus(0); }
   back() { this.g.resume(); }
   pad() { return { a: 'OK', b: 'Go on', note: 'Paused' }; }
 }

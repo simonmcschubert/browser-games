@@ -54,7 +54,7 @@ test('the stick follows a thumb that slides too far, a flick moves one step', ()
   const f = new Flick(); assert.equal(f.read(0.9, 0, 0), 'right'); assert.equal(f.read(0.9, 0, 100), null); assert.equal(f.read(0.9, 0, 500), 'right'); assert.equal(f.read(0, 0, 510), null); assert.equal(f.read(0, -1, 520), 'up');
 });
 test('saves survive damage, kitchens open one after the other', () => {
-  assert.deepEqual(parseSave('{broken'), parseSave(null)); const s = parseSave(JSON.stringify({ stars: { wake: 2, teeth: 9 }, best: { wake: [5, 'x'] }, chars: [5, 77], settings: { music: 4, quality: 'x' } })); assert.deepEqual(s.stars, { wake: 2 }); assert.deepEqual(s.best.wake, [5, 0, 0, 0]); assert.equal(s.chars[0], 5); assert.equal(s.chars[1], 1); assert.equal(s.settings.music, 1); assert.equal(s.settings.quality, 'auto'); assert.ok(unlocked(1, s) && !unlocked(2, s));
+  assert.deepEqual(parseSave('{broken'), parseSave(null)); const s = parseSave(JSON.stringify({ stars: { wake: 2, teeth: 9 }, best: { wake: [5, 'x'] }, chars: [5, 77], settings: { music: 4, quality: 'x' } })); assert.deepEqual(s.stars, { wake: 2 }); assert.deepEqual(s.best.wake, [5, 0, 0, 0]); assert.equal(s.chars[0], 5); assert.equal(s.chars[1], 1); assert.equal(s.settings.music, 1); assert.equal(s.settings.quality, 'auto'); assert.equal(s.learned, false); assert.ok(parseSave('{"learned":true}').learned); assert.ok(unlocked(1, s) && !unlocked(2, s));
 });
 test('every song fills its bars and has a chord for each', () => { for (const [id, s] of Object.entries(SONGS)) { const d = parse(s); assert.equal(d.len % s.bar, 0, id); assert.equal(d.len / s.bar, d.chords.length, id); } });
 test('stolen food stays in the beak until somebody whacks the goose', () => {

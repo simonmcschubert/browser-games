@@ -6,7 +6,8 @@ import { Icons } from './render/icons.ts';
 import { Stage } from './render/stage.ts';
 import { Bot } from './sim/bot.ts';
 import { T } from './sim/data.ts';
-import { Kitchen, REST, type Ev, type Input } from './sim/kitchen.ts';
+import { advise, there, words, type Step } from './sim/guide.ts';
+import { Kitchen, REST, type Cook, type Ev, type Input } from './sim/kitchen.ts';
 import { LEVELS } from './sim/levels.ts';
 import { Flick, type View } from './pads.ts';
 import { Phones } from './phones.ts';
@@ -22,7 +23,7 @@ const COUNT = 3.2;
 
 /** Connects rules, picture, sound, phones and menus. */
 export class Game {
-  sound = sound; phones = new Phones(); seats = new Seats(); renderer: THREE.WebGLRenderer; icons: Icons; state: State = 'title'; screen: Screen | null = null; hud: Hud | null = null; kitchen!: Kitchen; stage: Stage | null = null; crew: { seat: number; char: number }[] = []; level = 0; dt = 0; /** Set by tests: computer cooks play. */ auto = false;
+  sound = sound; phones = new Phones(); seats = new Seats(); renderer: THREE.WebGLRenderer; icons: Icons; state: State = 'title'; screen: Screen | null = null; hud: Hud | null = null; kitchen!: Kitchen; stage: Stage | null = null; crew: { seat: number; char: number }[] = []; level = 0; dt = 0; /** What the help tells every cook right now. */ steps: Step[] = []; private news: { t: number; hold: unknown; work: unknown }[] = []; /** Set by tests: computer cooks play. */ auto = false;
   private film: Film; private ui = document.getElementById('ui')!; private bots: Bot[] = []; private acc = 0; private last = 0; private t = 0; private wait = 0; private held = new Set<string>(); private taps = [{ a: false, b: false }, { a: false, b: false }]; private flicks = Array.from({ length: 4 }, () => new Flick()); private scale = 1; private frames: number[] = []; private fade = 1; private lost = false; private want = -1; private wantT = 0; private under: Screen | null = null; private seed = Date.now() % 1e6; private low = false; private seenLevel = -1; private overT = 0;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -41,7 +42,7 @@ export class Game {
   /** Builds a kitchen. `demo`: computer cooks play it behind the menus. */
   private build(i: number, demo: boolean) {
     this.stage?.dispose(); this.level = i; const crew = this.seats.all.flatMap((s, seat) => (s ? [{ seat, char: s.char }] : [])); this.crew = demo ? [0, 1, 2, 3].map(k => ({ seat: k, char: (save.chars[k] ?? k) })) : crew; if (demo) { const used = new Set<number>(); for (const c of this.crew) { while (used.has(c.char)) c.char = (c.char + 1) % 6; used.add(c.char); } }
-    this.kitchen = new Kitchen(LEVELS[i], this.crew.length, this.seed++); this.bots = demo || this.auto ? this.crew.map((_, k) => new Bot(this.kitchen, k, demo ? 0.9 : 0.28)) : []; this.stage = new Stage(this.kitchen, this.crew, this.low ? 1024 : 2048); this.stage.calm = save.settings.calm; this.acc = 0; this.fade = 1; this.seenLevel = demo ? i : -1;
+    this.kitchen = new Kitchen(LEVELS[i], this.crew.length, this.seed++); this.bots = demo || this.auto ? this.crew.map((_, k) => new Bot(this.kitchen, k, demo ? 0.9 : 0.28)) : []; for (const b of this.bots) b.mates = this.bots; this.stage = new Stage(this.kitchen, this.crew, this.low ? 1024 : 2048); this.stage.calm = save.settings.calm; this.steps = []; this.news = []; this.acc = 0; this.fade = 1; this.seenLevel = demo ? i : -1;
   }
   home() { this.state = 'title'; this.noHud(); if (!this.stage || this.seenLevel !== 0) this.build(0, true); this.show(new Title(this)); sound.music('title'); this.phones.welcome = true; }
   quit() { location.href = '../'; }
@@ -51,8 +52,11 @@ export class Game {
   /** Shows the kitchen of a course behind the menu, a moment after the choice settles. */
   preview(i: number) { this.want = i; this.wantT = this.seenLevel === i ? 0 : 0.35; }
   intro(i: number) { this.state = 'intro'; this.noHud(); if (this.seenLevel !== i) this.build(i, true); this.want = -1; this.show(new Intro(this, i)); }
-  open(i: number) { if (!this.seats.count) this.seats.join('k0'); this.want = -1; this.build(i, false); this.phones.welcome = false; this.state = 'play'; this.wait = COUNT; this.show(null); this.noHud(); this.hud = new Hud(this); this.ui.append(this.hud.el); for (const s of this.phones.slots) s?.release(); this.taps = [{ a: false, b: false }, { a: false, b: false }]; sound.music(({ wake: 'home', teeth: 'garden', carp: 'bath', goose: 'hall', parlour: 'parlour', gravy: 'gravy', sky: 'sky', queen: 'queen' } as Record<string, string>)[LEVELS[i].id]); }
+  /** `lesson`: the first dinner, step by step and without a clock. */
+  open(i: number, lesson = false) { if (!this.seats.count) this.seats.join('k0'); this.want = -1; this.build(i, false); if (lesson) this.kitchen.learn(); this.phones.welcome = false; this.state = 'play'; this.wait = lesson ? 0.6 : COUNT; this.show(null); this.noHud(); this.hud = new Hud(this); this.ui.append(this.hud.el); for (const s of this.phones.slots) s?.release(); this.taps = [{ a: false, b: false }, { a: false, b: false }]; sound.music(({ wake: 'home', teeth: 'garden', carp: 'bath', goose: 'hall', parlour: 'parlour', gravy: 'gravy', sky: 'sky', queen: 'queen' } as Record<string, string>)[LEVELS[i].id]); }
   again() { this.open(this.level); }
+  /** From the first dinner to the real evening. */
+  graduate() { save.learned = true; persist(); this.open(0); }
   pause(why = '') { if (this.state !== 'play' || this.auto) return; this.state = 'pause'; sound.fry(0); this.show(new Pause(this, why)); }
   resume() { if (this.state !== 'pause') return; this.state = 'play'; this.show(null); for (const s of this.phones.slots) s?.release(); this.held.clear(); }
   settings() { const from = this.screen; if (!from) return; from.el.remove(); this.screen = new Settings(this, () => { this.screen?.el.remove(); this.under = null; this.screen = from; this.ui.append(from.el); }); this.under = from; this.ui.append(this.screen.el); }
@@ -78,13 +82,24 @@ export class Game {
   }
   private look(slot: number): Omit<View, 'v'> {
     const seat = this.seats.find('p' + slot), s = seat >= 0 ? this.seats.all[seat] : null; if (!s) return { s: 'full', seat: 0, c: '#f3c845', name: '', a: '', b: '', note: '' }; const base = { seat, c: COLORS[seat], name: CAST[s.char].name };
-    if (this.state === 'play' || this.state === 'over') { const c = this.kitchen.cooks[this.crew.findIndex(q => q.seat === seat)]; return { ...base, s: 'cook', ...(c ? this.kitchen.hint(c) : { a: '', b: '' }), note: '' }; } return { ...base, s: 'menu', ...(this.screen?.pad() ?? { a: 'OK', b: 'Back', note: '' }) };
+    if (this.state === 'play' || this.state === 'over') { const c = this.kitchen.cooks[this.crew.findIndex(q => q.seat === seat)]; return { ...base, s: 'cook', ...(c ? this.kitchen.hint(c) : { a: '', b: '' }), ...(c ? this.tell(c) : { note: '' }) }; } return { ...base, s: 'menu', ...(this.screen?.pad() ?? { a: 'OK', b: 'Back', note: '' }) };
+  }
+
+  /** The next step for a phone. */
+  private tell(c: Cook): { note: string; go: Step['b'] } { const s = this.steps[c.i]; if (!s || this.state === 'over') return { note: '', go: '' }; const w = words(s, c.hold), now = there(c, s); return { note: now ? w.act[0].toUpperCase() + w.act.slice(1) : w.go, go: now ? s.b : '' }; }
+  /** Asks for the next step of every cook. A new answer must last a moment, so nothing flickers, unless the cook just did something. */
+  private advise(dt: number) {
+    const now: Step[] = []; this.kitchen.cooks.forEach((c, i) => {
+      const old = this.steps[i] ?? null, s = advise(this.kitchen, c, old, this.steps.flatMap((q, k) => (k !== i && q ? [now[k] ?? q] : []))), p = this.news[i], same = old && s.do === old.do && s.spot === old.spot && s.item === old.item && s.food === old.food, done = !p || p.hold !== c.hold || p.work !== c.work, t = same || done ? 0 : p.t + dt; this.news[i] = { t, hold: c.hold, work: c.work }; now[i] = !old || same || done || t > 0.12 ? s : old;
+    }); this.steps = now;
+    this.stage!.goals = this.kitchen.cooks.map((c, i) => ({ step: this.steps[i], there: there(c, this.steps[i]) }));
   }
 
   // --- One picture
   private event(e: Ev) {
     this.stage!.on(e); if (this.bots.length && !this.auto) return; const pan = ((e.x / this.kitchen.w) * 2 - 1) * 0.6; sound.play(e.k, pan, e.food); this.hud?.on(e);
     const ms = ({ bite: 200, ram: 180, flat: 280, escape: 70, catch: 35, cut: 30, grab: 12, whack: 35 } as Record<string, number>)[e.k]; if (ms && e.cook !== undefined) { const src = this.seats.all[this.crew[e.cook]?.seat]?.src; if (src?.startsWith('p')) this.phones.buzz(+src.slice(1), ms); }
+    if (e.k === 'learned') { this.state = 'over'; this.overT = 2.2; this.hud!.big.textContent = 'Now for real!'; this.hud!.big.className = 'count in long'; sound.play('star'); }
     if (e.k === 'end') { this.state = 'over'; this.overT = 1.9; this.hud!.big.textContent = 'Kitchen closed'; this.hud!.big.className = 'count in long'; sound.music(null); }
   }
   private simulate(dt: number) {
@@ -94,8 +109,8 @@ export class Game {
   }
   frame(now: number) {
     requestAnimationFrame(t => this.frame(t)); const dt = (this.dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000))); this.last = now; this.t += dt; this.guests(dt); this.phones.tick(i => this.look(i)); this.screen?.tick(); if (this.want >= 0 && (this.wantT -= dt) <= 0) { const i = this.want; this.want = -1; if (this.seenLevel !== i) this.build(i, true); }
-    this.simulate(dt); if (this.state === 'over' && (this.overT -= dt) <= 0) this.finish(); this.hud?.tick(dt); if (this.hud && this.state === 'play') sound.fry(this.hud.frying); if (this.lost || !this.stage) return; this.tune(dt);
-    const s = this.stage, cine = this.state === 'title' || this.state === 'finale'; s.update(Math.min(1, this.acc / T.dt), this.state === 'pause' ? 0 : dt); const a = innerWidth / Math.max(1, innerHeight); if (cine) s.cine(this.t, a, this.state === 'finale'); else s.fit(a, this.hud ? 0.15 : 0.06, this.hud ? 0.05 : 0.04, this.state === 'menu' ? 0.2 : 0); this.fade = Math.max(0, this.fade - dt * 2.2); this.film.draw(s.scene, s.cam, this.t, this.fade * this.fade, this.state === 'pause' ? 1 : 0);
+    this.simulate(dt); if (this.state === 'over' && (this.overT -= dt) <= 0) { if (this.kitchen.lesson) this.graduate(); else this.finish(); } if (this.hud && this.state === 'play') this.advise(dt); else if (this.state === 'over' && this.stage) this.stage.goals = []; this.hud?.tick(dt); if (this.hud && this.state === 'play') sound.fry(this.hud.frying); if (this.lost || !this.stage) return; this.tune(dt);
+    const s = this.stage, cine = this.state === 'title' || this.state === 'finale'; s.update(Math.min(1, this.acc / T.dt), this.state === 'pause' ? 0 : dt); const a = innerWidth / Math.max(1, innerHeight); if (cine) s.cine(this.t, a, this.state === 'finale'); else s.fit(a, this.hud ? 0.15 : 0.06, this.hud ? (this.kitchen.lesson ? 0.13 : 0.06) : 0.04, this.state === 'menu' ? 0.2 : 0); this.fade = Math.max(0, this.fade - dt * 2.2); this.film.draw(s.scene, s.cam, this.t, this.fade * this.fade, this.state === 'pause' ? 1 : 0);
   }
   /** Lowers the resolution when pictures take too long. */
   private tune(dt: number) {

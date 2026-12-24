@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { FOODS, T } from '../sim/data.ts';
-import { alive, heats, type Ev, type Kitchen } from '../sim/kitchen.ts';
+import type { Step } from '../sim/guide.ts';
+import { alive, heats, type Ev, type Kitchen, type SpotType } from '../sim/kitchen.ts';
 import { boil, mesh } from './clay.ts';
 import { COLORS, CookView } from './cooks.ts';
 import { ItemView } from './foods.ts';
@@ -11,6 +12,8 @@ import { Room } from './rooms.ts';
 import { SHELF, SpotView } from './spots.ts';
 
 const FPS = 14;
+/** The height at which a frame or a light lies on a station. */
+const TOP: Record<SpotType, number> = { counter: 0.92, board: 0.97, pot: 1.33, pan: 1.07, oven: 0.95, plates: 1.15, hatch: 0.95, bin: 1.05, crate: 0.94 };
 /** Shows one kitchen. Places move smoothly, poses change 14 times per second like in a stop-motion film. */
 export class Stage {
   scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(27, 1.6, 1, 120); root = new THREE.Group(); room: Room; guests: Guests; queen: Queen | null = null; bits = new Bits(); private marks = new Marks(); private spots: SpotView[]; private cooks: CookView[]; private items = new Map<number, ItemView>(); private from = new Map<object, { x: number; y: number; z: number }>(); private k: Kitchen; private ox: number; private oz: number; private t = 0; private stepped = -1; private shake = 0; private base = new THREE.Vector3(); private target = new THREE.Vector3(); private aspect = 0; private colors: string[]; private puddles: THREE.InstancedMesh; private key: THREE.DirectionalLight; private lamps: THREE.PointLight[] = []; private frame = 0; calm = false; private topRoom = 0;
@@ -42,7 +45,7 @@ export class Stage {
     for (const s of k.spots) { const i = s.item, x = s.x - this.ox, z = s.z - this.oz; if (s.fire) { if (s.douse) this.marks.put(x, 2.1, z, 0, s.douse / T.douse, '#7fd4ff'); if (step && this.frame % 3 === 0) this.bits.burst(x, 1.3, z, { n: 1, col: ['#4a4048', '#6a5c62'], size: 0.15, speed: 0.4, up: 1.6, g: -0.6, life: 1.3, grow: 2 }); continue; } if (s.hop || !i) { if (s.shake) this.marks.put(x, 1.75, z, 1, 0, '#ffc933'); continue; } if (s.shake) this.marks.put(x, 2.3, z, 1, 0, '#ffc933'); if (i.kind !== 'food') continue;
       if (heats(s.type)) { if (i.stage === 'raw' || i.stage === 'cut') this.marks.put(x, 1.9, z, 0, s.heat / FOODS[i.food].cook, '#ffb42e'); else if (i.stage === 'done') { const late = s.over / T.burn; if (late > 0.5) { if (Math.sin(this.t * (10 + late * 16)) > -0.3) this.marks.put(x, 1.95, z, 1, 0, '#ff4433', 0.62 + late * 0.2); } else this.marks.put(x, 1.95, z, 2, 0, '#8be36b'); } if (step && this.frame % 4 === s.id % 4 && i.stage !== 'burnt') this.bits.burst(x, 1.4, z, { n: 1, col: ['#fff7ec'], size: 0.09, speed: 0.25, up: 1.2, g: -0.3, life: 0.9, grow: 1.6 }); }
       else if (s.type === 'board' && i.stage === 'raw' && i.cut > 0) this.marks.put(x, 1.85, z, 0, i.cut / T.chop, '#8be36b'); }
-    if (this.happy) this.marks.begin(); this.marks.end(); this.bits.update(dt); const m = new THREE.Matrix4(); this.puddles.count = k.puddles.length; k.puddles.forEach((p, i) => { const s = p.r * Math.min(1, p.t); m.makeScale(s, 1, s * 0.9).setPosition(p.x - this.ox, 0.015, p.z - this.oz); this.puddles.setMatrixAt(i, m); }); this.puddles.instanceMatrix.needsUpdate = true;
+    k.cooks.forEach((_, i) => this.goal(i)); if (this.happy) this.marks.begin(); this.marks.end(); this.bits.update(dt); const m = new THREE.Matrix4(); this.puddles.count = k.puddles.length; k.puddles.forEach((p, i) => { const s = p.r * Math.min(1, p.t); m.makeScale(s, 1, s * 0.9).setPosition(p.x - this.ox, 0.015, p.z - this.oz); this.puddles.setMatrixAt(i, m); }); this.puddles.instanceMatrix.needsUpdate = true;
     if (this.pie) { const e = Math.abs(Math.sin(t * 4)); this.pie.position.set(this.room.hatch, 1 + e * 0.35, 1.6 - this.oz); this.pie.rotation.set(0.55, Math.sin(t * 2) * 0.35, Math.sin(t * 3) * 0.12); } if (this.happy && step && this.frame % 3 === 0) this.bits.burst((Math.random() - 0.5) * this.k.w, 6, (Math.random() - 0.5) * this.k.h, { n: 3, col: ['#ffd34d', '#ff5a4d', '#8be36b', '#7fd4ff', '#fff'], size: 0.09, speed: 1, up: 0.2, g: 2, life: 2.6 }); this.lamps.forEach((l, i) => (l.intensity = 13 + Math.sin(t * 11 + i * 3) * 2)); this.root.rotation.set(k.lean.z * 0.1, 0, -k.lean.x * 0.11); this.shake = Math.max(0, this.shake - dt * 2.2); const e = this.calm ? 0 : this.shake * this.shake * 0.35; this.cam.position.copy(this.base).add(new THREE.Vector3(Math.sin(this.t * 61) * e, Math.sin(this.t * 53) * e, 0)); this.cam.lookAt(this.target);
   }
   /** Moves the camera so the whole kitchen fits below the orders. `top` and `foot`: how much of the height the menus need. */
@@ -58,14 +61,25 @@ export class Stage {
   cheer(on: boolean) { this.happy = on; }
   /** The pizza arrives. */
   party() { this.pie = mesh(pizza(), true); this.pie.scale.setScalar(1.6); this.root.add(this.pie); this.on({ k: 'serve', x: this.room.hatch + this.ox, z: 1 }); }
-  private pie: THREE.Mesh | null = null; private aims: THREE.Mesh[] = [];
+  private pie: THREE.Mesh | null = null; private aims: THREE.Mesh[] = []; private glows: THREE.Mesh[] = [];
+  /** Where every cook should go next, and whether they are there already. */
+  goals: { step: Step; there: boolean }[] = [];
+  /** An arrow above the next place in the player's colour, and a light on it. */
+  private goal(i: number) {
+    let m = this.glows[i]; if (!m) { m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: this.colors[i], transparent: true, depthWrite: false })); m.renderOrder = 1; this.glows[i] = m; this.root.add(m); }
+    const g = this.goals[i], o = g?.step.spot ?? g?.step.item, s = g?.step.spot; m.visible = !!o && !!g.step.b && !this.happy && !(s && s.hop) && !(g.step.item && g.step.item.at !== 'floor'); if (!m.visible || !o) return;
+    const x = o.x - this.ox, z = o.z - this.oz, beat = Math.sin(this.t * 6), y = s ? TOP[s.type] : 0.04; m.position.set(x, y + i * 0.004, z); m.scale.setScalar(s ? 0.98 : 0.8); (m.material as THREE.MeshBasicMaterial).opacity = 0.42 + beat * 0.22;
+    const same = this.goals.slice(0, i).filter(q => q.step.b && (q.step.spot ?? q.step.item) === o).length; if (!g.there) this.marks.put(x, y + 0.5 + (s && heats(s.type) && s.item ? 1.2 : 0) + same * 0.8 + Math.abs(beat) * 0.25, z, 3, 0, this.colors[i], 0.85);
+  }
   /** A frame in the player's colour around whatever the first button would use. */
   private aim(i: number) {
     const c = this.k.cooks[i]; let m = this.aims[i]; if (!m) { const s = new THREE.Shape(), q = (r: number, o: THREE.Path) => { o.moveTo(-r, -r); o.lineTo(r, -r); o.lineTo(r, r); o.lineTo(-r, r); o.closePath(); }; q(0.5, s); const hole = new THREE.Path(); q(0.4, hole); s.holes.push(hole); m = new THREE.Mesh(new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: this.colors[i], transparent: true, opacity: 0.95, depthWrite: false })); m.renderOrder = 2; this.aims[i] = m; this.root.add(m); }
-    const f = c.item && !(c.hold && c.spot) ? c.item : null, s = c.spot; m.visible = !this.happy && c.stun <= 0 && (!!f || (!!s && !s.hop)); if (f) { m.position.set(f.x - this.ox, 0.03, f.z - this.oz); m.scale.setScalar(0.75); m.rotation.y = this.t * 2; } else if (s) { m.position.set(s.x - this.ox, s.type === 'pot' ? 1.34 : s.type === 'crate' ? 0.95 : 0.93, s.z - this.oz); m.scale.setScalar(1 + Math.sin(this.t * 7) * 0.02); m.rotation.y = 0; }
+    const f = c.item && !(c.hold && c.spot) ? c.item : null, s = c.spot; m.visible = !this.happy && c.stun <= 0 && (!!f || (!!s && !s.hop)); if (f) { m.position.set(f.x - this.ox, 0.03, f.z - this.oz); m.scale.setScalar(0.75); m.rotation.y = this.t * 2; } else if (s) { m.position.set(s.x - this.ox, TOP[s.type] + 0.02, s.z - this.oz); m.scale.setScalar(1 + Math.sin(this.t * 7) * 0.02); m.rotation.y = 0; }
   }
   /** Where a place in the kitchen is on the screen, 0 to 1. */
-  screen(x: number, y: number, z: number) { const v = new THREE.Vector3(x - this.ox, y, z - this.oz).project(this.cam); return { x: v.x * 0.5 + 0.5, y: 0.5 - v.y * 0.5 }; }
+  screen(x: number, y: number, z: number) { const v = new THREE.Vector3(x - this.ox, y, z - this.oz).applyMatrix4(this.root.matrixWorld).project(this.cam); return { x: v.x * 0.5 + 0.5, y: 0.5 - v.y * 0.5 }; }
+  /** The place above a cook's head or below the feet on the screen. */
+  at(i: number, low: boolean) { const p = this.cooks[i].root.position; return this.screen(p.x + this.ox, low ? 0 : 1.95, p.z + this.oz + (low ? 0.62 : 0)); }
   on(e: Ev) {
     const x = e.x - this.ox, z = e.z - this.oz, f = e.food ? FOODS[e.food].col : '#fff3df', B = (y: number, o: Parameters<Bits['burst']>[3]) => this.bits.burst(x, y, z, o);
     switch (e.k) {
@@ -91,5 +105,5 @@ export class Stage {
       case 'bin': B(1, { n: 8, col: ['#5f7f78', '#2a2224'], size: 0.07, speed: 1.6, up: 2.6 }); break;
     }
   }
-  dispose() { this.room.dispose(); this.bits.dispose(); this.marks.dispose(); this.queen?.dispose(); this.cooks.forEach(c => c.dispose()); for (const m of this.aims) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } this.puddles.geometry.dispose(); (this.puddles.material as THREE.Material).dispose(); this.puddles.dispose(); this.key.shadow.map?.dispose(); this.key.dispose(); }
+  dispose() { this.room.dispose(); this.bits.dispose(); this.marks.dispose(); this.queen?.dispose(); this.cooks.forEach(c => c.dispose()); for (const m of [...this.aims, ...this.glows]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } this.puddles.geometry.dispose(); (this.puddles.material as THREE.Material).dispose(); this.puddles.dispose(); this.key.shadow.map?.dispose(); this.key.dispose(); }
 }
