@@ -1,22 +1,24 @@
 import * as T from 'three';
-import { Wesen } from './wesen.ts';
+import { Monde, Tausendfuss } from './fremde.ts';
 import { FARBEN, stufe, type VomHandy } from '../regeln.ts';
 import { Kitzel } from '../raetsel.ts';
 import { G, GLSL, stoff } from './glsl.ts';
 import { Funken } from './funken.ts';
 import { Bande, type Ast } from './bande.ts';
 import { bunt, form, Schar } from './schar.ts';
-import { amWeg, bueschel, fundstuecke, hin, K, KITZLIG, LANDUNG, locken, NASE, NASE_M, Relief, WANGE, WIEGE, wiege, type Punkt } from './santaland.ts';
+import { bueschel, fundstuecke, hin, K, KITZLIG, LANDUNG, locken, NASE, NASE_M, Relief, WANGE, WIEGE, wiege, type Punkt } from './santaland.ts';
 import { GOLD, V, misch, type Ort, type Person, type Schein, type Setz, type Welt } from './welt.ts';
 /** Sounds of this place: name, loudness, options. */
 export const SANTA_TON: [string, number, { rate?: number; echo?: number; abstand?: number }?][] = [['s-landen', 0.9], ['s-schnarch-ein', 0.6, { echo: 0.3 }], ['s-schnarch-aus', 0.6, { echo: 0.3 }], ['s-funde', 0.8], ['s-beben', 0.9], ['s-einatmen', 1], ['s-nieser', 1, { echo: 0.9 }], ['s-lid', 0.9], ['s-blick', 0.8], ['s-lachen', 0.8], ['s-klein-schrei', 0.5], ['s-hui', 0.8], ['ms-lachen', 1, { echo: 0 }], ['stein-klang', 0.4, { rate: 2, echo: 0.8 }]];
 const TON = { landen: 0, ein: 1, aus: 2, funde: 3, beben: 4, einatmen: 5, nieser: 6, lid: 7, blick: 8, lachen: 9, schrei: 10, hui: 11, musik: 12, hops: 13 };
 const ROSA = new T.Color('#ff7a78'), BIRNEN = ['#ff3b30', '#ffb02e', '#3bd16f', '#4aa8ff', '#ff6ad5'].map((c) => new T.Color(c)), HOPS = [[18, 4], [20, 7], [22, 11], [24, 15], [26, 19], [28, 23], [30, 27], [32, 32], [34, 38]], WEITE = 215;
+/** Out of one nostril, over the nose, into the other: side, how far back, and how high where it is not simply the skin of the nose. */
+const KRIECHT = [[-6.6, -21, 3.5], [-6.6, -16.5, 4], [-6.5, -14.4, 6], [-6, -15.6, 9.4], [-5.2, -17], [-3.6, -18.6], [0, -19.6], [3.6, -18.6], [5.2, -17], [6, -15.6, 9.4], [6.5, -14.4, 6], [6.6, -16.5, 4], [6.6, -21, 3.5]];
 interface Treib { p: T.Vector3; v: T.Vector3; d: T.Vector3; w: T.Vector3; art: string; s: number; klein: boolean }
 /** Place 5: Santa is a planet, and he sleeps. The group lands in his beard, finds his three ticklish spots and laughs him awake. */
 export class Santa implements Ort {
-  static faellt = true; static bilder = ['s-haut', 's-haut-normal', 's-bart', 's-bart-normal', 's-hut', 's-hut-normal', 's-saum', 's-saum-normal', 's-all', 's-iris']; static modelle = ['santa', 'bart', 'klein', ...Wesen.modelle];
-  private gast!: Wesen; szene = new T.Scene(); hart: { x: number; z: number; r: number }[] = []; schneefall = 0.25; st = 0; z: 'faellt' | 'geht' | 'kitzelt' | 'reagiert' | 'lacht' = 'faellt'; zt = 0; f = -1; kitzel: Kitzel | null = null;
+  static faellt = true; static bilder = ['s-haut', 's-haut-normal', 's-bart', 's-bart-normal', 's-hut', 's-hut-normal', 's-saum', 's-saum-normal', 's-all', 's-iris']; static modelle = ['santa', 'bart', 'klein', 'schneemann', 'lebkuchen', 'kram'];
+  private tausendfuss: Tausendfuss; private monde: Monde; szene = new T.Scene(); hart: { x: number; z: number; r: number }[] = []; schneefall = 0.25; st = 0; z: 'faellt' | 'geht' | 'kitzelt' | 'reagiert' | 'lacht' = 'faellt'; zt = 0; f = -1; kitzel: Kitzel | null = null;
   private w: Welt; private relief: Relief; private relief1: Relief; private planet = new T.Group(); private teile: Record<string, T.Object3D> = {}; private morph: T.Mesh[] = []; private m = { lachen: 0, schmunzeln: 0, einatmen: 0 }; private lid = 0; private blick = new T.Vector2(); private wieg = { value: new T.Vector4() }; private beul = { value: new T.Vector4(0, 0, 14, 0) }; private kitz = { value: new T.Vector4(0, 0, 9, 0) }; private hub = 40; private beben = 0; private welle = 0; private zug = 0; private atem = 0; private wartet = 0; private vor = new Map<string, { x: number; z: number }>(); private start0 = new Map<string, { x: number; z: number }>(); private mond = new T.DirectionalLight('#d3e2ff', 1.05); private treib: Treib[] = []; private kram!: Schar; private flieger!: Schar; bande: Bande; private ringe: { o: T.Mesh; t: number }[] = []; private kerzen: T.Vector3[] = []; private gesagt = new Set<string>(); private roll = 0;
   constructor(w: Welt, m: Record<string, T.Object3D>) {
     this.w = w; const x = w.tex; for (const n of ['s-bart', 's-bart-normal']) { x[n].repeat.set(2, 1.3); x[n].needsUpdate = true; } for (const n of ['s-haut', 's-haut-normal', 's-saum', 's-saum-normal', 's-hut', 's-hut-normal']) x[n].repeat.set(1.5, 1.5); x['s-all'].wrapT = x['s-iris'].wrapS = x['s-iris'].wrapT = T.ClampToEdgeWrapping; this.szene.add(this.planet);
@@ -37,7 +39,7 @@ export class Santa implements Ort {
     s.traverse((q) => { const e = q as T.Mesh; if (!e.isMesh) return; const n = (e.material as T.Material).name, eltern = [e.name, e.parent?.name ?? '']; e.material = eltern.includes('bommel') ? fell(0.55) : mats[n] ?? haut; e.frustumCulled = false; e.castShadow = !['hut', 'saum'].includes(n); e.receiveShadow = true; const tiefe = (e.material as any).userData.tiefe; if (tiefe) e.customDepthMaterial = tiefe(); if (e.morphTargetInfluences?.length) this.morph.push(e); if (eltern.includes('kopf') && !['hut', 'saum', 'braue'].includes(n)) { const g = e.geometry.index ? e.geometry.toNonIndexed() : e.geometry, a = new Float32Array(g.attributes.position.count * 3); for (let i = 0; i < a.length / 3; i++) { a[i * 3] = g.attributes.position.getX(i) * K; a[i * 3 + 1] = g.attributes.position.getY(i) * K; a[i * 3 + 2] = g.attributes.position.getZ(i) * K; } ecken.push(a); const mo = g.morphAttributes.position?.[e.morphTargetDictionary?.schmunzeln ?? 1], a1 = a.slice(); if (mo) for (let i = 0; i < a.length / 3; i++) { a1[i * 3] += mo.getX(i) * K; a1[i * 3 + 1] += mo.getY(i) * K; a1[i * 3 + 2] += mo.getZ(i) * K; } ecken1.push(a1); if (g !== e.geometry) g.dispose(); } });
     for (const n of ['auge_l', 'auge_r', 'lid_l', 'lid_r', 'bommel']) this.teile[n] = s.getObjectByName(n)!; this.relief = new Relief(ecken); this.relief1 = new Relief(ecken1);
     const aeste = this.pflanze(m.bart, locke), farbe = bunt({ uni, vorn, vertex: '' }), fest = bunt({ uni, vorn, vertex: 'w.y += wiege((modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xz);', farbe: weg });
-    this.dinge(m.kram, fest); this.bande = new Bande(w, m.klein, m.kram, farbe, aeste, w.leicht ? 12 : 26, (a, b) => this.boden(a, b)); this.bande.ruf = (a, px) => w.on('santaRuf', a === 'schwatz' ? 0 : a === 'schrei' ? 1 : 2, null, px); this.szene.add(this.bande.schar.o, this.bande.kekse.o);
+    this.dinge(m.kram, fest); this.bande = new Bande(w, m.klein, m.kram, farbe, aeste, w.leicht ? 6 : 9, (a, b) => this.boden(a, b)); this.bande.ruf = (a, px) => w.on('santaRuf', a === 'schwatz' ? 0 : a === 'schrei' ? 1 : 2, null, px); this.szene.add(this.bande.schar.o, this.bande.kekse.o);
     this.kram = new Schar(m.kram, ['geschenk_1', 'geschenk_2', 'geschenk_3', 'geschenk_4', 'stange_1', 'keks_1', 'keks_3', 'schlitten', 'orange', 'brezel'], 12, farbe, false); this.flieger = new Schar(m.klein, ['fliegt'], 24, farbe, false); this.szene.add(this.kram.o, this.flieger.o); this.lichter0(aeste); this.saturn(m.kram, bunt({ licht: 'outgoingLight += diffuseColor.rgb * vec3(.62, .54, .46);' }));
     this.szene.add(new T.HemisphereLight('#8ea6dc', '#5a3a44', 0.42), this.mond, this.mond.target); const warm = new T.DirectionalLight('#ffb590', 0.22); warm.position.set(-0.4, 0.7, 1); this.szene.add(warm); this.mond.castShadow = !w.leicht; const sh = this.mond.shadow, b = 48; sh.mapSize.set(2048, 2048); sh.camera.near = 10; sh.camera.far = 320; sh.camera.left = sh.camera.bottom = -b; sh.camera.right = sh.camera.top = b; sh.bias = -0.0008; sh.normalBias = 0.12; sh.radius = 3;
     for (let i = 0; i < 6; i++) {
@@ -48,7 +50,7 @@ export class Santa implements Ort {
     }
     const kuppel = new T.Mesh(new T.SphereGeometry(900, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, uniforms: { ...G }, vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * viewMatrix * vec4(position + cameraPosition, 1.); gl_Position = vec4(p.xy, 0., p.w); }', fragmentShader: `varying vec3 vD; ${GLSL} void main() { gl_FragColor = vec4(himmel(normalize(vD)), 1.); }` })); kuppel.frustumCulled = false; kuppel.renderOrder = -10; this.szene.add(kuppel);
     // Old friends have made themselves at home in the beard.
-    this.gast = new Wesen(w, this, m, { boden: (x, z) => this.boden(x, z), stamm: [{ x: 6, z: 73 }, { x: -25, z: 56 }, { x: 9, z: 36 }], maenner: () => (this.f < 0 ? 2 : 0), erlaubt: (x, z) => { const d = amWeg(x, z); return z > 12 && d > -1.5 && d < 5; } });
+    this.tausendfuss = new Tausendfuss(w, m.lebkuchen, KRIECHT.map(([x, z, y]) => V(x, y ?? this.relief.y(x, z) + 0.15, z)), V(0, 4, NASE_M.z), (x, z) => this.boden(x, z) - this.relief.y(x, z)); this.monde = new Monde(w, m.schneemann, V(42, 37, -92), 7); this.szene.add(this.tausendfuss.o, this.monde.o);
   }
   /** The jungle: curls like trees, tufts, arches over the way, and hanging hairs. Returns where one can hang on. */
   private pflanze(m: T.Object3D, mat: T.Material): Ast[] {
@@ -84,7 +86,6 @@ export class Santa implements Ort {
   private reif = new T.Group();
   private ton(n: number, x?: number) { this.w.on('santa', n, null, x); }
   private einmal(k: string, f: () => void) { if (this.gesagt.has(k)) return; this.gesagt.add(k); f(); }
-  verlasse() { this.gast.ende(); }
   start() { const w = this.w; w.gl.setClearColor('#04050c'); w.mitte.set(LANDUNG.x, 0, LANDUNG.z); w.schnee.dichte.value = 1; G.uOrt.value = 5; G.uDreh.value.identity(); G.uZug.value = 0; G.uAurK.value = 0; G.uWarm.value = 0; G.uFrei.value.w = 0; G.uKarte.value = null; G.uGlut.value = 0; G.uSchlag.value = 0; G.uHell.value = 1; G.uMorgen.value = 0; G.uPano.value = w.tex['s-all']; G.uDunst.value.set(0.0042, 0, 0.1); G.uMond.value.set(0.34, 0.62, -0.70).normalize(); this.hub = w.phase === 'lobby' ? 0 : 46; if (w.phase === 'lobby') { this.z = 'geht'; this.zt = 9; } }
   platz(nr: number) { const a = [0, -1.6, 1.5, -3, 2.9, -0.8, 0.7, 2.2][nr], b = [0, 0.5, 0.2, 1, 0.9, -1.7, -1.9, -1.3][nr]; return this.w.phaseT < 5 || this.w.phase === 'lobby' ? { x: LANDUNG.x + a, z: LANDUNG.z + b } : { x: this.w.mitte.x + a, z: this.w.mitte.z + b }; }
   /** Height of hair and skin without the people's own flight. */
@@ -109,7 +110,7 @@ export class Santa implements Ort {
   }
 
   schritt(dt: number, wach: Person[]) {
-    this.gast.o.visible = this.f < 14; if (this.f < 14) this.gast.schritt(dt, wach);
+    if (this.z === 'geht' && this.w.phase === 'reise') { if (!this.st && this.zt > 1) this.monde.komm(); if (this.st === 1 && this.w.mitte.z < 32) this.tausendfuss.komm(); } this.tausendfuss.schritt(dt); this.monde.schritt(dt);
     const w = this.w; this.zt += dt; this.atme(dt); this.beben *= Math.exp(-dt * 1.3); const lobby = w.phase === 'lobby';
     if (this.z === 'faellt') { const t = this.zt; this.hub = t < 2.6 ? 46 * (1 - (t / 2.6) ** 2) : t < 4 ? 5.5 * Math.sin(((t - 2.6) / 1.4) * Math.PI) : t < 4.9 ? 1.6 * Math.sin(((t - 4) / 0.9) * Math.PI) : 0; if (t > 2.6) this.einmal('land', () => { this.ton(TON.landen); this.beben = 0.5; w.blitz(V(w.mitte.x, this.boden(w.mitte.x, w.mitte.z) + 0.5, w.mitte.z), 120, new T.Color('#e8f0ff'), 7); this.bande.schuettle(6); }); if (t > 4) this.einmal('land2', () => this.ton(TON.landen)); if (t > 5) { this.hub = 0; this.geh(); w.phase = 'lobby'; } }
     else if (this.z === 'geht' && !lobby) this.suche(dt, wach);
@@ -177,7 +178,7 @@ export class Santa implements Ort {
     for (const [n, s] of [['l', -1], ['r', 1]] as const) { h['lid_' + n].rotation.x = -this.lid * 1.3; h['auge_' + n].rotation.set(0.3 * this.blick.y + 0.12 * this.lid, 0, -this.blick.x * 0.5 + s * 0.42 * this.blick.y); } h.bommel.rotation.z = Math.sin(w.t * 0.7) * 0.05 + this.beben * Math.sin(w.t * 6) * 0.1; h.bommel.rotation.x = Math.cos(w.t * 0.55) * 0.04 + this.beben * Math.cos(w.t * 5) * 0.08; this.roll = t > 36 ? Math.sin(t * Math.PI * 2) * 0.012 : 0; this.planet.rotation.z = this.roll; this.funken.o.visible = this.f < 60; this.draht.visible = this.f < 36; this.reif.rotation.z += dt * 0.02;
   }
   lichter(setz: Setz, schein: Schein) {
-    if (this.f < 14) this.gast.lichter(schein);
+    this.monde.lichter(schein);
     const w = this.w, z = this.ziel(), k = this.kitz.value.w; if (this.f < 0) { const p = V(z.x, this.boden(z.x, z.z) + 1.4, z.z); setz(p, ROSA, k * 2.6, null); schein(p, ROSA, k * 0.10, 13); }
     const nah = this.kerzen.map((p) => ({ p, d: Math.hypot(p.x - w.mitte.x, p.z - w.mitte.z) })).sort((a, b) => a.d - b.d); nah.slice(0, 4).forEach(({ p, d }) => { if (d < 40 && this.f < 36) setz(p, GOLD, 1.7 * (0.9 + 0.1 * Math.sin(w.t * 11 + p.x)), null); }); for (const { p } of nah) { schein(p, GOLD, 0.75, 1.1); schein(p, GOLD, 0.10, 6); }
   }

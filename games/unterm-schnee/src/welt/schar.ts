@@ -13,5 +13,7 @@ export class Schar {
   leer() { for (const k of this.m.values()) k.n = 0; }
   /** Heading around Y, then leaning forward and sideways. */
   setze(pose: string, p: T.Vector3, dreh = 0, gross = 1, neig = 0, roll = 0, f?: T.Color) { const k = this.m.get(pose); if (!k || k.n >= k.im.instanceMatrix.count) return; this.q.setFromEuler(this.e.set(neig, dreh, roll)); k.im.setMatrixAt(k.n, this.M.compose(p, this.q, this.s.setScalar(gross))); k.im.setColorAt(k.n, f ?? this.weiss); k.n++; }
+  /** The same with a whole matrix, for figures that sit on walls or are stretched. */
+  lege(pose: string, M: T.Matrix4) { const k = this.m.get(pose); if (!k || k.n >= k.im.instanceMatrix.count) return; k.im.setMatrixAt(k.n, M); k.im.setColorAt(k.n, this.weiss); k.n++; }
   fertig() { for (const { im, n } of this.m.values()) { im.count = n; im.visible = n > 0; if (n) { im.instanceMatrix.needsUpdate = true; im.instanceColor!.needsUpdate = true; } } }
 }
