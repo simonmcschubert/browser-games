@@ -23,3 +23,5 @@ body::after { content: ''; position: fixed; inset: 0; background: var(--paper); 
 /* With two players the frame has the colour of the player's view on the big screen. */
 body[data-two]:not([data-s=note])::before { content: ''; position: fixed; inset: 0; z-index: 2; border: 14px solid var(--c); box-shadow: inset 0 0 0 4px var(--ink); pointer-events: none; } body[data-two]:not([data-s=note]) { padding: max(26px, env(safe-area-inset-top)) max(28px, env(safe-area-inset-right)) max(30px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); } [data-two] #race .arrow.l { left: 32px; } [data-two] #race .arrow.r { right: 32px; }
 @media (orientation: landscape) { #hand { top: 36%; } #race .arrow, #slide { top: 74%; } header { height: 40px; } [data-s=race]:has(#hand.full) #name { visibility: hidden; } .acts { grid: none; grid-template-columns: 1fr 2fr; } .acts .ok { order: 2; } }
+/* Low screens, such as a small phone with its address bar. */
+@media (orientation: landscape) and (max-height: 340px) { #hand { top: 41%; } #pic svg { width: 56px; height: 56px; } #race .arrow, #slide { top: 80%; } }
