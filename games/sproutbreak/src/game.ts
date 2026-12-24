@@ -102,4 +102,4 @@ export class Game {
     if (save.settings.quality !== 'auto' || document.hidden) return; this.frames.push(dt); if (this.frames.length < 90) return; const m = [...this.frames].sort((a, b) => a - b)[45]; this.frames = []; if (m > 0.0215 && this.scale > 0.5) { this.scale = Math.max(0.5, this.scale * (m > 0.034 ? 0.7 : 0.85)); if (this.scale < 0.75 && !this.low) { this.low = true; this.film.quality(0); } this.resize(); }
   }
 }
-export const fail = () => document.body.append(h('div', { cls: 'fail' }, h('h1', null, 'No 3D graphics'), h('p', null, 'Silent Bite needs WebGL 2. Update your browser or graphics driver, or turn on hardware acceleration.')));
+export const fail = () => document.body.append(h('div', { cls: 'fail' }, h('h1', null, 'No 3D graphics'), h('p', null, 'Sproutbreak needs WebGL 2. Update your browser or graphics driver, or turn on hardware acceleration.')));

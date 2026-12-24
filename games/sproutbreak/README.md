@@ -1,4 +1,4 @@
-# Silent Bite
+# Sproutbreak
 
 One to four players cook Christmas dinner on one screen, from five o'clock to midnight. The dinner is alive and disagrees: potatoes roll away, sprouts bite, a goose steals from the counters, and at midnight the Goose Queen sits down at the table.
 

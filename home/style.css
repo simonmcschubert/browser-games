@@ -20,18 +20,18 @@ a:is(:hover,:focus-visible) .play{background:#ffd43b}
 #thornkeep{--at:50%;--tint:#0b2a2c;--shade:#03100f;--logo:440px}
 #overcommit{--at:0%;--tint:#d9a3a0;--shade:#4d1420;--logo:480px}
 #lanternfall{--at:92%;--tint:#0a1a33;--shade:#040a18;--logo:460px}
-#silent-bite{--at:50%;--tint:#130a11;--shade:#2a1230;--logo:400px}
+#sproutbreak{--at:50%;--tint:#130a11;--shade:#2a1230;--logo:400px}
 #lanternfall::before{inset:60% 0 0}
-#silent-bite::before{inset:54% 0 0}
+#sproutbreak::before{inset:54% 0 0}
 #overcommit::after{content:"";position:absolute;inset:0 0 60%;z-index:-1;background:linear-gradient(var(--shade) 15%,#0000)}
 #overcommit .logo{margin-top:12px;width:min(88%,var(--logo))}
 @media(max-width:820px){
   body{height:auto}
   main{flex-direction:column;min-height:0}
   a{flex:none;min-height:max(440px,62svh)}
-  #silent-bite{--logo:270px;background:var(--tint)}
-  #silent-bite .view{top:20%}
-  #silent-bite::before{background:linear-gradient(#0000,var(--shade) 34%)}
+  #sproutbreak{--logo:270px;background:var(--tint)}
+  #sproutbreak .view{top:20%}
+  #sproutbreak::before{background:linear-gradient(#0000,var(--shade) 34%)}
 }
 @media(hover:none) and (pointer:coarse){.keys{display:none}.touch{display:block}}
 @media(prefers-reduced-motion:reduce){a{transition:none}}

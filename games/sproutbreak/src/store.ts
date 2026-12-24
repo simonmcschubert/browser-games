@@ -1,6 +1,7 @@
 import { LEVELS } from './sim/levels.ts';
 export interface Settings { music: number; sfx: number; quality: 'auto' | 'low' | 'high'; calm: boolean }
 export interface Save { v: 1; stars: Record<string, number>; /** Best score per kitchen and number of cooks. */ best: Record<string, number[]>; chars: number[]; settings: Settings; ended: boolean }
+// The keys keep the game's former name, otherwise players would lose their stars.
 const KEY = 'silentbite.save.v1';
 const fresh = (): Save => ({ v: 1, stars: {}, best: {}, chars: [0, 1, 2, 3], settings: { music: 0.6, sfx: 0.85, quality: 'auto', calm: false }, ended: false });
 /** Reads the save. Damaged or partial data falls back field by field. */
