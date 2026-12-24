@@ -1,10 +1,10 @@
 # Lanternfall
 
-A quiet adventure for 1 to 8 people in one room. The world is on the TV or a laptop, every phone is a lantern and steers one traveller. There is no voice, no text and no explanation: the group finds out together. **Spoilers below.**
+A quiet adventure for 1 to 8 people in one room. The world is on the TV or a laptop, every phone is a lantern and steers one traveller. Between the places the TV shows the code for whoever wants to join. During a place there is no voice, no text and no explanation: the group finds out together. **Spoilers below.**
 
 ## Keys on the TV
 
-- Space pauses and goes on: world, sound and phones wait.
+- Space pauses and goes on: world, sound and phones wait. A break between two places already waits.
 - Esc exits to the start page; there it leads to all games. The browser's back button returns to the place the group was in.
 - In Firefox and Safari the first Esc only leaves full screen.
 
@@ -12,7 +12,13 @@ The source folder still has the working title `unterm-schnee` (`folder` in games
 
 ## State
 
-All seven places are playable. Each leads straight into the next. The full journey takes about 30 minutes: snowfield, fur forest, the ear, the dreams, Santa the planet, the broken game, the awakening. It starts almost ordinary and ends completely mad.
+All seven places are playable, with a break before each. The full journey takes about 30 minutes: snowfield, fur forest, the ear, the dreams, Santa the planet, the broken game, the awakening. It starts almost ordinary and ends completely mad.
+
+## Breaks between the places
+
+- After every place the next one appears with the code, like at the start, and waits without a time limit. One tap on “Go on” on any phone, or N on the TV, starts its story. The button comes only when the new place is fully visible.
+- Whoever has left disappears at the break and makes room. They can join again at any time, during a place too, and get their old color back if it is free.
+- A break is the phase `lobby`. `betrete` in [welt.ts](src/welt/welt.ts) sets it for every place. The group falls into places 5 and 6 (`static faellt = true`): these set it themselves when everybody has landed, so the fall and the melting play in full before.
 
 ## Puzzles: everybody holds one piece
 
@@ -121,7 +127,7 @@ In places 1, 3 and 4 the TV shows a riddle and every phone shows one piece of it
 
 ## Keys on the TV
 
-**N** jumps to the next thing, **Q** shows the code for latecomers, **Shift+R** opens a new room.
+**N** jumps to the next thing and ends a break, **Q** shows the code for latecomers, **Shift+R** opens a new room.
 
 `?ort=2` in the address starts in the fur forest, `?ort=3` at the ear, `?ort=4` at the dreams, `?ort=5` on Santa, `?ort=6` in the broken game, `?ort=7` at the awakening.
 

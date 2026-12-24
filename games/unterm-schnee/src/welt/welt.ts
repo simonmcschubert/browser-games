@@ -32,7 +32,7 @@ export interface Ort {
   stueck?(p: Person): Stueck | { z: [number, number] } | null; vom?(p: Person, m: VomHandy): void;
   /** The place turns the camera itself, along its own way. */ schwenkt?: boolean;
 }
-export interface OrtKlasse { new (w: Welt, m: Record<string, T.Object3D>): Ort; bilder: string[]; modelle: string[]; /** The picture before runs down the TV instead of fading. */ schmilzt?: boolean }
+export interface OrtKlasse { new (w: Welt, m: Record<string, T.Object3D>): Ort; bilder: string[]; modelle: string[]; /** The picture before runs down the TV instead of fading. */ schmilzt?: boolean; /** The group falls into this place. The wait for players starts when it has landed: the place then sets the phase 'lobby'. */ faellt?: boolean }
 /** Fastest turn of the camera while people walk, in radians per second. */
 export const DREHT = 0.2;
 /** So many seconds without touching the stick count as a rest. */
@@ -93,9 +93,9 @@ export class Welt {
     await Promise.all([...b.map((n) => (this.bilder[n] ??= tl.loadAsync(BILD[n]).then((t) => { t.anisotropy = this.leicht ? 1 : 8; if (!/normal|hoehe|milch|licht$/.test(n)) t.colorSpace = T.SRGBColorSpace; const klemm = /tanne|wolke|fenster/.test(n); t.wrapS = klemm ? T.ClampToEdgeWrapping : T.RepeatWrapping; t.wrapT = klemm || /berge|himmel/.test(n) ? T.ClampToEdgeWrapping : T.RepeatWrapping; if (/^mantel/.test(n)) t.repeat.set(1.6, 1.6); this.tex[n] = t; })).then(eins)), ...mo.map((k) => (this.modelle[k] ??= gl.loadAsync(MODELL[k]).then((g) => Object.assign(g.scene, { animations: g.animations }))).then((o) => { m[k] = o; eins(); }))]);
     this.vorlage = m.wanderer; G.uSchneeN.value = this.tex['schnee-normal']; G.uSchneeH.value = this.tex['schnee-hoehe']; const o = new K(this, m); await this.gl.compileAsync(o.szene, this.cam).catch(() => {}); return o;
   }
-  /** Steps into a place, with everybody. */
+  /** Steps into a place, with everybody. The story waits there until somebody sets off (`los`), like at the start. */
   betrete(o: Ort) { this.ort?.verlasse?.();
-    const alt = this.ort as Ort | undefined; if (alt && (o.constructor as OrtKlasse).schmilzt && this.phase !== 'lobby') this.fange(); this.ort = o; this.pass.scene = o.szene; this.nr = 0; this.tiefe = 1; this.phaseT = this.ruhe = 0; this.fertig = false; this.staub = []; this.camOk = false; this.gier = 0; if (this.phase !== 'lobby') this.phase = 'reise'; o.szene.add(this.schnee.o, this.staubF.o, this.scheinF.o); o.start(); for (const p of this.leute.values()) { Object.assign(p, o.platz(p.nr), { vx: 0, vz: 0, sterne: 0 }); p.w.dreh = Math.PI; o.szene.add(p.w.o); }
+    const alt = this.ort as Ort | undefined; if (alt && (o.constructor as OrtKlasse).schmilzt) this.fange(); this.ort = o; this.pass.scene = o.szene; this.nr = 0; this.tiefe = 1; this.phaseT = this.ruhe = 0; this.fertig = false; this.staub = []; this.camOk = false; this.gier = 0; if (alt && (o.constructor as OrtKlasse).faellt) this.phase = 'reise'; else { this.phase = 'lobby'; this.dist = 14; } o.szene.add(this.schnee.o, this.staubF.o, this.scheinF.o); o.start(); for (const p of this.leute.values()) { Object.assign(p, o.platz(p.nr), { vx: 0, vz: 0, sterne: 0 }); p.w.dreh = Math.PI; o.szene.add(p.w.o); }
     if (alt && alt !== o) this.raeumeAuf(alt, o);
   }
   /** Keeps the picture on the screen, so that it can melt off the next place. */
