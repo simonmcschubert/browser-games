@@ -12,7 +12,7 @@ function mark(i) {
 }
 const middle = game => game.offsetLeft + game.offsetWidth / 2 - row.clientWidth / 2;
 const nearest = () => games.reduce((best, game, i) => (Math.abs(middle(game) - row.scrollLeft) < Math.abs(middle(games[best]) - row.scrollLeft) ? i : best), 0);
-// The page moves the row itself: right after loading, browsers sometimes drop their own smooth scrolling.
+// The page moves the row itself, so it knows exactly when a card has arrived.
 function stop() { cancelAnimationFrame(moving); moving = 0; row.style.scrollSnapType = ''; }
 function go(i) {
   stop(); mark(i);

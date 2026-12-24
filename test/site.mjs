@@ -16,13 +16,15 @@ if (!url) {
 const games = JSON.parse(readFileSync('games.json', 'utf8')).filter(g => !g.hidden);
 const ok = (part, good, what) => { console.log(`${good ? 'ok  ' : 'FAIL'} ${part}: ${what}`); if (!good) bad++; };
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+// The home page has no 3D. Drawn like the games, without a graphics card, it would wait many seconds for them.
+const plain = await chromium.launch();
 // One lost connection is not a broken site.
 const get = async (address, tries = 3) => { try { return await fetch(address); } catch (e) { if (tries < 2) throw e; await new Promise(r => setTimeout(r, 1500)); return get(address, tries - 1); } };
 // Without a graphics card a game needs about two processors. More games at once only run into time limits.
 let free = Math.max(1, Math.floor(availableParallelism() / 2)); const queue = [];
 async function open(...part) { if (free > 0) free--; else await new Promise(r => queue.push(r)); await play(...part); const next = queue.shift(); if (next) next(); else free++; }
 async function play(part, path, work) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 760 } }), page = await context.newPage(), errors = []; let bytes = 0;
+  const context = await (part === 'home' ? plain : browser).newContext({ viewport: { width: 1280, height: 760 } }), page = await context.newPage(), errors = []; let bytes = 0;
   context.setDefaultTimeout(process.env.CI ? 120000 : 45000); // GitHub's machine has two slow processors.
   page.on('console', m => m.type() === 'error' && errors.push(m.text())); page.on('pageerror', e => errors.push(e.message));
   page.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
@@ -35,18 +37,18 @@ const escape = async (page, ok, path, ready) => { await page.goto(url + path); a
 await Promise.all([
   open('home', '', async (page, ok) => {
     ok(await page.locator('main a').count() === games.length, 'all games are there'); const ids = [];
-    // The selected game is the only marked one, and it ends up in the middle.
-    const chosen = () => page.locator('main a[aria-current]').evaluateAll(all => all.map(a => a.id).join()), middle = id => page.waitForFunction(id => { const b = document.getElementById(id).getBoundingClientRect(); return Math.abs(b.x + b.width / 2 - innerWidth / 2) < 3; }, id);
+    // The selected game is the only marked one, and it ends up in the middle. While it moves, snapping is off.
+    const chosen = () => page.locator('main a[aria-current]').evaluateAll(all => all.map(a => a.id).join()), middle = id => page.waitForFunction(id => { const b = document.getElementById(id).getBoundingClientRect(); return Math.abs(b.x + b.width / 2 - innerWidth / 2) < 3 && !document.querySelector('main').style.scrollSnapType; }, id);
     ok(await chosen() === games[0].id, 'the first game is selected');
     for (let i = 0; i < games.length; i++) { await page.keyboard.press('ArrowRight'); ids.push(await chosen()); await middle(ids[i]); }
     ok(ids.join() === [...games.slice(1), games[0]].map(g => g.id).join(), 'arrow keys choose: ' + ids);
-    await page.waitForTimeout(400); const side = games[1].id; await page.locator('#' + side).click({ position: { x: 30, y: 200 } }); await middle(side); ok(page.url() === url && await chosen() === side, 'a click at the side selects');
-    await page.waitForTimeout(400); await page.evaluate(() => { document.querySelector('main').scrollLeft = 1e5; }); await page.waitForSelector(`#${games.at(-1).id}[aria-current]`); await middle(games.at(-1).id); ok(await chosen() === games.at(-1).id, 'scrolling selects'); await page.waitForTimeout(400); await page.mouse.move(640, 380); await page.mouse.wheel(0, -100); await middle(games.at(-2).id); ok(await chosen() === games.at(-2).id, 'the mouse wheel selects');
+    const side = games[1].id; await page.locator('#' + side).click({ position: { x: 30, y: 200 } }); await middle(side); ok(page.url() === url && await chosen() === side, 'a click at the side selects');
+    await page.evaluate(() => { document.querySelector('main').scrollLeft = 1e5; }); await page.waitForSelector(`#${games.at(-1).id}[aria-current]`); await middle(games.at(-1).id); ok(await chosen() === games.at(-1).id, 'scrolling selects'); await page.mouse.move(640, 380); await page.mouse.wheel(0, -100); await middle(games.at(-2).id); ok(await chosen() === games.at(-2).id, 'the mouse wheel selects');
     await page.evaluate(() => Promise.all([...document.images].map(i => i.decode()))); ok(true, 'all pictures load');
     await page.setViewportSize({ width: 390, height: 780 }); ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'fits a phone');
     await page.setViewportSize({ width: 1280, height: 760 }); await page.keyboard.press('ArrowRight'); await middle('thornkeep'); await page.locator('#thornkeep').hover(); await page.waitForTimeout(1500); await page.locator('#thornkeep').click();
     await page.waitForSelector('html[data-ready=yes]'); ok(page.url() === url + 'thornkeep/', 'a click on the selected game opens it');
-    await page.goto(url); await page.keyboard.press('ArrowRight'); await middle(games[1].id); await page.waitForTimeout(400); await page.evaluate(() => { document.querySelector('main').scrollLeft = 1e5; }); await page.waitForSelector(`#${games.at(-1).id}[aria-current]`); await page.keyboard.press('Enter'); await page.waitForURL(url + games.at(-1).id + '/'); ok(true, 'Enter opens the selected game');
+    await page.goto(url); await page.keyboard.press('ArrowRight'); await middle(games[1].id); await page.evaluate(() => { document.querySelector('main').scrollLeft = 1e5; }); await page.waitForSelector(`#${games.at(-1).id}[aria-current]`); await page.keyboard.press('Enter'); await page.waitForURL(url + games.at(-1).id + '/'); ok(true, 'Enter opens the selected game');
   }),
   open('headers', '', async (page, ok) => {
     const html = await (await get(url)).text(), head = async p => (await get(url + p)).headers;
@@ -100,5 +102,5 @@ await Promise.all([
     await phone.close(); await page.waitForSelector('.pause'); ok(/lost the phone/.test(await page.locator('.pause h2').textContent()), 'a lost phone pauses'); await page.getByRole('button', { name: 'Leave the kitchen' }).click(); await page.waitForSelector('.courses'); await page.keyboard.press('Escape'); await page.waitForSelector('.title'); await page.getByRole('button', { name: 'All games' }).click(); await quit(page, ok); await escape(page, ok, 'sproutbreak/', '.title');
   }),
 ]);
-await browser.close(); if (server) process.kill(-server.pid);
+await browser.close(); await plain.close(); if (server) process.kill(-server.pid);
 console.log(bad ? bad + ' failed' : 'All checks passed'); process.exit(bad ? 1 : 0);
