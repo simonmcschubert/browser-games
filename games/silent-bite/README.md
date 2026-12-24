@@ -1,0 +1,35 @@
+# Silent Bite
+
+One to four players cook Christmas dinner on one screen, from five o'clock to midnight. The dinner is alive and disagrees: potatoes roll away, sprouts bite, a goose steals from the counters, and at midnight the Goose Queen sits down at the table.
+
+Each player scans the code on the title page with their phone. Up to two players can use the keyboard instead, also together with phones.
+
+| | Phone | Left keyboard half | Right keyboard half |
+| --- | --- | --- | --- |
+| Walk | left thumb | W, A, S, D | arrows |
+| Grab: take, put down, serve | Grab | Space | Enter |
+| Whack: hit, chop, put out fires, throw, dash | Whack | E | / (`-` on German keyboards) |
+
+Esc pauses. If a phone locks or loses its connection, the kitchen pauses until it is back.
+
+## How a kitchen works
+
+1. Take an ingredient from its crate. It wriggles out of the hand after a few seconds, and runs off if it lies around raw.
+2. Whack it on a board. A goose skips this.
+3. Cook it in the pot, the pan or the oven. Forgotten food burns, then the stove does. Carrots stay raw.
+4. Put it on a plate, together with everything else on the order, and serve it at the red hatch.
+
+Eight kitchens open one after the other, each with one more trouble: slippery floor, thieves, wandering furniture, gravy, a flying house. One star opens the next kitchen. Stars and best scores stay in the browser.
+
+## Code
+
+- [sim/](src/sim) holds the rules without any graphics, at 60 steps per second. The same seed and input give the same evening.
+  - [levels.ts](src/sim/levels.ts): maps, dishes and star limits. [data.ts](src/sim/data.ts): ingredients, dishes and all timings. [kitchen.ts](src/sim/kitchen.ts): everything that happens.
+  - [bot.ts](src/sim/bot.ts): computer cooks. They play behind the menus and in the tests. The star limits come from their scores, so run the tests after changing a map or a timing.
+- [render/](src/render) builds every model and room from code with three.js: felt, clay, wood. No picture files are loaded. Everything moves in 14 poses a second, like stop motion, except where a cook stands.
+- [audio/](src/audio) plays the carols and all voices from code. The melodies are in the public domain.
+- [ui/](src/ui) has the menus and the display in the kitchen. [icons.ts](src/render/icons.ts) photographs the models for it.
+- [game.ts](src/game.ts) connects the parts and lowers the resolution when pictures take too long.
+- [phone.html](phone.html) with [phone.ts](src/phone.ts) is the controller page, [phones.ts](src/phones.ts) the game's side of it, and [pads.ts](src/pads.ts) the rules both share. Phones use the same rooms and the same [direct line](../../shared/link.ts) as Polterprix. The controller page must keep working without 3D, sound, web fonts and WebRTC.
+
+`?test` in the address puts the game into `window.game`. With `game.auto = true`, computer cooks play the next kitchen.

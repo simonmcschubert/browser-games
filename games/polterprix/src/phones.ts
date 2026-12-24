@@ -1,4 +1,4 @@
-import { describe, Link, openRoom, peer } from './link.ts';
+import { describe, Link, openRoom, peer } from '../../../shared/link.ts';
 import { ACTS, type FromPhone, type PadAct, Slot, Slots, type ToPhone, type View } from './pads.ts';
 
 const KEY = 'polterprix.room';
