@@ -31,6 +31,6 @@ The furniture gallops on its own and has no brake. **Settings** has classic cont
 
 - [phone.html](phone.html) with [phone.ts](src/phone.ts) is the controller page for phones, [phones.ts](src/phones.ts) the game's side of it, and [pads.ts](src/pads.ts) the rules both share.
 
-The phones reach the game through a room on the Worker (`/api/pads/*`). Where the phone allows it, the thumb movements take a direct line (WebRTC) to the computer, which answers faster in the same Wi-Fi and costs no Worker requests. The controller page must keep working without 3D, sound, web fonts and WebRTC, because some iPhones block them.
+The phones reach the game through a room on the Worker (`/api/pads/*`). Where the phone allows it, the thumb movements take a direct line (WebRTC) to the computer, which answers faster in the same Wi-Fi and costs no Worker requests ([shared/link.ts](../../shared/link.ts), also used by Silent Bite). The controller page must keep working without 3D, sound, web fonts and WebRTC, because some iPhones block them.
 
 [play.mjs](test/play.mjs) plays the game with real key presses. Start `npm run dev`, then run `node games/polterprix/test/play.mjs`, or add part names such as `keys menus`.

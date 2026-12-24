@@ -1,4 +1,4 @@
-import { describe, Link, peer } from './link.ts';
+import { describe, Link, peer } from '../../../shared/link.ts';
 import { BEAT, CAST, Finger, type FromPhone, type PadAct, type ToPhone, type View } from './pads.ts';
 import { SPELLS } from './sim/data.ts';
 import { spellSvg } from './ui/spells.ts';

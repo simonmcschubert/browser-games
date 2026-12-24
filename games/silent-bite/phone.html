@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2a1230">
+<meta name="robots" content="noindex">
+<title>Silent Bite controller</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="src/ui/phone.css">
+<script type="module" src="src/phone.ts"></script>
+</head>
+<body data-s="note">
+<main id="pad">
+<header><b id="name"></b><span id="bad" role="status"></span><button id="pause" type="button">Pause</button></header>
+<div id="stick"><p>Walk here</p><p id="note2"></p><i id="ring"></i><i id="knob"></i></div>
+<div id="a" class="key" role="button"><b>Grab</b></div>
+<div id="b" class="key" role="button"><b>Whack</b></div>
+</main>
+<main id="note">
+<h1>Silent Bite</h1>
+<p id="text">Connecting …</p>
+<form id="form" hidden><input id="code" aria-label="Code on the big screen" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE"><button type="submit">Join</button></form>
+</main>
+</body>
+</html>

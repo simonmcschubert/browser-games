@@ -24,5 +24,11 @@
     "title": "Lanternfall",
     "pitch": "Walk into a winter night together.",
     "players": "1 to 8 players, each with a phone"
+  },
+  {
+    "id": "silent-bite",
+    "title": "Silent Bite",
+    "pitch": "Cook Christmas dinner together. It bites back.",
+    "players": "1 to 4 players, on phones or the keyboard"
   }
 ]
