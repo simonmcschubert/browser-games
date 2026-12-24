@@ -125,13 +125,27 @@ Creatures are background. Most of the time none is in the picture; each place ha
 - `REISE` in [tv.ts](src/tv.ts) holds the order and which sounds belong to a place; `klangbild` mixes its loops. When a place is over it sets `schwarz`, then calls `on('ende')`. Many small figures in still poses are drawn with `Schar` and `bunt` from [schar.ts](src/welt/schar.ts).
 - Every place needs: `weiter()` for the N key, `zielOrt()` for the simulated phones, scenes in tools/bilder.json, a way forward for one person alone, and one when a phone falls asleep. Simulated phones also need `stationen` when everybody has to be somewhere else.
 
+## Loading and drawing
+
+The next place is built while the group still plays. Nothing there may take long in one go, or the picture stands still.
+
+- The constructor of a place stays small. The work is in the generator `*baue(m)`, with a `yield` after every step of a few milliseconds. `Welt.bereite` gives it 5 ms per picture (`Haeppchen` in [vorlauf.ts](src/welt/vorlauf.ts)) and hurries only while the TV is black.
+- `waerme` then compiles every shader, uploads every picture and draws every thing once, very small, so that nothing is left for the arrival. Extra scenes a place draws (a height map, a sky) go into `nebenher`. Things that appear later must already be in the scene, hidden with `visible = false`.
+- `static nr` is the number of the place in the shaders. `static regt` says how many metres its shaders move things. `entsorge()` frees what `Welt` cannot find by itself.
+- [auslese.ts](src/welt/auslese.ts) draws only what a camera sees, and far things in simpler versions. It takes over all still `InstancedMesh`es of a finished place by itself. **What the place moves by hand needs `userData.lebt = true`**; `Schar` is recognized. Camera layers 1 and 2 belong to `Stelzen`, 3 to things that only throw a shadow.
+- The simpler versions are in the models. After changing a `.glb`, run `tools/stufen.mjs` with its name.
+- The world is drawn at most 1280 wide, with smooth edges, and scaled up to the screen. `Guete` in [bild.ts](src/welt/bild.ts) changes that width between 0.5 and 1.5 times.
+- The sky is drawn last (`ZULETZT`), only where nothing covers it. Mist and reflections read it from a small picture (`himmelsbild`). The mirrors of the ear renew one side per picture.
+
+Check a change with `MESSEN` below.
+
 ## Code
 
 - [tv.ts](src/tv.ts) runs the game on the TV. [handy.ts](src/handy.ts) is the phone. It needs neither 3D nor sound nor WebAssembly, because locked-down iPhones block them. [netz.ts](src/netz.ts) connects both through `/api/schnee/*`.
 - Place 2: [fellwald.ts](src/welt/fellwald.ts) is story and camera, [fellland.ts](src/welt/fellland.ts) the way, the ground and where every hair grows (pure functions with tests), [haare.ts](src/welt/haare.ts) draws about 12,000 hairs as ribbons in three levels of detail, [felldinge.ts](src/welt/felldinge.ts) ground, down, mist, moths, flowers and the opening. `halmPunkt` and the shader function `punkt` must stay the same curve.
 - [regeln.ts](src/regeln.ts): landscape, places, walking. Pure functions with tests.
 - [welt.ts](src/welt/welt.ts): what all places share: people, lanterns, camera, picture. Each place is a class with its own scene and story: [schneefeld.ts](src/welt/schneefeld.ts), [traum.ts](src/welt/traum.ts). `REISE` in tv.ts lists them in order. [glsl.ts](src/welt/glsl.ts): light, breath and mist shared by all materials. [himmel.ts](src/welt/himmel.ts), [boden.ts](src/welt/boden.ts), [wald.ts](src/welt/wald.ts), [wanderer.ts](src/welt/wanderer.ts), [effekte.ts](src/welt/effekte.ts), [funken.ts](src/welt/funken.ts): what is seen. [ton.ts](src/ton.ts): music in layers and sounds.
-- The resolution drops by itself when the computer is too slow. Places 2 and 7 then also draw fewer hairs and blades; place 2 also less mist and fewer moths. `?leicht` is a lean mode for tests.
+- The resolution drops by itself when the computer is too slow and rises again when it has time. Places 2 and 7 then also draw fewer hairs and blades; place 2 also less mist and fewer moths. `?leicht` is a lean mode for tests.
 - Pictures, models and sounds were made with AI for this game. [dateien.ts](src/dateien.ts) lists them.
 
 ## Keys on the TV
@@ -144,6 +158,7 @@ Creatures are background. Most of the time none is in the picture; each place ha
 
 ```sh
 node games/unterm-schnee/tools/bilder.mjs /tmp/pictures [filter] [width]     # still pictures of the scenes in tools/bilder.json
+node games/unterm-schnee/tools/stufen.mjs [filter]                          # adds simpler versions for the distance to the models
 node games/unterm-schnee/tools/shader.mjs                                 # flag unsafe GLSL powers
 HDR=1 node games/unterm-schnee/tools/bilder.mjs /tmp/hdr . 240              # fail on NaN, infinity or negative scene pixels before bloom
 MESSEN=5 node games/unterm-schnee/tools/bilder.mjs /tmp/perf 's6-nase|2-gehen' 480  # median warm frame, all passes, one scene at a time
