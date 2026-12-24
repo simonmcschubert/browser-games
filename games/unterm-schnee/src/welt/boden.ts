@@ -62,7 +62,7 @@ export class Boden {
     const m = this.m; for (const g of felder(yield* messe(), 260, 8)) { const o = new T.Mesh(g, m); o.receiveShadow = true; o.renderOrder = 2; huelle(o, 9); this.auslese.nimm(o); this.o.add(o); }
     // The hills behind, in eight pieces. The two overlap a little; the far one lies slightly deeper there.
     for (let a = 0; a < 8; a++) { yield; const g = new T.PlaneGeometry(1, 1, 20, 30), p = g.attributes.position, n = g.attributes.normal, v = new T.Vector3(); for (let i = 0; i < p.count; i++) { const w = ((a + p.getX(i) + 0.5) / 8) * Math.PI * 2, r = 126 * (1000 / 126) ** (p.getY(i) + 0.5), x = Math.cos(w) * r, z = Math.sin(w) * r, e = 0.6 + r * 0.01; p.setXYZ(i, x, hoehe(x, z) - (r < 190 ? 1.2 * Math.max(0, 1 - (r - 126) / 60) : 0), z); v.set(hoehe(x - e, z) - hoehe(x + e, z), 2 * e, hoehe(x, z - e) - hoehe(x, z + e)).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
-      const q = g.index!.array as Uint16Array; for (let i = 0; i < q.length; i += 3) { const t = q[i]; q[i] = q[i + 1]; q[i + 1] = t; } const o = new T.Mesh(g, m); o.receiveShadow = true; o.renderOrder = 3; huelle(o, 9); this.o.add(o); }
+      const o = new T.Mesh(g, m); o.receiveShadow = true; o.renderOrder = 3; huelle(o, 9); this.o.add(o); }
     this.baueEis(this.stoffe.eis); yield; yield* this.baueFell(this.stoffe.fell, this.gras);
   }
   private baueEis(tex: T.Texture) {
