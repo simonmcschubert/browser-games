@@ -26,6 +26,9 @@ export const heats = (t: SpotType): t is Heat => t === 'pot' || t === 'pan' || t
 /** Alive food runs away. Gingerbread wakes up a second time after baking. */
 export const alive = (i: Item) => i.kind === 'food' && (i.stage === 'raw' || (i.food === 'dough' && i.stage === 'done'));
 
+/** Whether the spoon of a cook reaches this. */
+export const inFront = (c: Cook, o: { x: number; z: number }) => { const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); return d < 0.6 || (d < T.whackR && (dx * c.fx + dz * c.fz) / d > 0.1); };
+
 /** One round in one kitchen. Everything here follows from the seed and the inputs. */
 export class Kitchen {
   level: Level; n: number; w: number; h: number; rng: Rng; time = 0; left: number; score = 0; served = 0; missed = 0; lastGuest = 0; streak = 0; over = false;
@@ -59,11 +62,11 @@ export class Kitchen {
     if (!this.solid(Math.round(x), Math.round(z))) return { x, z }; let best = { x: this.cooks[0].x, z: this.cooks[0].z }, d = 1e9;
     for (let r = 0; r < this.h; r++) for (let c = 0; c < this.w; c++) if (!this.solid(c, r)) { const q = Math.hypot(c - x, r - z); if (q < d) { d = q; best = { x: clamp(x, c - 0.3, c + 0.3), z: clamp(z, r - 0.3, r + 0.3) }; } } return best;
   }
-  /** Whether a food may join a plate: some dish of this kitchen must still be possible. */
-  fits(p: Item, i: Item) { return i.kind === 'food' && i.stage === ready(i.food) && !p.parts.includes(i.food) && this.dishes.some(d => [...p.parts, i.food].every(f => d.parts.includes(f))); }
-  private plate(p: Item, i: Item) { p.parts.push(i.food); this.gone(i); this.say('plate', p.x, p.z, { food: i.food }); }
+  /** Whether a food, or what lies on another plate, may join a plate: some dish of this kitchen must still be possible. */
+  fits(p: Item, i: Item) { const add = i.kind === 'plate' ? i.parts : i.stage === ready(i.food) ? [i.food] : []; return add.length > 0 && !add.some(f => p.parts.includes(f)) && this.dishes.some(d => [...p.parts, ...add].every(f => d.parts.includes(f))); }
+  private plate(p: Item, i: Item) { p.parts.push(...(i.kind === 'plate' ? i.parts : [i.food])); this.gone(i); this.say('plate', p.x, p.z, { food: i.food }); }
   /** Ready food goes straight onto a fresh plate from the pile. */
-  dishUp(s: Spot, i: Item) { return s.type === 'plates' && !s.fire && !s.hop && this.fits({ ...i, kind: 'plate', parts: [] }, i); }
+  dishUp(s: Spot, i: Item) { return s.type === 'plates' && i.kind === 'food' && !s.fire && !s.hop && this.fits({ ...i, parts: [] }, i); }
   /** Whether a spot has a use for this thing, apart from just storing it. */
   wants(s: Spot, i: Item): boolean {
     if (s.fire || s.hop) return false; if (s.type === 'bin') return i.kind === 'food' || i.parts.length > 0; if (s.type === 'plates') return i.kind === 'plate' && !i.parts.length;
@@ -155,13 +158,12 @@ export class Kitchen {
   private whack(c: Cook) {
     const i = c.hold;
     if (i?.kind === 'food') { c.hold = null; i.at = 'air'; i.by = c.i; i.calm = -1; i.x = c.x + c.fx * 0.4; i.z = c.z + c.fz * 0.4; i.y = 1; i.vy = 3.2; i.vx = c.fx * T.throwV; i.vz = c.fz * T.throwV; c.swing = 0.25; return this.say('throw', c.x, c.z, { food: i.food }); }
-    if (!i && c.spot?.fire) { c.work = c.spot; return; } const prey = !i && this.items.some(q => q.at === 'floor' && alive(q) && q.stun <= 0 && q.mode !== 'under' && this.inFront(c, q)), s = c.spot; if (!i && !prey && s && !s.hop && s.type === 'board' && s.item?.stage === 'raw') { c.work = s; return; }
+    if (!i && c.spot?.fire) { c.work = c.spot; return; } const prey = !i && this.items.some(q => q.at === 'floor' && alive(q) && q.stun <= 0 && q.mode !== 'under' && inFront(c, q)), s = c.spot; if (!i && !prey && s && !s.hop && s.type === 'board' && s.item?.stage === 'raw') { c.work = s; return; }
     if (c.wait > 0) return; c.wait = T.dashWait; c.dash = T.dashTime; if (!i) { c.swing = 0.3; c.whacks++; } this.say('swing', c.x, c.z, { cook: c.i }); this.hit(c);
   }
-  private inFront(c: Cook, o: { x: number; z: number }) { const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz); return d < 0.6 || (d < T.whackR && (dx * c.fx + dz * c.fz) / d > 0.1); }
   private hit(c: Cook) {
-    if (!c.hold) for (const i of this.items) { if (i.at !== 'floor' || !alive(i) || i.stun > T.stun - 0.4 || i.mode === 'under' || !this.inFront(c, i)) continue; i.stun = T.stun; i.mode = 'idle'; i.vx = c.fx * 3; i.vz = c.fz * 3; this.say('whack', i.x, i.z, { food: i.food, cook: c.i }); if (i.loot) { const l = i.loot; i.loot = null; this.toFloor(l, i.x - c.fx * 0.3, i.z - c.fz * 0.3, -c.fx, -c.fz); } }
-    for (const o of this.cooks) if (o !== c && Math.hypot(o.x - c.x, o.z - c.z) < 0.85 && this.inFront(c, o) && Math.hypot(o.vx, o.vz) < 6) { o.vx += c.fx * 7; o.vz += c.fz * 7; this.say('bump', o.x, o.z, { cook: o.i }); }
+    if (!c.hold) for (const i of this.items) { if (i.at !== 'floor' || !alive(i) || i.stun > T.stun - 0.4 || i.mode === 'under' || !inFront(c, i)) continue; i.stun = T.stun; i.mode = 'idle'; i.vx = c.fx * 3; i.vz = c.fz * 3; this.say('whack', i.x, i.z, { food: i.food, cook: c.i }); if (i.loot) { const l = i.loot; i.loot = null; this.toFloor(l, i.x - c.fx * 0.3, i.z - c.fz * 0.3, -c.fx, -c.fz); } }
+    for (const o of this.cooks) if (o !== c && Math.hypot(o.x - c.x, o.z - c.z) < 0.85 && inFront(c, o) && Math.hypot(o.vx, o.vz) < 6) { o.vx += c.fx * 7; o.vz += c.fz * 7; this.say('bump', o.x, o.z, { cook: o.i }); }
   }
   private drop(c: Cook) { const i = c.hold; if (!i) return; c.hold = null; c.drops++; this.toFloor(i, c.x + c.fx * 0.5, c.z + c.fz * 0.5, this.rng.to(-2, 2), this.rng.to(-2, 2)); }
 
@@ -255,6 +257,6 @@ export class Kitchen {
   hint(c: Cook): { a: string; b: string } {
     const i = c.hold, s = c.spot, f = c.item, name = (q: Item) => (q.kind === 'plate' ? 'plate' : FOODS[q.food].name.toLowerCase()); let a = '', b = 'Whack';
     if (!i) { if (f) a = `Grab ${name(f)}`; else if (s?.fire) a = ''; else if (s?.item) a = heats(s.type) && s.item.stage !== 'done' && s.item.stage !== 'burnt' ? '' : `Take ${name(s.item)}`; else if (s?.type === 'crate') a = `Take ${FOODS[s.food!].name.toLowerCase()}`; else if (s?.type === 'plates') a = 'Take plate'; if (s?.fire) b = 'Put out'; else if (s?.type === 'board' && s.item?.stage === 'raw') b = 'Chop'; }
-    else { b = i.kind === 'food' ? 'Throw' : 'Dash'; if (s && this.dishUp(s, i)) a = 'Onto a plate'; else if (s && this.wants(s, i)) a = s.type === 'hatch' ? 'Serve' : s.type === 'bin' ? 'Throw away' : i.kind === 'plate' && s.item ? `Plate ${name(s.item)}` : s.item ? 'Onto the plate' : s.type === 'crate' || s.type === 'plates' ? 'Put back' : s.type === 'board' ? 'Onto the board' : `Into the ${s.type}`; else if (!s || (s.type === 'counter' && !s.item)) a = 'Put down'; } return { a, b };
+    else { b = i.kind === 'food' ? 'Throw' : 'Dash'; if (s && this.dishUp(s, i)) a = 'Onto a plate'; else if (s && this.wants(s, i)) a = s.type === 'hatch' ? 'Serve' : s.type === 'bin' ? 'Throw away' : i.kind === 'plate' && s.item ? (s.item.kind === 'plate' ? 'Put together' : `Plate ${name(s.item)}`) : s.item ? 'Onto the plate' : s.type === 'crate' || s.type === 'plates' ? 'Put back' : s.type === 'board' ? 'Onto the board' : `Into the ${s.type}`; else if (!s || (s.type === 'counter' && !s.item)) a = 'Put down'; } return { a, b };
   }
 }
