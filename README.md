@@ -3,9 +3,9 @@
 One website for all browser games: https://games.simonmcschubert.workers.dev
 
 - [Polterprix](games/polterprix/README.md): split-screen racing with possessed furniture
+- [Hullabaloo](games/hullabaloo/README.md): flying a sleeping head through its own dream, one screen and up to four phones
 - [Lanternfall](games/unterm-schnee/README.md): exploring together, one TV and up to eight phones
 - [Sproutbreak](games/sproutbreak/README.md): cooking a Christmas dinner that bites back, with one to four players
-- [Hullabaloo](games/hullabaloo/README.md): flying a sleeping head through its own dream, one screen and up to four phones
 - [Overcommit](games/overcommit/README.md): real-time strategy
 - [Thornkeep](games/thornkeep/README.md): tower defense
 

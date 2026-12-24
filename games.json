@@ -6,6 +6,12 @@
     "players": "1–2 players"
   },
   {
+    "id": "hullabaloo",
+    "title": "Hullabaloo",
+    "pitch": "Fly a sleeping head through its own dream.",
+    "players": "1–4 players"
+  },
+  {
     "id": "lanternfall",
     "folder": "unterm-schnee",
     "was": "unterm-schnee",
@@ -19,13 +25,6 @@
     "title": "Sproutbreak",
     "pitch": "Cook a Christmas dinner.",
     "players": "1–4 players"
-  },
-  {
-    "id": "hullabaloo",
-    "title": "Hullabaloo",
-    "pitch": "Fly a sleeping head through its own dream.",
-    "players": "1 to 4 players, each with a phone",
-    "hidden": true
   },
   {
     "id": "overcommit",

@@ -110,7 +110,7 @@ await Promise.all([
     await me(() => { const d = game.dream, c = d.crew[0]; c.at = 'mouth'; d.posts.mouth.by = 0; }); await phone.waitForSelector('body[data-s=mouth]'); const w = await phone.locator('#wheel').boundingBox(); await phone.mouse.move(w.x + w.width / 2, w.y + 8); await phone.mouse.down(); await phone.locator('#b').dispatchEvent('pointerdown', { pointerId: 6 }); await page.waitForFunction(() => Math.abs(game.dream.mouth + Math.PI / 2) < .2 && game.dream.crew[0].did.shots > 2); ok(true, 'the wheel aims and Shout shouts'); await phone.mouse.up();
     await phone.close(); await page.waitForSelector('.pause'); ok(/lost the phone/.test(await page.locator('.pause h2').textContent()), 'a lost phone pauses'); const press = name => page.getByRole('button', { name }).click();
     await press('Dream on'); ok(await me(() => game.dream.crew[0].at === null && game.dream.posts.mouth.by < 0), 'without the phone, its station is free'); await page.keyboard.press('Escape'); await press('Start again'); ok(await me(() => game.crew.length === 1 && game.keyboard && game.dream.crew.length === 2), 'a new dream starts without the lost phone');
-    await page.keyboard.press('Escape'); await press('Wake up'); await page.waitForSelector('.title'); await page.getByRole('button', { name: 'All games' }).click(); await quit(page, ok);
+    await page.keyboard.press('Escape'); await press('Wake up'); await page.waitForSelector('.title'); await page.getByRole('button', { name: 'All games' }).click(); await quit(page, ok); await escape(page, ok, 'hullabaloo/', '.title');
   }),
 ]);
 await browser.close(); await plain.close(); if (server) process.kill(-server.pid);
