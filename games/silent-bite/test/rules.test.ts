@@ -57,3 +57,9 @@ test('saves survive damage, kitchens open one after the other', () => {
   assert.deepEqual(parseSave('{broken'), parseSave(null)); const s = parseSave(JSON.stringify({ stars: { wake: 2, teeth: 9 }, best: { wake: [5, 'x'] }, chars: [5, 77], settings: { music: 4, quality: 'x' } })); assert.deepEqual(s.stars, { wake: 2 }); assert.deepEqual(s.best.wake, [5, 0, 0, 0]); assert.equal(s.chars[0], 5); assert.equal(s.chars[1], 1); assert.equal(s.settings.music, 1); assert.equal(s.settings.quality, 'auto'); assert.ok(unlocked(1, s) && !unlocked(2, s));
 });
 test('every song fills its bars and has a chord for each', () => { for (const [id, s] of Object.entries(SONGS)) { const d = parse(s); assert.equal(d.len % s.bar, 0, id); assert.equal(d.len / s.bar, d.chords.length, id); } });
+test('stolen food stays in the beak until somebody whacks the goose', () => {
+  for (const food of ['potato', 'cabbage', 'carrot'] as const) {
+    const k = quiet(); k.time = 9; const c = k.cooks[0], s = face(k, 'counter'), g = (k as any).make('food', 'goose') as Item, l = (k as any).make('food', food) as Item; (k as any).toFloor(g, c.x, c.z); (k as any).toSpot(s, l); for (let i = 0; i < 600 && !g.loot; i++) k.step([]); assert.equal(g.loot, l, food); assert.equal(s.item, null);
+    run(k, 3); assert.equal(l.at, 'beak'); assert.equal(l.x, g.x); assert.notEqual(c.item, l); [c.x, c.z, c.fx, c.fz] = [g.x, g.z - 0.6, 0, 1]; k.step([press({ b: true })]); assert.equal(g.loot, null); assert.equal(l.at, 'floor');
+  }
+});

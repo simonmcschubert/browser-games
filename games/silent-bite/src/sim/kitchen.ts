@@ -13,7 +13,7 @@ export type SpotType = 'counter' | 'board' | Heat | 'plates' | 'hatch' | 'bin' |
 const TYPES: Record<string, SpotType> = { '#': 'counter', B: 'board', P: 'pot', F: 'pan', O: 'oven', D: 'plates', S: 'hatch', X: 'bin' };
 export interface Spot { id: number; type: SpotType; food: Food | null; x: number; z: number; item: Item | null; /** Cooking progress in seconds, and how long it has been done. */ heat: number; over: number; fire: number; douse: number; shake: number; /** Jump to a new place: 1 → 0. */ hop: number; fx: number; fz: number }
 export interface Item {
-  id: number; kind: 'food' | 'plate'; food: Food; stage: Stage; parts: Food[]; at: 'hand' | 'spot' | 'floor' | 'air' | 'gone';
+  id: number; kind: 'food' | 'plate'; food: Food; stage: Stage; parts: Food[]; at: 'hand' | 'spot' | 'floor' | 'air' | 'beak' | 'gone';
   x: number; y: number; z: number; vx: number; vy: number; vz: number; /** Seconds since it was last calmed. */ calm: number; stun: number; cut: number; age: number;
   /** What a loose ingredient is up to. */ mode: 'idle' | 'move' | 'wind' | 'charge' | 'under'; wait: number; dx: number; dz: number; loot: Item | null; by: number;
 }
@@ -197,7 +197,7 @@ export class Kitchen {
     let v = FOODS.goose.speed; const go = (x: number, z: number) => { const q = Math.hypot(x, z) || 1, k = 1 - Math.exp(-7 * dt); i.dx = x / q; i.dz = z / q; i.vx += (i.dx * v - i.vx) * k; i.vz += (i.dz * v - i.vz) * k; };
     if (i.loot) { i.calm += dt; if (i.calm > 9) { this.say('eat', i.x, i.z, { food: i.loot.food }); this.gone(i.loot); i.loot = null; i.calm = 0; i.wait = 3; i.mode = 'move'; return; } if (i.wait <= 0) { const far = this.floor().map(p => ({ p, q: Math.hypot(p.x - c.x, p.z - c.z) + this.rng.to(0, 3) })).sort((a, b) => b.q - a.q)[0].p; i.dx = far.x; i.dz = far.z; i.wait = 1.4; (i as any).goal = far; } const g = (i as any).goal, p = g && this.next(i.x, i.z, (x, z) => x === g.x && z === g.z); if (p) go(p.x - i.x, p.z - i.z); else go(i.x - c.x, i.z - c.z); return; }
     const things = this.time < 8 ? [] : this.spots.filter(s => s.type === 'counter' && s.item && !s.fire && this.open(s)); let best: Spot | null = null, q = 1e9; for (const s of things) { const e = Math.hypot(s.x - i.x, s.z - i.z); if (e < q) { q = e; best = s; } }
-    if (best && i.wait <= 0) { const b = best; if (q < 1.25) { const l = b.item!; b.item = null; l.at = 'floor'; l.mode = 'under'; i.loot = l; i.calm = 0; i.wait = 0; l.x = i.x; l.z = i.z; this.say('steal', i.x, i.z, { food: l.food }); return; } const p = this.next(i.x, i.z, (x, z) => Math.abs(x - b.x) + Math.abs(z - b.z) === 1); if (p) return go(p.x - i.x, p.z - i.z); }
+    if (best && i.wait <= 0) { const b = best; if (q < 1.25) { const l = b.item!; b.item = null; l.at = 'beak'; i.loot = l; i.calm = 0; i.wait = 0; l.x = i.x; l.z = i.z; this.say('steal', i.x, i.z, { food: l.food }); return; } const p = this.next(i.x, i.z, (x, z) => Math.abs(x - b.x) + Math.abs(z - b.z) === 1); if (p) return go(p.x - i.x, p.z - i.z); }
     v *= d < 2.2 ? 1 : 0.45; if (d < 2.2) return go(i.x - c.x + Math.sin(this.time * 2) * 1.2, i.z - c.z + Math.cos(this.time * 2) * 1.2); const a = Math.sin(this.time * 0.6 + i.id) * 3; go(Math.cos(a), Math.sin(a));
   }
   private floor() { const l: { x: number; z: number }[] = []; for (let z = 0; z < this.h; z++) for (let x = 0; x < this.w; x++) if (!this.solid(x, z)) l.push({ x, z }); return l; }
