@@ -36,12 +36,12 @@ Creatures are background. Most of the time none is in the picture; each place ha
 
 - One snowman stands in the snowfield now and then, far off the way. It comes and goes only where the camera does not look, and after 11 seconds in the picture it sinks into the snow. The second time it wears the scarf of a traveller, whose own is gone until the next place.
 - One gingerbread family lives in the forest. It runs away screaming when somebody comes within 7.5 m, and the first one loses a leg, which bounces onto the way in front of the group. Whoever walks over it carries it along, and near the clearing its owner comes to fetch it. Elsewhere in the forest a single one runs off between the hairs now and then.
-- In the dreams the things float, and two gingerbread people cross the water in a slipper, far out.
+- In the dreams the things float, and two gingerbread people cross the water in a slipper. After one look at it, it is gone.
 
 [fremde.ts](src/welt/fremde.ts) holds what became of them later:
 
 - Place 3: snowmen as snails with peppermint shells on the wall of the ear. They pull their heads in when a sound passes or somebody comes near.
-- Place 4: snowmen on legs of 25 metres wade along the horizon after a whale wakes. Their mirror image does something else than they do.
+- Place 4: snowmen on legs of 25 metres wade along the horizon once, after the first whale wakes. Their mirror image does something else than they do.
 - Place 5: a gingerbread centipede crawls out of one nostril into the other, once. A headless snowman rises beside the hat, once, with its heads circling it as moons.
 
 - Nobody can walk through the larger things, and nothing lies on the way.

@@ -69,17 +69,16 @@ export class Lauscher {
 const BEIN = 25, SCHRITT = 17, GEHT = 6.2;
 /** Their mirror image in the water keeps step with them, but it is somebody else: it has turned round and reaches out for whoever looks. */
 export class Stelzen {
-  o = new T.Group(); private w: Welt; private echt: Schar; private spiegel: Schar; private beine: Schar; private feld = new Blickfeld(); private zug: { von: T.Vector3; dir: T.Vector3; n: number; weg: number; war: boolean; tritt: number[] } | null = null; private tritt: (x: number, z: number) => void;
+  o = new T.Group(); private w: Welt; private echt: Schar; private spiegel: Schar; private beine: Schar; private feld = new Blickfeld(); private kam = false; private zug: { von: T.Vector3; dir: T.Vector3; n: number; weg: number; war: boolean; tritt: number[] } | null = null; private tritt: (x: number, z: number) => void;
   /** Layer 1 is seen by the camera only, layer 2 only by the camera of the mirror. */
   static ebenen(cam: T.Camera, spiegel: T.Camera) { cam.layers.enable(1); spiegel.layers.disable(1); spiegel.layers.enable(2); }
   constructor(w: Welt, m: T.Object3D, tritt: (x: number, z: number) => void) {
     this.w = w; this.tritt = tritt; const mat = bunt(), stab = new T.CylinderGeometry(0.72, 1, 1, 7, 1), farbe = ZWEIG; this.echt = new Schar(m, ['ruhe'], 3, mat, false); this.spiegel = new Schar(m, ['nah'], 3, mat, false); this.beine = new Schar(modell({ stab: guss([{ g: stab, farbe }]), knie: guss([{ g: kugel(1), farbe: SCHNEE }]) }), ['stab', 'knie'], 12, mat, false);
     this.echt.o.traverse((q) => q.layers.set(1)); this.spiegel.o.traverse((q) => q.layers.set(2)); this.o.add(this.echt.o, this.spiegel.o, this.beine.o);
   }
-  get geht() { return !!this.zug; }
-  /** Sends n of them across the picture, far behind everything, from the side that is turned away. */
+  /** Sends n of them across the picture, far behind everything, from the side that is turned away. Only once. */
   ziehe(n: number, fern: number) {
-    const w = this.w, M = w.mitte, vor = V(Math.sin(w.gier), 0, -Math.cos(w.gier)), seit = V(-vor.z, 0, vor.x), s = Math.random() < 0.5 ? 1 : -1; this.feld.schritt(w.cam); let a = fern * 0.7; const ort = () => V(M.x, 0, M.z).addScaledVector(vor, fern).addScaledVector(seit, s * a); while (a < fern * 1.6 && this.feld.sieht(ort().x, BEIN / 2, ort().z, BEIN * 0.7)) a += 4;
+    if (this.kam) return; this.kam = true; const w = this.w, M = w.mitte, vor = V(Math.sin(w.gier), 0, -Math.cos(w.gier)), seit = V(-vor.z, 0, vor.x), s = Math.random() < 0.5 ? 1 : -1; this.feld.schritt(w.cam); let a = fern * 0.7; const ort = () => V(M.x, 0, M.z).addScaledVector(vor, fern).addScaledVector(seit, s * a); while (a < fern * 1.6 && this.feld.sieht(ort().x, BEIN / 2, ort().z, BEIN * 0.7)) a += 4;
     this.zug = { von: ort(), dir: seit.multiplyScalar(-s).addScaledVector(vor, 0.12).normalize(), n, weg: 0, war: false, tritt: Array(n * 2).fill(0) };
   }
   schritt(dt: number) {
