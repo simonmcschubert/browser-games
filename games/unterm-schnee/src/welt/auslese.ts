@@ -11,9 +11,9 @@ interface Feld { von: Float32Array; nach: T.InstancedBufferAttribute[]; breit: n
 interface Viele { o: T.Group; im: T.InstancedMesh[]; st: Stufe[]; n: number; kugel: Float32Array; mass: Float32Array; felder: Feld[]; lampe?: T.DirectionalLight; sortiert: boolean; da: { an: boolean }; k: Int32Array; d: Float32Array }
 /** `index`: things that change their shape keep one geometry and swap its index, because each geometry would need its own large picture of all shapes. */
 interface Eins { o: T.Mesh; geo: T.BufferGeometry[]; f: number[]; r: T.Sphere; index?: (T.BufferAttribute | null)[] }
-/** The simpler versions of a model that tools/stufen.mjs has stored next to it, finest first. */
+/** The simpler versions of a model that tools/stufen.mjs has stored next to it, finest first. Travellers may arrive from the place before with one of them on: `ganz` leads back to the finest. */
 export function stufen(g: T.BufferGeometry): { geo: T.BufferGeometry; f: number }[] {
-  const l = [{ geo: g, f: 0 }]; for (const s of (g.userData.stufen ?? []) as { index: T.BufferAttribute; f: number }[]) { const q = new T.BufferGeometry(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.morphAttributes = g.morphAttributes; q.morphTargetsRelative = g.morphTargetsRelative; q.setIndex(s.index); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; l.push({ geo: q, f: s.f * (g.userData.mass ?? 1) }); } return l;
+  g = g.userData.ganz ?? g; const l = [{ geo: g, f: 0 }]; for (const s of (g.userData.stufen ?? []) as { index: T.BufferAttribute; f: number }[]) { const q = new T.BufferGeometry(); for (const n in g.attributes) q.setAttribute(n, g.attributes[n]); q.morphAttributes = g.morphAttributes; q.morphTargetsRelative = g.morphTargetsRelative; q.setIndex(s.index); q.boundingSphere = g.boundingSphere; q.boundingBox = g.boundingBox; q.userData.ganz = g; l.push({ geo: q, f: s.f * (g.userData.mass ?? 1) }); } return l;
 }
 /** Fetches the simpler versions that come with a model file. */
 export async function feinheiten(g: { scene: T.Object3D; parser: { getDependency(t: string, i: number): Promise<unknown> } }) { const l: Promise<void>[] = [], da = new Set<T.BufferGeometry>(); g.scene.traverse((o) => { const e = (o as T.Mesh).geometry, s = e?.userData.stufen as { i: number; f: number }[] | undefined; if (!s || da.has(e)) return; da.add(e); l.push(Promise.all(s.map(async ({ i, f }) => ({ index: (await g.parser.getDependency('accessor', i)) as T.BufferAttribute, f }))).then((q) => { e.userData.stufen = q; })); }); await Promise.all(l); }
@@ -35,9 +35,9 @@ export class Auslese {
   /** A patch of many small things, such as grass: fewer and simpler ones, the further away it is. Give every version as many as should stay up to `bis` metres. Wants a bounding sphere, `rand` metres larger than the patch. */
   teppich(o: T.InstancedMesh | T.Mesh, st: { geo: T.BufferGeometry; bis: number; anteil: number }[], rand = 0): Stueck { const im = o as T.InstancedMesh, s = { o, n: im.isInstancedMesh ? im.count : ((o.geometry as T.InstancedBufferGeometry).instanceCount ?? 0), st, rand, dichte: 1 }; o.frustumCulled = o.userData.auslese = true; this.stuecke.push(s); return s; }
   /** A single model with simpler versions. It may move. */
-  nimm(o: T.Mesh) { const l = stufen(o.geometry); if (l.length < 2) return; this.einzeln.push({ o, geo: l.map((s) => s.geo), f: l.map((s) => s.f), r: umkreis(o.geometry), index: o.geometry.morphAttributes.position ? l.map((s) => s.geo.index) : undefined }); }
+  nimm(o: T.Mesh) { const l = stufen(o.geometry), g = l[0].geo; if (l.length < 2) return; this.einzeln.push({ o, geo: l.map((s) => s.geo), f: l.map((s) => s.f), r: umkreis(g), index: g.morphAttributes.position ? l.map((s) => s.geo.index) : undefined }); }
   /** Takes every single model below o. */
-  alle(o: T.Object3D) { o.traverse((q) => { const m = q as T.Mesh; if (m.isMesh && !(m as any).isInstancedMesh && m.geometry.userData.stufen) this.nimm(m); }); }
+  alle(o: T.Object3D) { o.traverse((q) => { const m = q as T.Mesh; if (m.isMesh && !(m as any).isInstancedMesh) this.nimm(m); }); }
   /** Figures that move, all in one mesh: the nearest one decides how fine they are. */
   schwarm(o: T.InstancedMesh) { const l = stufen(o.geometry); if (l.length > 1) this.schwaerme.push({ o, geo: l.map((s) => s.geo), f: l.map((s) => s.f) }); }
   /**

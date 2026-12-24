@@ -36,6 +36,7 @@ export class Schneefeld implements Ort {
   /** Somebody's phone is gone: their stars fall into the snow. */
   schlaeft(p: Person) { for (const s of this.sterne) if (s.wer === p && s.z === 'getragen') this.falleRunter(s); }
   get nebenher() { return [...this.himmel.nebenher, ...this.boden.nebenher]; }
+  entsorge() { this.himmel.dispose(); this.boden.dispose(); this.wald.dispose(); }
   vorher(gl: T.WebGLRenderer) { this.himmel.zeichne(gl, this.w.t); this.boden.zeichne(gl); }
   schritt(dt: number, wach: Person[]) {
     const saum = this.himmel.wald, ziel = this.w.leicht ? 0 : stufe(.55, .91, this.w.q);
