@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, smooth } from '../sim/math.ts';
 import { type Ev, type Race, type Racer } from '../sim/race.ts';
-import { GHOSTS } from '../sim/data.ts';
+import { colorOf } from '../sim/data.ts';
 import { Eye } from './crowd.ts';
 import { fill, Fx } from './fx.ts';
 import { G, ink } from './ink.ts';
@@ -16,10 +16,10 @@ const DRIFT_COL = [['#fff3dc'], ['#4cc9f0', '#ffffff'], ['#ffb703', '#ff4d2e'], 
 class Actor {
   rider: Rider; prev: Snap; cur: Snap; pos = V(); mat = M(); shade = M(); shadow = true; duck: THREE.Mesh; comet: THREE.Mesh; comet2: THREE.Mesh; flames: THREE.Mesh[]; scale = 1; squash = 0; duckK = 0; look = 0; lookT = 0; flash = 0; foot = 0; tag: THREE.Mesh;
   r: Racer; constructor(r: Racer, scene: THREE.Scene) { this.r = r;
-    this.rider = new Rider(r.e.ghost, r.e.ride); this.rider.root.matrixAutoUpdate = false; scene.add(this.rider.root); this.prev = this.snap(); this.cur = this.snap();
+    this.rider = new Rider(r.e.ghost, r.e.ride, colorOf(r.e)); this.rider.root.matrixAutoUpdate = false; scene.add(this.rider.root); this.prev = this.snap(); this.cur = this.snap();
     const add = (id: string, m: THREE.Material) => { const o = new THREE.Mesh(thing(id), m); o.matrixAutoUpdate = false; o.frustumCulled = false; o.visible = false; scene.add(o); return o; };
     this.duck = add('duck', ink());
-    this.comet = add('comet', ink({ tint: '#ff4d2e', glow: 1, alpha: 0.5 })); this.comet2 = add('comet', ink({ tint: '#ffd23f', glow: 1, alpha: 0.35 })); this.tag = add('ring', ink({ tint: GHOSTS[r.e.ghost].color, glow: 1 }));
+    this.comet = add('comet', ink({ tint: '#ff4d2e', glow: 1, alpha: 0.5 })); this.comet2 = add('comet', ink({ tint: '#ffd23f', glow: 1, alpha: 0.35 })); this.tag = add('ring', ink({ tint: colorOf(r.e), glow: 1 }));
     this.flames = [0, 1].map(() => add('flame', ink({ line: 0.8 })));
   }
   snap(): Snap { const r = this.r; return { dist: r.dist, x: r.x, h: r.h, yaw: r.a, leg: r.leg }; }
@@ -108,8 +108,8 @@ export class RaceView {
     // Attached magic
     const at = (m: THREE.Object3D, y: number, sc: number) => { m.matrix.copy(a.mat).multiply(R1.makeTranslation(0, y, 0)).multiply(R1.makeScale(sc, sc, sc)); m.matrixWorldNeedsUpdate = true; };
     a.comet.visible = a.comet2.visible = r.cometT > 0; if (r.cometT > 0) { const k = a.scale * Math.min(1, r.cometT * 3) * (1 + Math.sin(this.time * 38) * 0.06); at(a.comet, 1.2, k * 1.1); at(a.comet2, 1.2, k * 0.86); this.fx.burst(a.pos.clone().addScaledVector(UP, 1), { n: 2, col: ['#ff4d2e', '#ffd23f', '#ffffff'], size: 0.7, speed: 5, up: 1, life: 0.55 }); }
-    // The ring under a player shows whose furniture it is.
-    a.tag.visible = r.isHuman && r.fallT <= 0 && this.race.time < 4 && !gap; if (a.tag.visible) { at(a.tag, 0.1 - h, 1.9 + Math.sin(this.time * 6) * 0.12); }
+    // The ring under a player shows whose furniture it is. With two players it stays for the whole race.
+    a.tag.visible = r.isHuman && r.fallT <= 0 && (this.race.time < 4 || this.cams.length > 1) && !gap; if (a.tag.visible) { at(a.tag, 0.1 - h, 1.9 + Math.sin(this.time * 6) * 0.12); }
     a.flames.forEach((f, i) => { f.visible = r.boostT > 0 && r.cometT <= 0 && r.duckT <= 0; if (!f.visible) return; const k = Math.min(1, r.boostT * 4) * (0.75 + 0.35 * Math.sin(this.time * 47 + i * 2)) * (0.7 + r.boostP); f.matrix.copy(a.mat).multiply(R1.makeTranslation((i ? 0.5 : -0.5) * a.scale, 0.62 * a.scale, 1.25 * a.scale)).multiply(R1.makeScale(a.scale * 0.95, a.scale * 0.95, a.scale * k)); f.matrixWorldNeedsUpdate = true; });
     // Trails
     if (this.race.time < 0 || r.fallT > 0) return; const back = V().set(0, 0.15, 1.25 * a.scale).applyMatrix4(a.mat), f = t.frame(s), dir = V().set(-f.t[0], -f.t[1], -f.t[2]);

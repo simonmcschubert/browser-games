@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { noInput, Race, type Mode } from '../src/sim/race.ts';
 import { drive } from '../src/sim/ai.ts';
-import { SPELL_IDS } from '../src/sim/data.ts';
+import { colorOf, dress, GHOSTS, PLAYER_COLORS, SPELL_IDS } from '../src/sim/data.ts';
 import { FEATS } from '../src/feats.ts';
 import { parse } from '../src/store.ts';
 import { getTrack } from '../src/sim/tracks.ts';
@@ -44,3 +44,8 @@ test('Special Delivery brings the boxes back at once, and still one spell each',
 test('an old save with an achievement that is gone keeps everything', () => { const feats = ['DODGE', 'HOT_POTATO', 'CLEAN'], s = parse(JSON.stringify({ v: 1, feats, cups: { cellar0: 1 }, best: { manor0: { time: 90, lap: 29 } }, stats: { races: 7, wins: [3, 4] } })); assert.deepEqual(s.feats, feats); assert.equal(s.cups.cellar0, 1); assert.equal(s.best.manor0.time, 90); assert.deepEqual(s.stats, { races: 7, wins: [3, 4] }); assert.equal(FEATS.some(f => f.id === 'HOT_POTATO'), false); assert.ok(FEATS.some(f => f.id === 'DODGE')); });
 test('keeps the own down key of an older save', () => { const s = parse(JSON.stringify({ v: 1, settings: { keys: [{ brake: 'KeyX', left: 5 }, {}] } })); assert.equal(s.settings.keys[0].down, 'KeyX'); assert.equal(s.settings.keys[0].left, 'KeyA'); assert.equal(s.settings.keys[1].down, 'ArrowDown'); assert.equal('brake' in s.settings.keys[0], false); });
 test('the hop key of an older save casts now', () => { const s = parse(JSON.stringify({ v: 1, settings: { keys: [{ drift: 'KeyQ', cast: 'KeyE' }, {}] } })); assert.equal(s.settings.keys[0].cast, 'KeyQ'); assert.equal(s.settings.keys[1].cast, 'Slash'); assert.equal('drift' in s.settings.keys[0], false); });
+test('two players wear their own colours and no racer looks like another, whatever ghosts they pick', () => {
+  for (let a = 0; a < 8; a++) for (let b = 0; b < 8; b++) { if (a === b) continue; const e = dress(GHOSTS.map((_, ghost) => ({ ghost, human: ghost === a ? 0 : ghost === b ? 1 : -1 }))), rivals = e.filter(q => q.human < 0).map(colorOf);
+    assert.deepEqual([colorOf(e[a]), colorOf(e[b])], PLAYER_COLORS); assert.equal(new Set(rivals).size, 6); for (const id of ['mildew', 'ohm']) assert.ok(!rivals.includes(GHOSTS.find(g => g.id === id)!.color)); }
+  assert.equal(colorOf(dress([{ ghost: 1, human: 0 }, { ghost: 2, human: -1 }])[0]), GHOSTS[1].color);
+});

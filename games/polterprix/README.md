@@ -2,6 +2,8 @@
 
 Two-player split-screen racing with possessed, galloping furniture. Pick a ghost, pick a bathtub, and race through eight impossible rooms.
 
+With two players, player 1 is lime green and player 2 is blue. The frame around their view, their ghost, the ring under their furniture and the frame on their phone all have this colour, and no rival looks alike ([data.ts](src/sim/data.ts), `dress`).
+
 One hand per player is enough. Two ways to steer, chosen on the title page:
 
 - **Keyboard**: both players share it. Gamepads work too.

@@ -9,7 +9,7 @@ import { RaceView } from './render/raceview.ts';
 import { Geo } from './render/geo.ts';
 import { Fx } from './render/fx.ts';
 import { drive } from './sim/ai.ts';
-import { GHOSTS, POINTS, RIDES } from './sim/data.ts';
+import { dress, GHOSTS, PLAYER_COLORS, POINTS, RIDES } from './sim/data.ts';
 import { CAST, type View } from './pads.ts';
 import { clamp, damp, Rng } from './sim/math.ts';
 import { COUNTDOWN, DT, Race, type Entry, type Ev, type Input, type Mode } from './sim/race.ts';
@@ -64,8 +64,8 @@ export class Game {
     this.view = new RaceView(this.race, id, detail, views); this.view.motion = save.settings.motion === 'calm' ? 0.15 : 1; this.printer.mat.uniforms.uInk.value.set(PALETTES[id].ink); this.printer.mat.uniforms.uFadeC.value.set(PALETTES[id].ink); this.acc = 0; this.rec = [[], []]; this.wait = false; this.hits = [0, 0];
   }
   private entries(): Entry[] {
-    const n = this.plan.players, S = save.settings, me: Entry[] = Array.from({ length: n }, (_, i) => ({ human: i, ghost: save.pick[i][0], ride: save.pick[i][1], assist: S.assist[i] })), rng = new Rng(++this.seed); if (this.plan.mode === 'trial' || (!this.plan.bots && n > 1)) return me;
-    const gs = rng.shuffle(GHOSTS.map((_, i) => i).filter(i => !me.some(m => m.ghost === i))), rs = rng.shuffle(RIDES.map((_, i) => i).filter(i => !me.some(m => m.ride === i))); while (rs.length < 8) rs.push(rng.int(8)); const bots = gs.slice(0, 8 - n).map((ghost, i) => ({ human: -1, ghost, ride: rs[i] })); return [...bots, ...me];
+    const n = this.plan.players, S = save.settings, me: Entry[] = Array.from({ length: n }, (_, i) => ({ human: i, ghost: save.pick[i][0], ride: save.pick[i][1], assist: S.assist[i] })), rng = new Rng(++this.seed); if (this.plan.mode === 'trial' || (!this.plan.bots && n > 1)) return dress(me);
+    const gs = rng.shuffle(GHOSTS.map((_, i) => i).filter(i => !me.some(m => m.ghost === i))), rs = rng.shuffle(RIDES.map((_, i) => i).filter(i => !me.some(m => m.ride === i))); while (rs.length < 8) rs.push(rng.int(8)); const bots = gs.slice(0, 8 - n).map((ghost, i) => ({ human: -1, ghost, ride: rs[i] })); return dress([...bots, ...me]);
   }
   startTrack(id: string) { this.cup = null; this.plan.last = id; this.begin(id, this.entries()); }
   startCup(id: string) { const e = this.entries(); this.cup = { id, tracks: CUPS.find(c => c.id === id)!.tracks, i: 0, points: e.map(() => 0), entries: e, showTotal: false }; this.begin(this.cup.tracks[0], e); }
@@ -92,9 +92,9 @@ export class Game {
   private place = (p: number) => (!this.hud ? 'corner' : this.hud.panels.length > 1 ? this.hud.split + p : 'one');
 
   // --- Selection stage
-  stageOn() { this.stage ??= new Stage(); this.state = 'stage'; }
+  stageOn() { this.stage ??= new Stage(this.plan.players > 1); this.state = 'stage'; }
   stageOff() { if (this.stage) { this.stage.dispose(); this.stage = null; if (this.view) { const p = PALETTES[this.trackId]; G.uShade.value.set(p.shade); G.uFog.value.set(p.hor); G.uFogR.value.set(...p.fog); G.uRim.value.set(p.rim); G.uSun.value.set(...p.sun).normalize(); } this.state = 'menu'; } }
-  stagePick(p: number, g: number, r: number) { this.stage?.pick(p, g, r); }
+  stagePick(p: number, g: number, r: number) { this.stage?.pick(p, g, r, this.plan.players > 1 ? PLAYER_COLORS[p] : undefined); }
   podium() {
     const order = this.standings(), me = order.map((o, i) => ({ ...o, i })).filter(o => o.e.human >= 0), best = me[0].i + 1; this.show(null);
     this.cut(() => { this.leave(); this.stage?.dispose(); this.stage = new Stage(); this.stage.podium(order.slice(0, 3).map(o => o.e)); this.state = 'podium'; sound.music('menu'); sound.play('finish'); this.show(new Podium(this, best, me.map(o => (me.length > 1 ? `Player ${o.e.human + 1}: ` : '') + `${o.i + 1}${['st', 'nd', 'rd'][o.i] ?? 'th'} with ${o.p} points`).join('  ·  '))); });
@@ -112,7 +112,7 @@ export class Game {
   /** What this phone shows right now. */
   private look = (slot: number): Omit<View, 'v'> => {
     const p = this.input.whose(slot), g = GHOSTS[save.pick[p][0]], r = this.state === 'race' || this.state === 'intro' ? this.race?.racers.find(q => q.e.human === p) : undefined;
-    return { s: r ? 'race' : 'menu', p, two: this.plan.players === 2, c: g.color, name: g.name, spell: r?.spell ?? '', trial: this.plan.mode === 'trial' };
+    return { s: r ? 'race' : 'menu', p, two: this.plan.players === 2, c: this.plan.players === 2 ? PLAYER_COLORS[p] : g.color, name: g.name, spell: r?.spell ?? '', trial: this.plan.mode === 'trial' };
   };
   tick(dt: number) {
     this.input.poll(); this.input.phones.tick(this.look); this.input.playing = this.state === 'race'; this.t += dt; this.fade = clamp(this.fade + Math.sign(this.fadeTo - this.fade) * dt * 4.5, 0, 1); if (this.fadeTo === 1 && this.fade >= 1) { const f = this.after; this.after = null; this.fadeTo = 0; f?.(); }
@@ -163,14 +163,15 @@ export class Game {
 /** Turntable for choosing a racer, and the winners' podium. */
 class Stage {
   scene = new THREE.Scene(); riders: (Rider | null)[] = [null, null]; cams = [0, 1].map(() => new THREE.PerspectiveCamera(38, 1, 0.3, 200)); private t = 0; private pop = [0, 0]; private isPodium = false; private bg: THREE.Mesh[] = [];
-  constructor() {
+  /** `two`: each half has the colour of its player. */
+  constructor(two = false) {
     G.uShade.value.set('#7a55d8'); G.uFog.value.set('#ff2e88'); G.uFogR.value.set(500, 900); G.uRim.value.set('#ffffff'); G.uSun.value.set(-0.45, 0.8, 0.55).normalize(); G.uDark.value = 0;
-    for (const i of [0, 1]) { const g = new Geo().cyl(3.4, 3.8, 0.7, { p: [0, -0.36, 0], c: '#1a0b2e' }, 40).cyl(3.2, 3.2, 0.12, { p: [0, 0.02, 0], c: '#ffd23f' }, 40).cyl(2.5, 2.5, 0.14, { p: [0, 0.03, 0], c: i ? '#19b5fe' : '#ff4d2e' }, 40); for (let k = 0; k < 22; k++) g.sph(0.14, { p: [Math.cos(k * 0.2856) * 3.62, -0.2, Math.sin(k * 0.2856) * 3.62], c: '#fff3dc', g: 1 }, 6); const m = new THREE.Mesh(g.build(), ink()); m.position.x = i * 400; this.scene.add(m); this.bg.push(this.back(i * 400, i ? ['#0b63c9', '#19b5fe', '#7fdcff'] : ['#d9281a', '#ff4d2e', '#ff9a5c'])); }
+    for (const i of [0, 1]) { const g = new Geo().cyl(3.4, 3.8, 0.7, { p: [0, -0.36, 0], c: '#1a0b2e' }, 40).cyl(3.2, 3.2, 0.12, { p: [0, 0.02, 0], c: '#ffd23f' }, 40).cyl(2.5, 2.5, 0.14, { p: [0, 0.03, 0], c: two ? PLAYER_COLORS[i] : '#ff4d2e' }, 40); for (let k = 0; k < 22; k++) g.sph(0.14, { p: [Math.cos(k * 0.2856) * 3.62, -0.2, Math.sin(k * 0.2856) * 3.62], c: '#fff3dc', g: 1 }, 6); const m = new THREE.Mesh(g.build(), ink()); m.position.x = i * 400; this.scene.add(m); this.bg.push(this.back(i * 400, i ? ['#0b63c9', '#19b5fe', '#7fdcff'] : two ? ['#5fa80f', '#a4e02a', '#dcf78f'] : ['#d9281a', '#ff4d2e', '#ff9a5c'])); }
   }
   private back(x: number, c: string[]) { const g = new Geo(); for (let i = 0; i < 18; i++) { const a = (i / 18) * 6.283, s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(Math.cos(a) * 60, Math.sin(a) * 60); s.lineTo(Math.cos(a + 0.175) * 60, Math.sin(a + 0.175) * 60); s.closePath(); g.add(new THREE.ShapeGeometry(s), { p: [0, 0, 0.05], c: c[1], g: 1 }); } g.add(new THREE.PlaneGeometry(120, 120), { c: c[0], g: 1 }).add(new THREE.CircleGeometry(4.7, 48), { p: [0, 0, 0.1], c: c[2], g: 1 }); const m = new THREE.Mesh(g.build(), ink({ line: 0, rim: 0 })); m.position.set(x, 1.8, -14); this.scene.add(m); return m; }
-  pick(p: number, g: number, r: number) { const o = this.riders[p]; if (o && o.g === g && o.r === r) return; o?.dispose(); const n = new Rider(g, r); n.root.position.set(p * 400, 0.1, 0); this.scene.add(n.root); this.riders[p] = n; this.pop[p] = 1; }
+  pick(p: number, g: number, r: number, color?: string) { const o = this.riders[p]; if (o && o.g === g && o.r === r) return; o?.dispose(); const n = new Rider(g, r, color); n.root.position.set(p * 400, 0.1, 0); this.scene.add(n.root); this.riders[p] = n; this.pop[p] = 1; }
   private fx: Fx | null = null;
-  podium(e: Entry[]) { this.isPodium = true; this.fx = new Fx(this.scene); this.bg[1].visible = false; this.riders.forEach(r => r?.dispose()); const H = [2.6, 1.7, 1.0], X = [0, -4.2, 4.2]; this.riders = e.map((q, i) => { const m = new THREE.Mesh(new Geo().box(3.9, H[i], 3.6, { p: [0, H[i] / 2, 0], c: ['#ffd23f', '#d7e3ea', '#ff8a3c'][i] }, 0.12).build(), ink()); m.position.set(X[i], -0.3, 0); this.scene.add(m); const r = new Rider(q.ghost, q.ride); r.root.position.set(X[i], H[i] - 0.3, 0); this.scene.add(r.root); return r; }); this.pop = [1, 1, 1]; }
+  podium(e: Entry[]) { this.isPodium = true; this.fx = new Fx(this.scene); this.bg[1].visible = false; this.riders.forEach(r => r?.dispose()); const H = [2.6, 1.7, 1.0], X = [0, -4.2, 4.2]; this.riders = e.map((q, i) => { const m = new THREE.Mesh(new Geo().box(3.9, H[i], 3.6, { p: [0, H[i] / 2, 0], c: ['#ffd23f', '#d7e3ea', '#ff8a3c'][i] }, 0.12).build(), ink()); m.position.set(X[i], -0.3, 0); this.scene.add(m); const r = new Rider(q.ghost, q.ride, q.color); r.root.position.set(X[i], H[i] - 0.3, 0); this.scene.add(r.root); return r; }); this.pop = [1, 1, 1]; }
   update(dt: number) { this.t += dt; G.uTime.value = this.t; if (this.fx) { if (Math.random() < 0.5) this.fx.burst(new THREE.Vector3((Math.random() - 0.5) * 16, 10, (Math.random() - 0.5) * 5), { n: 2, col: ['#ff2e88', '#ffe14d', '#00d9ff', '#a4e02a', '#ffffff'], shape: 1, size: 0.22, speed: 3, up: -1, g: 3, life: 3 }); this.fx.update(dt); } this.bg.forEach(b => (b.rotation.z = this.t * 0.06)); this.riders.forEach((r, i) => { if (!r) return; this.pop[i] = damp(this.pop[i], 0, 7, dt); const k = 1 + Math.sin(this.pop[i] * 9) * this.pop[i] * 0.22, hop = this.isPodium ? Math.abs(Math.sin(this.t * 5 + i)) * (i === 0 ? 0.6 : 0.25) : 0; r.root.scale.set(2 - k, k, 2 - k); r.root.rotation.y = this.isPodium ? Math.PI + Math.sin(this.t * 1.5 + i) * 0.4 : Math.PI + 0.55 + Math.sin(this.t * 0.7 + i) * 0.75; if (this.isPodium) r.ride.position.y = hop; r.pose(this.t * 11, 0.62, { time: this.t, steer: Math.sin(this.t * 1.3) * 0.5 }); if (this.isPodium) r.ride.position.y += hop; }); }
   camera(i: number, n: number, aspect: number) { const c = this.cams[i]; c.aspect = aspect; if (this.isPodium) { c.position.set(Math.sin(this.t * 0.3) * 2, 4.2, 15); c.lookAt(0, 2.5, 0); c.fov = aspect < 1.2 ? 60 : 42; } else { c.position.set(i * 400, 2.9, 11.2); c.lookAt(i * 400, n === 1 ? -0.5 : -0.75, 0); c.fov = n === 1 ? 38 : 42; if (aspect < 0.75) c.fov = 50; } c.updateProjectionMatrix(); return c; }
   dispose() { this.riders.forEach(r => r?.dispose()); for (const o of this.scene.children) if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose(); this.scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) (m.material as THREE.Material).dispose(); }); }
