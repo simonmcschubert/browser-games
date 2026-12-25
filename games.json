@@ -12,6 +12,12 @@
     "players": "1–4 players"
   },
   {
+    "id": "higgledy",
+    "title": "Higgledy",
+    "pitch": "Stack odd animals into wobbly towers.",
+    "players": "1–4 players"
+  },
+  {
     "id": "lanternfall",
     "folder": "unterm-schnee",
     "was": "unterm-schnee",
