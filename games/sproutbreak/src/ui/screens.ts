@@ -106,12 +106,15 @@ export class Settings extends Screen {
 }
 
 export class Results extends Screen {
+  private next?: HTMLButtonElement;
   constructor(g: Game, i: number, first: boolean) {
     super(g, 'results'); const k = g.kitchen, l = LEVELS[i], n = k.stars, best = scores(k.difficulty).best[l.id]?.[k.n - 1] ?? 0, next = i + 1 < LEVELS.length && unlocked(i + 1), t = k.goals, top = (f: (c: (typeof k.cooks)[number]) => number) => { const m = Math.max(...k.cooks.map(f)); return m > 0 ? k.cooks.filter(c => f(c) === m)[0]?.i : -1; };
     const titles: Record<number, string> = {}; for (const [w, name] of [[top(c => c.drops), 'Butterfingers'], [top(c => c.whacks), 'Vegetable bouncer'], [top(c => c.chops), 'Head of knives'], [top(c => c.served), 'Best waiter']] as const) if (w >= 0) titles[w] = name;
     this.el.append(h('div', { cls: 'card' }, h('h2', null, ['Dinner is cold', 'They ate it', 'They want more', 'They licked the plates'][n]), stars(n), h('p', { cls: 'score' }, String(k.score)), h('p', null, `${k.served} served, ${k.missed} missed. `, n < 3 ? `${t[n] - k.score} more points for the next star.` : best > k.score ? `Your best: ${best}` : 'Nobody has cooked better here.'), h('div', { cls: 'crew' }, k.cooks.map(c => h('div', { style: { '--c': COLORS[g.crew[c.i].seat] } }, img(g.icons.cook(g.crew[c.i].char, g.crew[c.i].seat)), h('b', null, titles[c.i] ?? 'Moral support')))), n > 0 && l.after && h('p', { cls: 'tip' }, l.after),
-      h('nav', null, n > 0 && i === LEVELS.length - 1 ? this.btn(first ? 'Sit down' : 'See the ending', () => g.finale(), 'big') : next && n > 0 ? this.btn('Next course', () => g.intro(i + 1), 'big') : null, this.btn('Cook it again', () => g.again(), n ? '' : 'big'), this.btn('Back to the menu', () => g.menu())))); this.focus(0);
+      h('nav', null, n > 0 && i === LEVELS.length - 1 ? this.btn(first ? 'Sit down' : 'See the ending', () => g.finale(), 'big') : next && n > 0 ? (this.next = this.btn('Next course', () => g.intro(i + 1), 'big')) : null, this.btn('Cook it again', () => g.again(), n ? '' : 'big'), this.btn('Back to the menu', () => g.menu())))); this.focus(0);
   }
+  /** The next course is a choice of the kitchen, too. */
+  act(a: Act, seat: number) { if (a === 'ok' && this.next && this.btns[this.at] === this.next && !this.g.leads(seat)) return this.g.sound.play('no'); super.act(a, seat); }
   back() { this.g.menu(); }
 }
 
