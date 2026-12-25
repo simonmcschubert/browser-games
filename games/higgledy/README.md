@@ -2,7 +2,7 @@
 
 One to four players stack odd animals into wobbly towers. One screen, and a phone for everyone.
 
-Each player scans the code on the title page. One player can use the keyboard instead, also together with phones: A and D or arrows to move, W or ↑ to turn, S or ↓ to sink faster.
+Each player scans the code on the title page. Whoever picks a game before anybody has joined sees the code in large, and the first phone goes straight on to practising. One player can use the keyboard instead, also together with phones, but only by choosing it: Space on the title page or “Play with the keyboard”. “Use a phone instead” frees that place again for the next phone. Keys: A and D or arrows to move, W or ↑ to turn, S or ↓ to sink faster.
 
 ## The phone
 
