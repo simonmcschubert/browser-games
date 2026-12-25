@@ -46,11 +46,11 @@ export class Game {
   private clear() { this.hud?.el.remove(); this.hud = null; this.stage = null; this.crew = []; this.phones.welcome = true; this.rest(); }
   home() { this.state = 'title'; this.clear(); this.show(new Title(this)); sound.music('title'); }
   quit() { location.href = '../'; }
-  /** Leads to the page where everyone tries out the phone. */
-  pick(mode: Mode) { this.mode = mode; if (!this.count) this.join('key'); this.state = 'ready'; this.clear(); for (const s of this.seats) if (s) Object.assign(s, { ready: false, slid: false, tapped: false, x: 0, turns: 0 }); this.show(new Ready(this)); }
+  /** Leads to the page where everyone tries out the phone. While nobody has joined, it asks for a phone or the keyboard. */
+  pick(mode: Mode) { this.mode = mode; this.state = 'ready'; this.clear(); for (const s of this.seats) if (s) Object.assign(s, { ready: false, slid: false, tapped: false, x: 0, turns: 0 }); this.show(new Ready(this)); }
   play() {
     // Whoever is gone now does not play along.
-    this.seats = this.seats.map((s, i) => (this.away(i) ? null : s)); this.phones.clean(); if (!this.count) this.join('key'); this.crew = this.seats.flatMap((s, i) => (s ? [i] : [])); for (const s of this.seats) if (s) s.known = true;
+    this.seats = this.seats.map((s, i) => (this.away(i) ? null : s)); this.phones.clean(); if (!this.count) { if (!this.auto) return this.pick(this.mode); this.join('key'); } this.crew = this.seats.flatMap((s, i) => (s ? [i] : [])); for (const s of this.seats) if (s) s.known = true;
     this.sim = new Sim(this.mode, this.crew.length, this.seed++, save.settings.pace); this.stage = new Stage(this.g, this.sim, this.crew); this.stage.calm = save.settings.calm; this.bots = this.auto ? this.crew.map((_, i) => new Bot(this.sim, i, this.seed)) : []; this.acc = 0; this.overT = 0; this.state = 'play'; this.phones.welcome = false; this.show(null); this.hud?.el.remove(); this.hud = new Hud(this); this.ui.append(this.hud.el); this.rest(); sound.music(this.mode);
   }
   private rest() { for (const s of this.phones.slots) s?.release(); this.held.clear(); this.turns = 0; }
@@ -68,11 +68,13 @@ export class Game {
 
   // --- Keys and phones
   private join(src: Seat['src'], id = '') { if (this.seats.some(s => s?.src === src)) return; const i = this.seats.findIndex(s => !s); if (i < 0) return; this.seats[i] = { src, id, gone: 0, slid: false, tapped: false, ready: false, known: false, x: 0, turns: 0 }; this.wins[i] = 0; sound.play('join'); }
+  /** Lets somebody play with the keyboard, or frees that place for the next phone. Only for the pages before a game. */
+  keys(on: boolean) { if (on) return this.join('key'); this.seats = this.seats.map(s => (s?.src === 'key' ? null : s)); this.rest(); }
   private key(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return; const k = KEYS[e.code]; if (k || e.code === 'Escape') e.preventDefault(); if (e.repeat && (!k || k === 'ok' || this.state === 'play' || this.state === 'ready')) return; sound.start(); this.held.add(e.code);
-    if (e.code === 'Escape') { if (this.state === 'play') this.pause(); else this.screen?.act('back'); return; } if (!k) return;
+    if (e.code === 'Escape') { if (this.state === 'play') this.pause(); else this.screen?.act('back'); return; } if (e.code === 'Tab' && this.screen) { e.preventDefault(); return this.screen.step(e.shiftKey); } if (!k) return;
     if (this.state === 'play' || (this.state === 'ready' && this.keyboard && k !== 'ok')) { if (k === 'up' || k === 'ok') this.turns++; return; }
-    if (this.state === 'title' && !this.under && e.code === 'Space' && !this.keyboard && this.count < PLACES) return this.join('key'); this.screen?.act(k);
+    if (this.state === 'title' && !this.under && e.code === 'Space' && !this.keyboard && this.count < PLACES) return this.keys(true); this.screen?.act(k);
   }
   /** What a player has done since the last look. `dt`: how long keys have been held. */
   private hands(seat: number, dt: number, glide: number): Input {

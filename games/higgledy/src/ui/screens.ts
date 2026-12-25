@@ -19,7 +19,11 @@ export abstract class Screen {
   get phone() { return [...this.large.keys()]; }
   press(label: string) { this.large.get(label)?.(); }
   protected focus(i: number) { this.at = i; this.btns.forEach((b, k) => b.classList.toggle('on', k === i)); }
-  act(a: Act) { if (a === 'ok') return this.btns[this.at]?.click(); if (a === 'back') return this.back(); this.focus((this.at + (a === 'up' || a === 'left' ? -1 : 1) + this.btns.length) % this.btns.length); this.g.sound.play('move'); }
+  act(a: Act) { if (a === 'ok') return this.btns[this.at]?.click(); if (a === 'back') return this.back(); this.step(a === 'up' || a === 'left'); }
+  /** Chooses the next button, or the one before. */
+  step(back: boolean) { const n = this.btns.length; let i = this.at; do i = (i + (back ? n - 1 : 1)) % n; while (this.btns[i].disabled && i !== this.at); this.focus(i); this.g.sound.play('move'); }
+  /** Buttons that make no sense right now are gone, also for the arrow keys. */
+  protected offer(b: HTMLButtonElement, on: boolean) { b.hidden = b.disabled = !on; }
   back() {}
   tick(_dt: number) {}
 }
@@ -39,17 +43,17 @@ class Preview {
 }
 
 export class Title extends Screen {
-  private join = h('div', { cls: 'join' }); private row = h('div', { cls: 'seats' }); private seen = ''; private films = MODES.map(m => new Preview(m));
+  private join = h('div', { cls: 'join' }); private row = h('div', { cls: 'seats' }); private seen = ''; private films = MODES.map(m => new Preview(m)); private swap: HTMLButtonElement;
   constructor(g: Game) {
     super(g, 'title'); this.title = 'Pick a game'; const cards = MODES.map((m, i) => this.btn([this.films[i].el, h('b', null, NAMES[m]), h('span', null, SHORT[m]), h('em')], () => g.pick(m), 'mode', NAMES[m]));
-    this.el.append(h('header', null, h('h1', null, h('img', { src: logo, alt: 'Higgledy' })), h('nav', null, this.btn('Settings', () => g.settings()), this.btn('All games', () => g.quit()))), h('div', { cls: 'modes' }, cards), this.join, this.row); this.focus(MODES.indexOf(g.mode)); this.tick(0);
+    this.el.append(h('header', null, h('h1', null, h('img', { src: logo, alt: 'Higgledy' })), h('nav', null, this.btn('Settings', () => g.settings()), this.btn('All games', () => g.quit()))), h('div', { cls: 'modes' }, cards), this.join, this.row); this.swap = this.btn('Use a phone instead', () => g.keys(false), 'swap'); this.focus(MODES.indexOf(g.mode)); this.tick(0);
   }
   act(a: Act) { const at = this.at; if (at < 4 && a === 'down') this.focus(at < 2 ? at + 2 : 4); else if (at < 4 && a === 'up') this.focus(at > 1 ? at - 2 : 4); else return super.act(a); this.g.sound.play('move'); }
   back() { this.g.quit(); }
   tick(dt: number) {
-    this.films.forEach((f, i) => f.tick(dt, i === this.at, 4)); const { phones: p, seats } = this.g, key = p.version + p.code + p.failed + JSON.stringify(seats); if (key === this.seen) return; this.seen = key; this.join.replaceChildren(...invite(this.g, 'Play with your phones')); const n = Math.max(1, this.g.count);
+    this.films.forEach((f, i) => f.tick(dt, i === this.at, 4)); const { phones: p, seats } = this.g, key = p.version + p.code + p.failed + JSON.stringify(seats); if (key === this.seen) return; this.seen = key; this.join.replaceChildren(...invite(this.g, 'Play with your phones')); this.offer(this.swap, this.g.keyboard); if (this.btns[this.at].disabled) this.focus(MODES.indexOf(this.g.mode)); const n = Math.max(1, this.g.count);
     this.el.querySelectorAll('.mode em').forEach((e, i) => { const m = MODES[i], best = m === 'tower' ? save.height : save.stars[m][n - 1]; e.replaceChildren(m === 'tower' ? (n === 1 && best ? `Best: ${metres(best)}` : '') : best ? stars(best) : ''); });
-    this.row.replaceChildren(...seats.map((s, i) => s ? h('div', { cls: 'seat' + (s.gone ? ' gone' : ''), style: { '--c': SEATS[i].c } }, this.g.badge(i), h('div', null, h('b', null, SEATS[i].name), h('span', null, s.gone ? 'Phone is gone' : s.src === 'key' ? 'Keyboard' : 'Phone'))) : h('div', { cls: 'seat free' }, h('p', null, !this.g.keyboard && !seats.slice(0, i).some(q => !q) ? h('span', null, 'Scan, or press ', kbd('Space')) : 'Free place'))));
+    this.row.replaceChildren(...seats.map((s, i) => s ? h('div', { cls: 'seat' + (s.gone ? ' gone' : ''), style: { '--c': SEATS[i].c } }, this.g.badge(i), h('div', null, h('b', null, SEATS[i].name), h('span', null, s.gone ? 'Phone is gone' : s.src === 'key' ? 'Keyboard' : 'Phone')), s.src === 'key' && this.swap) : h('div', { cls: 'seat free' }, h('p', null, !this.g.keyboard && !seats.slice(0, i).some(q => !q) ? h('span', null, 'Scan, or press ', kbd('Space')) : 'Free place'))));
   }
 }
 function invite(g: Game, title: string) {
@@ -59,18 +63,22 @@ function invite(g: Game, title: string) {
 
 /** Everyone tries out the phone before it starts, without a clock. That also shows who is who. */
 export class Ready extends Screen {
-  private row = h('div', { cls: 'crew' }); private join = h('div', { cls: 'join' }); private text = h('p', { cls: 'goal' }); private seen = ''; private start = 0; private pets: HTMLElement[] = [];
-  constructor(g: Game) { super(g, 'ready'); this.title = NAMES[g.mode]; this.el.append(h('div', { cls: 'card' }, h('h2', null, NAMES[g.mode]), this.text, this.row, h('nav', null, this.btn('Start now', () => g.play(), 'big'), this.btn('Back', () => g.home()))), this.join); this.focus(0); this.tick(0); }
+  private row = h('div', { cls: 'crew' }); private join = h('div', { cls: 'join' }); private text = h('p', { cls: 'goal' }); private seen = ''; private start = 0; private pets: HTMLElement[] = []; private go: HTMLButtonElement; private keys: HTMLButtonElement; private swap: HTMLButtonElement; private empty: boolean | null = null; /** So many players have to be there before it starts by itself: someone is still fetching a phone. */ private expect = 0;
+  constructor(g: Game) {
+    super(g, 'ready'); this.title = NAMES[g.mode]; this.go = this.btn('Start now', () => g.play(), 'big'); this.keys = this.btn('Play with the keyboard', () => g.keys(true), 'big'); const back = this.btn('Back', () => g.home()); this.swap = this.btn('Use a phone instead', () => { this.expect = g.count; g.keys(false); }, 'swap');
+    this.el.append(h('div', { cls: 'card' }, h('h2', null, NAMES[g.mode]), this.text, this.row, h('nav', null, this.go, this.keys, back)), this.join); this.tick(0);
+  }
   back() { this.g.home(); }
-  act(a: Act) { if (a === 'ok' || a === 'back') super.act(a); }
+  act(a: Act) { if (this.empty || a === 'ok' || a === 'back') super.act(a); }
   tick(dt: number) {
-    const g = this.g, crew = g.seats.flatMap((s, i) => (s ? [{ s, i }] : [])), key = g.phones.version + g.phones.code + crew.map(({ s, i }) => [i, s.gone > 0, s.slid, s.tapped, s.ready]).join('|');
+    const g = this.g, crew = g.seats.flatMap((s, i) => (s ? [{ s, i }] : [])), key = g.phones.version + g.phones.code + crew.map(({ s, i }) => [i, s.src, s.gone > 0, s.slid, s.tapped, s.ready]).join('|');
     if (key !== this.seen) {
-      this.seen = key; const n = Math.max(1, crew.length); this.note = goal(g.mode, n, new Sim(g.mode, n, 1).goal); this.text.textContent = this.note; this.join.replaceChildren(...invite(g, crew.length < 4 ? 'Who else is playing?' : 'All places are taken')); this.pets = [];
-      this.row.replaceChildren(...crew.map(({ s, i }) => { const pet = g.badge(i); this.pets[i] = pet; const key = s.src === 'key', tick = (ok: boolean, t: string) => h('span', { cls: ok ? 'ok' : '' }, h('i'), t); return h('div', { cls: 'seat' + (s.gone ? ' gone' : '') + (s.ready ? ' done' : ''), style: { '--c': SEATS[i].c } }, h('div', { cls: 'yard' }, pet), h('b', null, SEATS[i].name), s.ready ? h('span', null, 'Ready!') : s.known ? h('span', null, key ? 'Press ↑ when ready' : 'Tap when ready') : [tick(s.slid, key ? 'Move: ← →' : 'Slide to move'), tick(s.tapped, key ? 'Turn: ↑' : 'Tap to turn')]); }));
+      this.seen = key; const n = Math.max(1, crew.length); this.note = goal(g.mode, n, new Sim(g.mode, n, 1).goal); this.text.textContent = this.note; this.join.replaceChildren(...invite(g, !crew.length ? 'Scan this with your phone' : crew.length < 4 ? 'Who else is playing?' : 'All places are taken')); this.pets = [];
+      this.offer(this.swap, g.keyboard); if (this.empty !== !crew.length) { this.empty = !crew.length; if (this.empty) this.expect = 0; this.el.classList.toggle('empty', this.empty); this.offer(this.go, !this.empty); this.offer(this.keys, this.empty); this.focus(this.empty ? 1 : 0); } if (this.btns[this.at].disabled) this.focus(0);
+      this.row.replaceChildren(...crew.map(({ s, i }) => { const pet = g.badge(i); this.pets[i] = pet; const key = s.src === 'key', tick = (ok: boolean, t: string) => h('span', { cls: ok ? 'ok' : '' }, h('i'), t); return h('div', { cls: 'seat' + (s.gone ? ' gone' : '') + (s.ready ? ' done' : ''), style: { '--c': SEATS[i].c } }, h('div', { cls: 'yard' }, pet), h('b', null, SEATS[i].name), s.ready ? h('span', null, 'Ready!') : s.known ? h('span', null, key ? 'Press ↑ when ready' : 'Tap when ready') : [tick(s.slid, key ? 'Move:\u00a0←\u00a0→' : 'Slide to move'), tick(s.tapped, key ? 'Turn: ↑' : 'Tap to turn')], key && this.swap); }));
     }
     for (const { s, i } of crew) if (this.pets[i]) { this.pets[i].style.translate = `${s.x * 50}% 0`; this.pets[i].style.rotate = `${s.turns * -90}deg`; }
-    this.start = crew.length && crew.every(({ s }) => s.ready && !s.gone) ? this.start + dt : 0; if (this.start > 1.3) g.play();
+    this.start = crew.length && crew.length >= this.expect && crew.every(({ s }) => s.ready && !s.gone) ? this.start + dt : 0; if (this.start > 1.3) g.play();
   }
 }
 
@@ -78,7 +86,7 @@ export class Pause extends Screen {
   private text = h('p'); private why: string;
   constructor(g: Game, why: string) { super(g, 'pause'); this.why = why; this.title = why || 'Paused'; this.el.append(h('div', { cls: 'card' }, h('h2', null, why || 'Paused'), this.text, h('nav', null, this.btn('Go on', () => g.resume(), 'big', 'Go on'), this.btn('Start again', () => g.play(), '', 'Start again'), this.btn('Other game', () => g.home(), '', 'Other game'), this.btn('Settings', () => g.settings())))); this.text.hidden = true; this.focus(0); }
   back() { this.g.resume(); }
-  tick() { const t = !this.why && !this.g.alone ? '' : this.g.alone ? 'Open the page on the phone again. “Start again” uses the keyboard.' : 'Open the page on the phone again, or go on without it.'; if (this.text.textContent !== t) { this.text.textContent = t; this.btns[0].disabled = this.g.alone; this.text.hidden = !t; this.focus(this.g.alone ? 1 : 0); } }
+  tick() { const t = !this.why && !this.g.alone ? '' : this.g.alone ? 'Open the page on the phone again. “Start again” shows the code.' : 'Open the page on the phone again, or go on without it.'; if (this.text.textContent !== t) { this.text.textContent = t; this.btns[0].disabled = this.g.alone; this.text.hidden = !t; this.focus(this.g.alone ? 1 : 0); } }
 }
 
 export class Settings extends Screen {
