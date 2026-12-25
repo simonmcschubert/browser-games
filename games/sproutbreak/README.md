@@ -21,14 +21,20 @@ Esc pauses. If a phone locks or loses its connection, the kitchen pauses until i
 
 Nobody has to read this. The first kitchen offers a first dinner without a clock: a carrot, then a potato, with one sentence at a time. In every kitchen a picture above each cook shows the next step, an arrow in the player's colour the place, and the phone the sentence and the right button.
 
-Eight kitchens open one after the other, each with one more trouble: slippery floor, thieves, wandering furniture, gravy, a flying house. One star opens the next kitchen. Stars and best scores stay in the browser.
+Eight kitchens open one after the other, each with one more trouble: slippery floor, thieves, wandering furniture, gravy, a flying house. One star opens the next kitchen, on every difficulty. Stars and best scores stay in the browser, for each difficulty. Those of medium are where all scores were before there was a choice.
+
+## Difficulty
+
+Very easy, easy, medium, hard or very hard: how fast orders come, how long guests wait, how soon food burns or escapes, and how many points the stars need (`RULES` in [data.ts](src/sim/data.ts)). The first dinner is always the same.
+
+Only the primary player chooses the kitchen and the difficulty, on the title page or with the second button of the phone. That is whoever joined first and has the small crown. When that player leaves, the next one takes over. The mouse, and a keyboard half that nobody plays with, may always choose.
 
 ## Code
 
 - [sim/](src/sim) holds the rules without any graphics, at 60 steps per second. The same seed and input give the same evening.
   - [levels.ts](src/sim/levels.ts): maps, dishes and star limits. [data.ts](src/sim/data.ts): ingredients, dishes and all timings. [kitchen.ts](src/sim/kitchen.ts): everything that happens.
   - [guide.ts](src/sim/guide.ts): what each cook should do next, and how to say it. The help on the screen and the phones shows it.
-  - [bot.ts](src/sim/bot.ts): computer cooks. They follow the same advice, behind the menus and in the tests, so the tests prove that the help leads to three stars. The star limits come from their scores, so run the tests after changing a map or a timing.
+  - [bot.ts](src/sim/bot.ts): computer cooks. They follow the same advice, behind the menus and in the tests, so the tests prove that the help leads to three stars. The star limits come from their scores, so run the tests after changing a map or a timing. `node --test --test-name-pattern="^veryHard:" games/sproutbreak/test/beatable.test.ts` plays only one difficulty.
 - [render/](src/render) builds every model and room from code with three.js: felt, clay, wood. No picture files are loaded. Everything moves in 14 poses a second, like stop motion, except where a cook stands.
 - [audio/](src/audio) plays the carols and all voices from code. The melodies are in the public domain.
 - [ui/](src/ui) has the menus, the display and the signs in the kitchen. [icons.ts](src/render/icons.ts) photographs the models for it.

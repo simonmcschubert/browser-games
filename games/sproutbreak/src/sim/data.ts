@@ -1,3 +1,4 @@
+import type { Difficulty } from '../../../../shared/difficulty.ts';
 /** What can be cooked, how, and what the guests order. No browser features in sim/, so tests can run it. */
 export type Food = 'carrot' | 'potato' | 'sprout' | 'cabbage' | 'carp' | 'goose' | 'dough';
 export type Heat = 'pot' | 'pan' | 'oven';
@@ -45,6 +46,12 @@ export const DISHES: Record<string, Dish> = Object.fromEntries([
 export const T = {
   dt: 1 / 60, cookR: 0.34, speed: 4.3, dash: 11, dashTime: 0.16, dashWait: 0.55, reach: 0.95, whackR: 1.35, stun: 3.4,
   chop: 2.1, douse: 1.3, counterWait: 4.5, boardWait: 4, burn: 11, spread: 9, throwV: 9, hands: 2,
+};
+/** What a difficulty changes, each as a factor. `every`: time between orders. `patience`: how long guests wait. `burn`: how long ready food may stay on the stove. `grip`: how long living food holds still. `stars`: points for the stars. */
+export interface Rules { every: number; patience: number; burn: number; grip: number; stars: number }
+export const RULES: Record<Difficulty, Rules> = {
+  veryEasy: { every: 1.35, patience: 1.6, burn: 1.8, grip: 1.6, stars: 0.5 }, easy: { every: 1.15, patience: 1.3, burn: 1.35, grip: 1.25, stars: 0.75 }, medium: { every: 1, patience: 1, burn: 1, grip: 1, stars: 1 },
+  hard: { every: 0.92, patience: 0.87, burn: 0.8, grip: 0.85, stars: 1.05 }, veryHard: { every: 0.85, patience: 0.75, burn: 0.65, grip: 0.7, stars: 1.1 },
 };
 /** Points for a dish, without the tip. */
 export const worth = (d: Dish) => d.parts.reduce((n, f) => n + (f === 'goose' ? 30 : FOODS[f].heat ? 20 : 12), 8);

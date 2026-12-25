@@ -1,7 +1,7 @@
 /** What a phone shows and sends. No browser features here, so tests can run it. */
 export const SEATS = 4;
 /** What the phone shows. `v` counts changes: a phone that reports an old number gets the view again. */
-export interface View { v: number; /** menu: large buttons. ready: practising. full: no place. wait: joins after this game. */ s: 'menu' | 'ready' | 'play' | 'full' | 'wait'; seat: number; c: string; name: string; title: string; note: string; btns: string[]; /** Practising: what is still missing. */ todo: 'slide' | 'tap' | 'go' | '' }
+export interface View { v: number; /** menu: large buttons. ready: practising. full: no place. wait: joins after this game. */ s: 'menu' | 'ready' | 'play' | 'full' | 'wait'; seat: number; c: string; name: string; /** The primary player, who chooses the game and the difficulty. */ lead?: boolean; title: string; note: string; btns: string[]; /** Practising: what is still missing. */ todo: 'slide' | 'tap' | 'go' | '' }
 export type FromPhone = { k: 'i'; n: number; /** When the page was opened: after a reload, counting starts again. */ e: number; /** Everything slid so far, in CSS pixels, so a lost message never costs anything. */ x: number; /** All taps so far. */ t: number; v: number } | { k: 'press'; t: string } | { k: 'pause' } | { k: 'bye' } | { k: 'rtc'; sdp: string };
 export type ToPhone = { k: 'view'; view: View } | { k: 'buzz'; ms: number } | { k: 'rtc'; sdp: string } | { k: 'echo'; n: number };
 /** A phone sends at least every BEAT ms. After SILENT ms without a word it counts as gone. */

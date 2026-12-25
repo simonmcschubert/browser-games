@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Finger, Slot, Slots } from '../src/pads.ts';
 import { KINDS, solid, SPECIES } from '../src/sim/creatures.ts';
 import { bounds, MODES, REST, Sim, T, type Input, type Mode } from '../src/sim/sim.ts';
-import { parseSave } from '../src/store.ts';
+import { parseSave, scores } from '../src/store.ts';
 
 const run = (s: Sim, seconds: number, ...input: Input[]) => { for (let i = 0; i < seconds * 60 && !s.over; i++) s.step(input); };
 /** A game in which the first animal is on its way. */
@@ -45,4 +45,4 @@ test('the game never loses a slide or a tap, also after a reload of the phone', 
   const s = new Slot('a', 0), m = { k: 'i', v: 0 } as const; s.input({ ...m, n: 1, e: 5, x: 40, t: 2 }, 0); assert.deepEqual(s.take(), { slid: 0, taps: 0 }); s.input({ ...m, n: 4, e: 5, x: 90, t: 4 }, 1); s.input({ ...m, n: 3, e: 5, x: 60, t: 3 }, 2); assert.deepEqual(s.take(), { slid: 50, taps: 2 }); s.input({ ...m, n: 9, e: 6, x: 0, t: 0 }, 3); assert.deepEqual(s.take(), { slid: 0, taps: 0 });
 });
 test('a phone returns to its place', () => { const l = new Slots(); for (const id of 'abcd') l.place(id, 0); assert.equal(l.place('e', 0), -1); l.silent(0); l.lose(l.slots[2]!); assert.equal(l.place('c', 1), 2); assert.equal(l.place('e', 1), 2); });
-test('a damaged save does no harm', () => { assert.equal(parseSave('{').height, 0); const s = parseSave('{"stars":{"scale":[3,9,1]},"height":7.5,"settings":{"music":7,"sfx":0,"pace":"x"}}'); assert.deepEqual([s.stars.scale, s.height, s.settings.music, s.settings.sfx, s.settings.pace], [[3, 0, 1, 0], 7.5, 0.6, 0, 'calm']); });
+test('a damaged save does no harm', () => { assert.equal(parseSave('{').height, 0); const s = parseSave('{"stars":{"scale":[3,9,1]},"height":7.5,"settings":{"music":7,"sfx":0},"difficulty":"x","other":{"hard":{"stars":{"scale":[2,7]},"height":3}}}'); assert.deepEqual([s.stars.scale, s.height, s.settings.music, s.settings.sfx, s.difficulty], [[3, 0, 1, 0], 7.5, 0.6, 0, 'medium']); assert.deepEqual([scores('medium', s).height, scores('hard', s).height, scores('hard', s).stars.scale, scores('easy', s).height], [7.5, 3, [2, 0, 0, 0], 0]); });

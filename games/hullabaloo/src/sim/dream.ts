@@ -1,4 +1,5 @@
-import { BOSS, CROWD, FEET, FOES, HALL, HALLS, HEAD, room, ROOMS, SIDE, STARS, STATIONS, T, type Kind, type Station } from './data.ts';
+import type { Difficulty } from '../../../../shared/difficulty.ts';
+import { BOSS, CROWD, FEET, FOES, HALL, HALLS, HEAD, room, ROOMS, RULES, SIDE, STARS, STATIONS, T, type Kind, type Rules, type Station } from './data.ts';
 import { DREAM, type From, type Mood, type Part } from './night.ts';
 
 export interface Input { x: number; y: number; /** Tapped now. */ a: boolean; b: boolean; /** Held down. */ ha: boolean; hb: boolean }
@@ -33,10 +34,10 @@ export class Dream {
   crew: Crew[] = []; posts = Object.fromEntries(STATIONS.map(s => [s, { wear: 0, broken: false, fixed: 0, by: -1 }])) as Record<Station, Post>;
   foes: Foe[] = []; shots: Shot[] = []; sheep: Sheep[] = []; moons: Moon[] = []; events: Ev[] = [];
   /** Angles where the mouth and the eyelid sit now, and where they should go. */ mouth = 0.9; lid = -0.6; private mouthTo = 0.9; private lidTo = -0.6; charge = 0.35; blink = 0; private blinkRest = 0; flapRest = 0; private load = 0; private talked = 0;
-  part = 0; /** Where the part began, and how long it runs. */ from = 0; partTime = 0; private wave = 0; private flock = 0; private id = 1; private seed: number; readonly n: number; readonly parts: Part[];
+  part = 0; /** Where the part began, and how long it runs. */ from = 0; partTime = 0; private wave = 0; private flock = 0; private id = 1; private seed: number; readonly n: number; readonly parts: Part[]; readonly difficulty: Difficulty; private rules: Rules;
   /** `helper`: Zed comes along. Zed is the last one of the crew. */
-  constructor(n: number, seed = 1, helper = false, parts = DREAM) {
-    this.n = n; this.parts = parts; this.seed = seed >>> 0 || 1; const spots = [[-14, -14], [16, -10], [-14, 18], [18, 20]];
+  constructor(n: number, seed = 1, helper = false, parts = DREAM, difficulty: Difficulty = 'medium') {
+    this.n = n; this.difficulty = difficulty; this.rules = RULES[difficulty]; this.parts = parts; this.seed = seed >>> 0 || 1; const spots = [[-14, -14], [16, -10], [-14, 18], [18, 20]];
     for (let i = 0; i < n + (helper ? 1 : 0); i++) { const zed = i === n, [x, y] = zed ? [-86, -136] : spots[i]; this.crew.push({ i, zed, x, y, face: 1, walk: 0, at: null, mending: null, px: 0, py: 0, did: { shots: 0, pops: 0, mends: 0, blocks: 0, sneezes: 0, sheep: 0, run: 0 } }); } this.begin(0);
   }
   rnd() { let t = (this.seed = (this.seed + 0x6d2b79f5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -48,7 +49,7 @@ export class Dream {
   get grabbed() { return this.foes.filter(f => f.kind === 'glove' && f.s === 2).length; }
   /** 0 to 1 through the whole night. */
   get way() { let all = 0, done = 0; this.parts.forEach((p, i) => { const l = p.length || (p.mood === 'theatre' ? 5000 : 0); all += l; if (i < this.part) done += l; else if (i === this.part) { const b = this.boss; done += p.length ? Math.min(l, this.x - this.from) : p.mood === 'theatre' && b ? l * (1 - b.hp / this.full('piano')) : 0; } }); return done / all; }
-  full(k: Kind) { return k === 'piano' ? Math.round(FOES.piano.hp * BOSS[this.n - 1]) : FOES[k].hp; }
+  full(k: Kind) { return k === 'piano' ? Math.round(FOES.piano.hp * BOSS[this.n - 1] * this.rules.boss) : Math.max(1, Math.round(FOES[k].hp * this.rules.tough)); }
   private say(k: Ev['k'], x = this.x, y = this.y, o: Partial<Ev> = {}) { this.events.push({ k, x, y, ...o }); }
 
   private begin(i: number) {
@@ -61,7 +62,7 @@ export class Dream {
   private clear() { for (const f of this.foes) if (!f.gone) { f.gone = true; if (f.kind !== 'piano') this.say('pop', f.x, f.y, { kind: f.kind }); } for (const s of this.shots) s.gone = true; }
   add(kind: Kind, x: number, y: number): Foe { const f: Foe = { id: this.id++, kind, x, y, vx: 0, vy: 0, hp: this.full(kind), t: this.between(0, 6), s: 0, st: 0, a: 0, hit: 0, gone: false }; this.foes.push(f); return f; }
   private arrive(kind: Kind, count: number, from: From) {
-    const want = count * (kind === 'stairs' || kind === 'door' ? 1 : CROWD[this.n - 1]), n = Math.max(1, Math.floor(want + this.rnd()));
+    const want = count * (kind === 'stairs' || kind === 'door' ? 1 : CROWD[this.n - 1] * this.rules.crowd), n = Math.max(1, Math.floor(want + this.rnd()));
     for (let i = 0; i < n; i++) {
       const side = kind === 'door' || kind === 'stairs' ? 'r' : from === 'a' ? (['r', 't', 'l', 'b'] as const)[Math.floor(this.rnd() * 4)] : from, k = i * 95 + this.between(0, 40), w = this.between(-330, 330);
       const [x, y] = side === 'r' ? [1250 + k, w] : side === 'l' ? [-950 - k, w] : side === 't' ? [w * 2, -760 - k] : [w * 2, 760 + k];
@@ -114,7 +115,7 @@ export class Dream {
   private fall(f: Foe) { f.hp = 0; f.s = 9; f.st = 0; this.score += FOES.piano.points; this.say('fall', f.x, f.y, { kind: 'piano' }); for (const o of this.foes) if (o !== f && !o.gone) { o.gone = true; this.say('pop', o.x, o.y, { kind: o.kind }); } for (const s of this.shots) if (s.kind !== 'shout') s.gone = true; }
   /** Something hit the head at this angle. */
   private hurt(d: number, a: number) {
-    if (this.safe > 0) return; this.safe = T.safe; this.sleep = Math.max(0, this.sleep - d); const p = rim(a); this.say('hurt', this.x + p.x, this.y + p.y, { n: d }); const s = [...STATIONS].sort((p, q) => Math.abs(turn(SIDE[p], a)) - Math.abs(turn(SIDE[q], a)))[0], post = this.posts[s];
+    if (this.safe > 0) return; d *= this.rules.hurt; this.safe = T.safe; this.sleep = Math.max(0, this.sleep - d); const p = rim(a); this.say('hurt', this.x + p.x, this.y + p.y, { n: d }); const s = [...STATIONS].sort((p, q) => Math.abs(turn(SIDE[p], a)) - Math.abs(turn(SIDE[q], a)))[0], post = this.posts[s];
     // Few hands: never more than two (alone or in pairs) broken at once.
     if (post.broken || ++post.wear < T.wear || this.broken >= (this.n < 3 ? 2 : 3)) return; post.broken = true; post.fixed = 0; const r = room(s); if (post.by >= 0) this.leave(this.crew[post.by]); this.say('break', this.x + r.x, this.y + r.y, { station: s });
   }

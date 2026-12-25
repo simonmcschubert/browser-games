@@ -21,7 +21,7 @@ function hear(m: ToPhone) {
 }
 function show(w: View) {
   if (w.s === 'full') { view = null; return note('Four cooks are in the kitchen already.'); } if (w.s === 'wait') { view = null; return note('You can join when this kitchen closes.'); }
-  view = w; body.dataset.s = 'pad'; body.dataset.mode = w.s; body.style.setProperty('--c', w.c); $('name').textContent = w.name; for (const k of ['a', 'b'] as const) { const el = $(k); el.firstElementChild!.textContent = w[k] || 'Grab'; el.classList.toggle('dull', !w[k]); el.classList.toggle('go', w.go === k); } $('note2').textContent = w.note; send(true);
+  view = w; body.dataset.s = 'pad'; body.dataset.mode = w.s; body.classList.toggle('lead', !!w.lead); body.style.setProperty('--c', w.c); $('name').textContent = w.name; for (const k of ['a', 'b'] as const) { const el = $(k); el.firstElementChild!.textContent = w[k] || (w.s === 'cook' ? 'Grab' : ''); el.classList.toggle('dull', !w[k]); el.classList.toggle('go', w.go === k); } $('note2').textContent = w.note; send(true);
 }
 const status = () => { $('bad').textContent = view && !linked && !quick() ? 'Connection lost …' : ''; };
 

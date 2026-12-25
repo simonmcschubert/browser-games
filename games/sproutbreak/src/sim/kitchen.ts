@@ -1,5 +1,6 @@
-import { DISHES, FOODS, ready, T, worth, type Dish, type Food, type Heat, type Stage } from './data.ts';
-import { CRATES, type Level } from './levels.ts';
+import type { Difficulty } from '../../../../shared/difficulty.ts';
+import { DISHES, FOODS, ready, RULES, T, worth, type Dish, type Food, type Heat, type Rules, type Stage } from './data.ts';
+import { CRATES, goals, type Level } from './levels.ts';
 
 export class Rng {
   s: number; constructor(seed: number) { this.s = (seed >>> 0) || 1; }
@@ -31,14 +32,14 @@ export const inFront = (c: Cook, o: { x: number; z: number }) => { const dx = o.
 
 /** One round in one kitchen. Everything here follows from the seed and the inputs. */
 export class Kitchen {
-  level: Level; n: number; w: number; h: number; rng: Rng; time = 0; left: number; score = 0; served = 0; missed = 0; lastGuest = 0; streak = 0; over = false;
+  level: Level; n: number; difficulty: Difficulty; rules: Rules; /** Points for 1, 2, 3 stars. */ goals: number[]; w: number; h: number; rng: Rng; time = 0; left: number; score = 0; served = 0; missed = 0; lastGuest = 0; streak = 0; over = false;
   tiles: string[][]; spots: Spot[] = []; grid: (Spot | null)[][]; items: Item[] = []; cooks: Cook[] = []; orders: Order[] = []; events: Ev[] = []; puddles: { x: number; z: number; r: number; t: number }[] = [];
   /** Height of the gravy, 0 to 1. */ tide = 0; /** How far the house leans. */ lean = { x: 0, z: 0 }; leanTo = { x: 0, z: 0 }; peck: { x: number; z: number; t: number } | null = null; gravyWarn = false; dishes: Dish[];
   /** The first dinner, without clock, trouble or rush: what the guests still order. Null in a real round. */ lesson: string[] | null = null;
   private ids = 1; private nextOrder = 0.6; private nextTrouble = 20; private phase = 0; private gooseWait = 16; private burst = 13; private swap: [Spot, Spot] | null = null; private guest = 0;
 
-  constructor(level: Level, cooks: number, seed = 1) {
-    this.level = level; this.n = cooks; this.rng = new Rng(seed); this.left = level.time; this.tiles = level.map.map(r => [...r]); this.h = this.tiles.length; this.w = this.tiles[0].length; this.dishes = level.dishes.map(d => DISHES[d]);
+  constructor(level: Level, cooks: number, seed = 1, difficulty: Difficulty = 'medium') {
+    this.level = level; this.n = cooks; this.difficulty = difficulty; this.rules = RULES[difficulty]; this.goals = goals(level, cooks, difficulty); this.rng = new Rng(seed); this.left = level.time; this.tiles = level.map.map(r => [...r]); this.h = this.tiles.length; this.w = this.tiles[0].length; this.dishes = level.dishes.map(d => DISHES[d]);
     this.grid = this.tiles.map((row, z) => row.map((t, x) => { const food = CRATES[t] ?? null, type = food ? 'crate' : TYPES[t]; if (!type) return null; const s: Spot = { id: this.spots.length, type, food, x, z, item: null, heat: 0, over: 0, fire: 0, douse: 0, shake: 0, hop: 0, fx: x, fz: z }; this.spots.push(s); return s; }));
     for (let i = 0; i < cooks; i++) { const z = this.tiles.findIndex(r => r.includes(String(i + 1))), x = this.tiles[z].indexOf(String(i + 1)); this.cooks.push({ i, x, z, vx: 0, vz: 0, fx: 0, fz: 1, hold: null, stun: 0, dash: 0, wait: 0, swing: 0, work: null, spot: null, item: null, flat: 0, served: 0, whacks: 0, drops: 0, chops: 0 }); }
   }
@@ -105,10 +106,13 @@ export class Kitchen {
   private order(dt: number) {
     for (const o of this.orders) o.left -= dt; const late = this.orders.filter(o => o.left <= 0); for (const o of late) { this.orders.splice(this.orders.indexOf(o), 1); this.missed++; this.streak = 0; this.score = Math.max(0, this.score - 8); this.say('miss', this.w / 2, 0, { text: o.dish.name, n: -8 }); }
     this.nextOrder -= dt; if (this.nextOrder > 0 || this.orders.length >= 3 + Math.ceil(this.n / 2) || this.left < 15) return;
-    const L = this.level, first = this.time < 2, last = this.orders.at(-1)?.dish, dish = first ? this.dishes[0] : this.rng.pick(this.dishes.filter(d => d !== last || this.dishes.length < 2)), total = L.patience * (0.75 + dish.parts.length * 0.15) * (this.n === 1 ? 1.25 : 1);
-    this.orders.push({ id: this.ids++, dish, guest: this.guest++ % 6, left: total, total }); this.nextOrder = (L.every / this.n ** 0.62) * this.rng.to(0.85, 1.15) * (first ? 0.45 : 1); this.say('order', this.w / 2, 0, { text: dish.name });
+    const L = this.level, first = this.time < 2, last = this.orders.at(-1)?.dish, dish = first ? this.dishes[0] : this.rng.pick(this.dishes.filter(d => d !== last || this.dishes.length < 2)), total = L.patience * this.rules.patience * (0.75 + dish.parts.length * 0.15) * (this.n === 1 ? 1.25 : 1);
+    this.orders.push({ id: this.ids++, dish, guest: this.guest++ % 6, left: total, total }); this.nextOrder = ((L.every * this.rules.every) / this.n ** 0.62) * this.rng.to(0.85, 1.15) * (first ? 0.45 : 1); this.say('order', this.w / 2, 0, { text: dish.name });
   }
 
+  /** Seconds until ready food burns, and until a living one wriggles out of the hand. */
+  get burn() { return T.burn * this.rules.burn; }
+  grip(f: Food) { return FOODS[f].grip * this.rules.grip; }
   private cook(c: Cook, q: Input, dt: number) {
     for (const k of ['stun', 'dash', 'wait', 'swing', 'flat'] as const) c[k] = Math.max(0, c[k] - dt);
     let ix = q.x, iz = q.z; const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } if (l < 0.12) ix = iz = 0;
@@ -117,7 +121,7 @@ export class Kitchen {
     if (c.dash > 0) { c.vx = c.fx * T.dash * (gravy ? 0.5 : 1); c.vz = c.fz * T.dash * (gravy ? 0.5 : 1); this.hit(c); }
     else { const v = T.speed * (gravy ? 0.45 : 1), k = 1 - Math.exp(-(slick ? 1.9 : 16) * dt); c.vx += (ix * v - c.vx) * k; c.vz += (iz * v - c.vz) * k; }
     c.x += (c.vx + this.lean.x * 1.5 + (gravy ? 1.5 : 0)) * dt; c.z += (c.vz + this.lean.z * 1.5) * dt; this.collide(c, T.cookR);
-    if (c.hold) { const i = c.hold; i.x = c.x + c.fx * 0.45; i.z = c.z + c.fz * 0.45; if (alive(i) && !this.lesson) { i.calm += dt; if (i.calm > FOODS[i.food].grip) { c.hold = null; const a = this.rng.to(0, 6.28); this.toFloor(i, c.x + c.fx * 0.5, c.z + c.fz * 0.5, Math.cos(a) * 4, Math.sin(a) * 4); this.say('escape', i.x, i.z, { food: i.food, cook: c.i }); } } }
+    if (c.hold) { const i = c.hold; i.x = c.x + c.fx * 0.45; i.z = c.z + c.fz * 0.45; if (alive(i) && !this.lesson) { i.calm += dt; if (i.calm > this.grip(i.food)) { c.hold = null; const a = this.rng.to(0, 6.28); this.toFloor(i, c.x + c.fx * 0.5, c.z + c.fz * 0.5, Math.cos(a) * 4, Math.sin(a) * 4); this.say('escape', i.x, i.z, { food: i.food, cook: c.i }); } } }
     this.aim(c); if (c.stun > 0) return; if (q.a) this.grab(c); if (q.b) this.whack(c); this.aim(c);
     const s = c.work; if (!s) return; if (s.hop || Math.hypot(s.x - c.x, s.z - c.z) > 1.7) { c.work = null; return; }
     if (s.fire) { s.douse += dt; if (s.douse >= T.douse) { s.fire = s.douse = 0; if (s.item) s.item.stage = 'burnt'; this.say('out', s.x, s.z); c.work = null; } return; }
@@ -173,9 +177,9 @@ export class Kitchen {
     if (!i) return; i.x = s.x; i.z = s.z;
     if (heats(s.type)) {
       if (i.stage === 'cut' || i.stage === 'raw') { s.heat += dt; if (s.heat >= FOODS[i.food].cook) { i.stage = 'done'; s.over = 0; this.say('done', s.x, s.z, { food: i.food }); } }
-      else if (i.stage === 'done' && !this.lesson) { const old = s.over; s.over += dt; if (s.over > T.burn * 0.55 && Math.floor(s.over * 2) !== Math.floor(old * 2)) this.say('beep', s.x, s.z); if (s.over > T.burn) { i.stage = 'burnt'; s.fire = 0.01; this.say('fire', s.x, s.z); } } return;
+      else if (i.stage === 'done' && !this.lesson) { const old = s.over; s.over += dt; if (s.over > this.burn * 0.55 && Math.floor(s.over * 2) !== Math.floor(old * 2)) this.say('beep', s.x, s.z); if (s.over > this.burn) { i.stage = 'burnt'; s.fire = 0.01; this.say('fire', s.x, s.z); } } return;
     }
-    if (!alive(i) || this.lesson) return; i.calm += dt; const wait = s.type === 'board' ? T.boardWait : T.counterWait; if (i.calm <= wait) return;
+    if (!alive(i) || this.lesson) return; i.calm += dt; const wait = (s.type === 'board' ? T.boardWait : T.counterWait) * this.rules.grip; if (i.calm <= wait) return;
     s.item = null; const p = this.free(s.x, s.z); this.toFloor(i, p.x, p.z, (p.x - s.x) * 3, (p.z - s.z) * 3); this.say('escape', i.x, i.z, { food: i.food });
   }
 
@@ -242,7 +246,7 @@ export class Kitchen {
     this.nextTrouble -= dt; if (this.nextTrouble > 0) return; this.nextTrouble = this.has('queen') ? 24 : 15; const l = this.spots.filter(s => s.type !== 'hatch' && !s.fire && this.open(s)), hot = l.filter(s => s.type !== 'counter' && s.type !== 'plates'); if (!hot.length) return; const a = this.rng.pick(hot), far = l.filter(s => s.type !== a.type && Math.hypot(s.x - a.x, s.z - a.z) > 3.5); if (!far.length) return; const b = this.rng.pick(far); a.shake = b.shake = 1.9; this.swap = [a, b]; this.say('shake', a.x, a.z); this.say('shake', b.x, b.z);
   }
   /** How full the Goose Queen is, 0 to 1. She pecks less often then. */
-  get fed() { return clamp(this.score / this.level.stars[this.n - 1][2], 0, 1); }
+  get fed() { return clamp(this.score / this.goals[2], 0, 1); }
   private beak = 18;
   private queen(dt: number) {
     if (!this.peck) { this.beak -= dt; if (this.beak > 0) return; this.beak = 10 + 6 * this.fed; const spots = this.spots.filter(s => s.type === 'counter' && s.item && this.open(s)), c = this.rng.pick(this.cooks), s = spots.length && this.rng.next() < 0.35 ? this.rng.pick(spots) : null; this.peck = { x: s ? s.x : c.x, z: s ? s.z : c.z, t: 1.9 }; this.say('shadow', this.peck.x, this.peck.z); return; }
@@ -252,7 +256,7 @@ export class Kitchen {
   }
 
   // --- For the players
-  get stars() { return this.level.stars[this.n - 1].filter(s => this.score >= s).length; }
+  get stars() { return this.goals.filter(s => this.score >= s).length; }
   /** What both buttons would do now. */
   hint(c: Cook): { a: string; b: string } {
     const i = c.hold, s = c.spot, f = c.item, name = (q: Item) => (q.kind === 'plate' ? 'plate' : FOODS[q.food].name.toLowerCase()); let a = '', b = 'Whack';

@@ -17,7 +17,7 @@ export class Stage {
   at(s: Site, x: number, y: number): Pt { return [this.ox + ((s.i - (this.sim.sites.length - 1) / 2) * this.lane + x) * this.px, this.oy - y * this.px]; }
   private lane = 0;
   private fit(w: number, h: number, dt: number) {
-    const v = VIEW[this.sim.mode], n = this.sim.sites.length; this.px = Math.min(h / (v.hi - v.lo), w / (v.w * n)); this.lane = Math.min(w / n / this.px, 10.5); const up = this.sim.solo ? Math.max(0, this.sim.sites[0].top + 6.2 - v.hi) : 0; this.lift += (up - this.lift) * Math.min(1, dt * 1.6); this.ox = w / 2; this.oy = this.sim.mode === 'planet' ? h / 2 : this.sim.mode === 'ceiling' ? v.hi * this.px : h + v.lo * this.px + this.lift * this.px;
+    const v = { ...VIEW[this.sim.mode] }, n = this.sim.sites.length; if (this.sim.mode === 'tower' && !this.sim.solo) v.hi = this.sim.finish + 5.6; this.px = Math.min(h / (v.hi - v.lo), w / (v.w * n)); this.lane = Math.min(w / n / this.px, 10.5); const up = this.sim.solo ? Math.max(0, this.sim.sites[0].top + 6.2 - v.hi) : 0; this.lift += (up - this.lift) * Math.min(1, dt * 1.6); this.ox = w / 2; this.oy = this.sim.mode === 'planet' ? h / 2 : this.sim.mode === 'ceiling' ? v.hi * this.px : h + v.lo * this.px + this.lift * this.px;
     if (!this.calm && this.shake > 0.01) { this.ox += Math.sin(this.t * 71) * this.shake * this.px; this.oy += Math.cos(this.t * 83) * this.shake * this.px; } this.shake *= Math.exp(-dt * 7);
   }
   on(e: Ev) {

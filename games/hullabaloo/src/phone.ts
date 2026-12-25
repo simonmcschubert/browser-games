@@ -24,7 +24,7 @@ const wheels = () => view?.s === 'mouth' || view?.s === 'lids';
 function show(w: View) {
   if (w.s === 'full') { view = null; return note('Four dreamers are in the head already.'); } if (w.s === 'wait') { view = null; return note('You can join when this dream ends.'); }
   // Another station needs another grip, so the thumb starts again.
-  if (view?.s !== w.s) { if (stick.id !== null) stick.lift(stick.id); turn = null; } view = w; body.dataset.s = w.s; body.classList.toggle('zed', !!w.zed); body.style.setProperty('--c', w.c); body.style.setProperty('--full', String(w.full / 10)); $('name').textContent = w.name; $('tip').textContent = w.note;
+  if (view?.s !== w.s) { if (stick.id !== null) stick.lift(stick.id); turn = null; } view = w; body.dataset.s = w.s; body.classList.toggle('zed', !!w.zed); body.classList.toggle('lead', !!w.lead); body.classList.toggle('one', !w.b); body.style.setProperty('--c', w.c); body.style.setProperty('--full', String(w.full / 10)); $('name').textContent = w.name; $('tip').textContent = w.note;
   for (const k of ['a', 'b'] as const) { const el = $(k); el.firstElementChild!.textContent = w[k] || (k === 'a' ? 'Take a place' : ''); el.classList.toggle('dull', !w[k]); el.classList.toggle('go', w.go === k); } for (const z of document.querySelectorAll<HTMLElement>('#zed button')) z.classList.toggle('on', z.dataset.to === w.zed); draw(); send(true);
 }
 const status = () => { $('bad').textContent = view && !linked && !quick() ? 'Connection lost …' : ''; };

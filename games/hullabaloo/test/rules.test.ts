@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { DIFFICULTIES, primary } from '../../../shared/difficulty.ts';
 import { Slot, Slots, wheel } from '../src/pads.ts';
 import { Brain, route } from '../src/sim/brain.ts';
-import { FEET, FOES, HEAD, room, ROOMS, STATIONS, T, type Station } from '../src/sim/data.ts';
+import { FEET, FOES, HEAD, room, ROOMS, RULES, STATIONS, T, type Station } from '../src/sim/data.ts';
 import { Dream, inside, REST, rim, type Input } from '../src/sim/dream.ts';
 import { errands, tell } from '../src/sim/guide.ts';
 import { DREAM } from '../src/sim/night.ts';
-import { parseSave } from '../src/store.ts';
+import { parseSave, scores } from '../src/store.ts';
 
 const press = (o: Partial<Input>): Input => ({ ...REST, ...o });
 /** A dream in which nobody comes. */
@@ -48,6 +49,14 @@ test('the night is in order', () => { for (const p of DREAM) { assert.deepEqual(
 test('the wheel keeps its angle near the middle', () => { assert.equal(wheel(3, 4), null); assert.deepEqual(wheel(0, -90), { x: 0, y: -1 }); });
 test('a phone never loses a tap, and returns to its place', () => { const s = new Slot('a', 0); const m = { k: 'i', x: 0, y: 0, b: 0, tb: 0, v: 0 } as const; s.input({ ...m, n: 1, ta: 4 }, 0); s.input({ ...m, n: 3, ta: 6 }, 1); s.input({ ...m, n: 2, ta: 5 }, 2); assert.deepEqual([s.take().a, s.take().a, s.take().a], [true, true, false]); const l = new Slots(); for (const id of 'abcd') l.place(id, 0); assert.equal(l.place('e', 0), -1); l.lose(l.slots[2]!); assert.equal(l.place('c', 1), 2); });
 test('a damaged save does no harm', () => { assert.equal(parseSave('{').best[0], 0); const s = parseSave('{"stars":[3,9],"best":[120,"x"],"settings":{"music":7,"sfx":0}}'); assert.deepEqual([s.stars, s.best, s.settings.music, s.settings.sfx], [[3, 0, 0, 0], [120, 0, 0, 0], 0.6, 0]); });
+test('scores of each difficulty stay apart, and those from before count as medium', () => {
+  const s = parseSave('{"stars":[3],"best":[120]}'); assert.equal(s.difficulty, 'medium'); assert.equal(scores('medium', s).best[0], 120); assert.equal(scores('hard', s).best[0], 0);
+  scores('hard', s).best[0] = 80; s.difficulty = 'hard'; const t = parseSave(JSON.stringify(s)); assert.deepEqual([t.difficulty, scores('hard', t).best[0], scores('medium', t).best[0], t.best[0]], ['hard', 80, 120, 120]); assert.equal(parseSave('{"difficulty":"none"}').difficulty, 'medium');
+});
+test('each difficulty is harder than the one before', () => { DIFFICULTIES.slice(1).forEach((d, i) => { const r = RULES[d], q = RULES[DIFFICULTIES[i]]; assert.ok(r.crowd > q.crowd && r.tough > q.tough && r.hurt > q.hurt && r.boss > q.boss); }); });
+test('whoever joined first is the primary player, until that phone is gone', () => {
+  const a = { since: 5, gone: 0 }, b = { since: 2, gone: 0 }; assert.equal(primary([null, a, b]), 2); assert.equal(primary([null, a, { ...b, gone: 0.1 }]), 1); assert.equal(primary([null, null]), -1);
+});
 test('Zed obeys', () => { const d = quiet(1, true), z = new Brain(d, 1); for (const s of STATIONS) { z.order = s; for (let i = 0; i < 400; i++) d.step([REST, z.think()]); assert.equal(d.crew[1].at, s); } });
 test('a phone is lost when it is silent, not when the computer stood still', () => {
   const l = new Slots(); l.place('a', 0); l.silent(0); assert.deepEqual(l.silent(5000), []); let t = 5000; const until = (end: number) => { while (t < end) { t += 16; const gone = l.silent(t); if (gone.length) return gone; } return []; };

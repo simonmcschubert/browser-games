@@ -1,4 +1,5 @@
-import type { Food } from './data.ts';
+import type { Difficulty } from '../../../../shared/difficulty.ts';
+import { RULES, type Food } from './data.ts';
 /**
  * The eight courses of the evening. Letters in a map:
  * # counter, B board, P pot, F pan, O oven, D plates, S hatch to the dining room, X bin, _ wall,
@@ -7,7 +8,7 @@ import type { Food } from './data.ts';
  */
 export type Trouble = 'wake' | 'teeth' | 'wet' | 'thief' | 'swap' | 'tide' | 'tilt' | 'queen';
 export type Look = 'home' | 'garden' | 'bath' | 'hall' | 'parlour' | 'cellar' | 'sky' | 'table';
-export interface Level { id: string; clock: string; name: string; map: string[]; dishes: string[]; trouble: Trouble[]; look: Look; time: number; /** Seconds between orders for one cook. */ every: number; patience: number; /** Points for 1, 2, 3 stars with 1, 2, 3, 4 cooks. */ stars: [number, number, number][]; warn: string; tip: string; after: string }
+export interface Level { id: string; clock: string; name: string; map: string[]; dishes: string[]; trouble: Trouble[]; look: Look; time: number; /** Seconds between orders for one cook. */ every: number; patience: number; /** Points for 1, 2, 3 stars with 1, 2, 3, 4 cooks on medium. */ stars: [number, number, number][]; warn: string; tip: string; after: string }
 export const LEVELS: Level[] = [
   {
     id: 'wake', clock: '17:00', name: 'The Salad Wakes Up', look: 'home', trouble: ['wake'], time: 170, every: 21, patience: 75, dishes: ['confetti', 'bathers', 'garden'],
@@ -51,4 +52,6 @@ export const LEVELS: Level[] = [
     warn: 'The Goose Queen has taken the table. She pecks.', tip: 'Run out of her shadow. Feed her until she is full.', after: '',
   },
 ];
+/** Points for 1, 2, 3 stars. */
+export const goals = (l: Level, cooks: number, d: Difficulty) => l.stars[cooks - 1].map(s => Math.round((s * RULES[d].stars) / 10) * 10);
 export const CRATES: Record<string, Food> = { p: 'potato', c: 'carrot', s: 'sprout', k: 'cabbage', f: 'carp', g: 'goose', d: 'dough' };

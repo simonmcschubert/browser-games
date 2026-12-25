@@ -1,16 +1,22 @@
 import { AABB, Body, PolygonShape, RevoluteJoint, Rot, testOverlap, Transform, Vec2, WeldJoint, World, type Fixture, type Joint } from 'planck';
+import type { Difficulty } from '../../../../shared/difficulty.ts';
 import { KINDS, solid, SPECIES, type Kind, type Pt, type Species } from './creatures.ts';
 
 export type Mode = 'tower' | 'scale' | 'planet' | 'ceiling';
 export const MODES: Mode[] = ['tower', 'scale', 'planet', 'ceiling'];
-export type Pace = 'calm' | 'brisk';
+/** What a difficulty changes. `sink`: units per second. `chances`: more or fewer falls. `goal`: how high or how many. Upside down never gets deeper than on medium, that is hard enough. `animals`: how many there are for the planet. `grip`: how much weight a grip bears. */
+export interface Rules { sink: number; chances: number; goal: number; animals: number; grip: number }
+export const RULES: Record<Difficulty, Rules> = {
+  veryEasy: { sink: 1, chances: 2, goal: 0.7, animals: 1.4, grip: 1.5 }, easy: { sink: 1.25, chances: 1, goal: 0.85, animals: 1.2, grip: 1.2 }, medium: { sink: 1.5, chances: 0, goal: 1, animals: 1, grip: 1 },
+  hard: { sink: 2.1, chances: -1, goal: 1.1, animals: 0.9, grip: 0.96 }, veryHard: { sink: 2.8, chances: -2, goal: 1.2, animals: 0.8, grip: 0.92 },
+};
 /** What a player does in one step: slide sideways (in units), quarter turns, and sinking faster. */
 export interface Input { dx: number; turn: number; fast: boolean }
 export const REST: Input = { dx: 0, turn: 0, fast: false };
 
 /** All sizes and timings. Lengths in units, times in seconds. */
 export const T = {
-  dt: 1 / 60, gravity: 10, sink: { calm: 1.5, brisk: 2.7 }, fast: 8, slide: 16, wait: 0.55, hold: 3, chances: [5, 6, 7, 8], solo: 3, /** Falls within this time cost one chance together. */ group: 1.6,
+  dt: 1 / 60, gravity: 10, fast: 8, slide: 16, wait: 0.55, hold: 3, chances: [5, 6, 7, 8], solo: 3, /** Falls within this time cost one chance together. */ group: 1.6,
   tower: { goal: 12, half: 2.6, reach: 3.7, /** After this time the finish comes down, so every race ends. */ patience: 120, sinking: 0.06, /** So low that a single animal reaches it. */ least: 0.6, /** When nobody has won by now, the highest tower so far wins. On a tie the first player does. */ end: 330 },
   scale: { half: 10.5, stiff: 2300, damp: 2600, most: 0.5, goal: [14, 18, 22, 25] },
   planet: { r: 2.5, ring: 6.3, stars: 12, reach: 1.35, roll: 0.7, /** It turns in its sleep, so every star comes around. Radians per second. */ turn: 0.11, animals: [28, 34, 39, 44] },
@@ -54,11 +60,11 @@ function place(xf: Transform, x: number, y: number, a: number) { xf.p.x = x; xf.
 
 /** The whole game without pictures. The same seed and input give the same game. */
 export class Sim {
-  mode: Mode; n: number; pace: Pace; sites: Site[]; players: Player[]; events: Ev[] = []; time = 0; over = false; won = false; /** Tower: who won. */ winner = -1; /** Tower with one player has no finish. */ solo: boolean; goal: number; chances: number; most: number; /** Planet: which stars shine. */ stars: boolean[] = []; /** Planet: animals that are left. */ left = 0; count = 0;
+  mode: Mode; n: number; difficulty: Difficulty; rules: Rules; sites: Site[]; players: Player[]; events: Ev[] = []; time = 0; over = false; won = false; /** Tower: who won. */ winner = -1; /** Tower with one player has no finish. */ solo: boolean; goal: number; /** Tower: where the finish is before it comes down. */ finish: number; chances: number; most: number; /** Planet: which stars shine. */ stars: boolean[] = []; /** Planet: animals that are left. */ left = 0; count = 0;
   /** How far the group is: animals on board, stars, or depth. */ progress = 0; private ids = 0; private kinds: Kind[] = []; private rnd: () => number; private lastFall = -9;
-  constructor(mode: Mode, n: number, seed: number, pace: Pace = 'calm') {
-    this.mode = mode; this.n = n; this.pace = pace; this.rnd = random(seed); this.solo = mode === 'tower' && n === 1; const k = Math.max(0, Math.min(3, n - 1)); this.goal = mode === 'tower' ? T.tower.goal : mode === 'scale' ? T.scale.goal[k] : mode === 'planet' ? T.planet.stars : T.ceiling.goal[k];
-    this.most = this.chances = this.solo ? T.solo : mode === 'tower' || mode === 'planet' ? Infinity : T.chances[k]; if (mode === 'planet') { this.stars = Array(T.planet.stars).fill(false); this.left = T.planet.animals[k]; }
+  constructor(mode: Mode, n: number, seed: number, difficulty: Difficulty = 'medium') {
+    this.mode = mode; this.n = n; this.difficulty = difficulty; const r = (this.rules = RULES[difficulty]); this.finish = T.tower.goal * r.goal; this.rnd = random(seed); this.solo = mode === 'tower' && n === 1; const k = Math.max(0, Math.min(3, n - 1)); this.goal = mode === 'tower' ? this.finish : mode === 'scale' ? Math.round(T.scale.goal[k] * r.goal) : mode === 'planet' ? T.planet.stars : T.ceiling.goal[k] * Math.min(1, r.goal);
+    this.most = this.chances = (this.solo ? T.solo : mode === 'tower' || mode === 'planet' ? Infinity : T.chances[k]) + r.chances; if (mode === 'planet') { this.stars = Array(T.planet.stars).fill(false); this.left = Math.round(T.planet.animals[k] * r.animals); }
     this.sites = Array.from({ length: mode === 'tower' ? n : 1 }, (_, i) => new Site(i, mode)); this.players = Array.from({ length: n }, (_, i) => ({ i, site: this.sites[mode === 'tower' ? i : 0], held: null, wait: 0.4 + (mode === 'tower' ? 0 : i * 0.9), turn: 0, away: false, lost: 0, placed: 0 }));
   }
   /** Everyone gets the same animals in the same order. Each kind comes once before any comes again. */
@@ -81,7 +87,7 @@ export class Sim {
     // A turn that would hit something first makes room.
     if (h.rot !== was && s.touches(h.kind, s.pose(h, xf))) { let free = false; for (const d of [0.25, 0.5, 0.8, 1.2]) { if (!s.touches(h.kind, s.pose({ ...h, v: h.v - s.way * d }, xf))) { h.v -= s.way * d; free = true; break; } } if (!free) { h.rot = was; h.q = Math.round(was / (Math.PI / 2)); } }
     const du = Math.max(-T.slide * dt * per, Math.min(T.slide * dt * per, (h.to - h.u) * 0.35)); if (Math.abs(du) > 1e-4) { if (s.touches(h.kind, s.pose({ ...h, u: h.u + du }, xf))) h.to = h.u; else h.u += du; }
-    const dv = s.way * (q.fast ? T.fast : T.sink[this.pace] * (h.age < 0.5 ? 2 : 1)) * dt; if (s.touches(h.kind, s.pose({ ...h, v: h.v + dv }, xf))) return this.drop(p); h.v += dv;
+    const dv = s.way * (q.fast ? T.fast : this.rules.sink * (h.age < 0.5 ? 2 : 1)) * dt; if (s.touches(h.kind, s.pose({ ...h, v: h.v + dv }, xf))) return this.drop(p); h.v += dv;
     if (this.mode === 'tower' ? h.v < -3 : this.mode === 'scale' ? h.v < -6 : false) { this.say('fall', h.u, h.v, p.i, s.i, 0, h.kind); this.say('lost', h.u, h.v, p.i, s.i, 0, h.kind); p.held = null; p.wait = T.wait; this.lose(p.i); }
   }
   private drop(p: Player) {
@@ -99,7 +105,7 @@ export class Sim {
     const found = new Map<Body, Vec2[]>(); for (let e = b.body.getContactList(); e; e = e.next) { const c = e.contact, o = e.other; if (!o || !c.isTouching() || s.beasts.some(q => q.body === o && q.falling)) continue; const m = c.getWorldManifold(null); for (const q of m?.points.slice(0, m.pointCount) ?? []) found.set(o, [...(found.get(o) ?? []), new Vec2(q.x, q.y)]); }
     for (const [other, at] of [...found].slice(0, 3)) {
       const mid = new Vec2(0, 0); for (const q of at) mid.add(q); mid.mul(1 / at.length); const wide = Math.min(1, Math.max(...at.map(q => Vec2.distance(q, mid))) / 0.5), joint = s.world.createJoint(new WeldJoint({ collideConnected: false, frequencyHz: 1.5 + wide * 2.5, dampingRatio: 0.6 }, other, b.body, mid));
-      if (joint) b.grips.push({ joint, most: T.ceiling.grip * (0.6 + 0.4 * wide) * (b.sp.habit === 'sticks' ? 1.6 : 1), over: 0 }); this.say('grip', mid.x, mid.y, b.by, s.i, 0, b.kind);
+      if (joint) b.grips.push({ joint, most: T.ceiling.grip * this.rules.grip * (0.6 + 0.4 * wide) * (b.sp.habit === 'sticks' ? 1.6 : 1), over: 0 }); this.say('grip', mid.x, mid.y, b.by, s.i, 0, b.kind);
     }
   }
   private physics(s: Site) {
@@ -134,7 +140,7 @@ export class Sim {
   }
   private look() {
     for (const s of this.sites) {
-      if (this.mode === 'tower') { s.top = s.beasts.reduce((m, b) => (b.still > 0.35 && !b.falling ? Math.max(m, bounds(b.body).upperBound.y) : m), 0); s.best = Math.max(s.best, s.top); if (!this.solo) { if (this.time > T.tower.patience) this.goal = Math.max(T.tower.least, T.tower.goal - (this.time - T.tower.patience) * T.tower.sinking); this.wait(s, s.top >= this.goal, s.i); } else this.progress = s.best; }
+      if (this.mode === 'tower') { s.top = s.beasts.reduce((m, b) => (b.still > 0.35 && !b.falling ? Math.max(m, bounds(b.body).upperBound.y) : m), 0); s.best = Math.max(s.best, s.top); if (!this.solo) { if (this.time > T.tower.patience) this.goal = Math.max(T.tower.least, this.finish - (this.time - T.tower.patience) * T.tower.sinking); this.wait(s, s.top >= this.goal, s.i); } else this.progress = s.best; }
       if (this.mode === 'scale') { this.progress = s.beasts.filter(b => !b.falling && b.age > 0.6).length; this.wait(s, this.progress >= this.goal, -1); }
       if (this.mode === 'ceiling') { s.top = s.beasts.reduce((m, b) => (b.falling || b.age < 0.6 ? m : Math.max(m, -bounds(b.body).lowerBound.y)), 0); s.best = Math.max(s.best, s.top); this.progress = s.top; this.wait(s, s.top >= this.goal, -1); }
       if (this.mode === 'planet') {
@@ -145,7 +151,7 @@ export class Sim {
   }
   star(i: number): Pt { const a = ((i + 0.5) / T.planet.stars) * Math.PI * 2; return [Math.sin(a) * T.planet.ring, Math.cos(a) * T.planet.ring]; }
   /** One to three for a success of the group, none for a brave attempt. */
-  get rating() { if (!this.won || this.mode === 'tower') return 0; const lost = this.mode === 'planet' ? (this.left >= 8 ? 0 : this.left >= 3 ? 2 : 9) : this.most - this.chances; return lost < 2 ? 3 : lost < 4 ? 2 : 1; }
+  get rating() { if (!this.won || this.mode === 'tower') return 0; const lost = this.mode === 'planet' ? (this.left >= 8 * this.rules.animals ? 0 : this.left >= 3 * this.rules.animals ? 2 : 9) : this.most - this.chances; return lost < 2 ? 3 : lost < 4 ? 2 : 1; }
   step(input: Input[]) {
     if (this.over) return; this.time += T.dt; for (const p of this.players) { if (p.away) continue; if (p.held) this.move(p, input[p.i] ?? REST); else if ((p.wait -= T.dt) <= 0) this.deal(p); if (this.over) return; } for (const s of this.sites) { this.physics(s); if (this.over) return; } this.judge();
   }
