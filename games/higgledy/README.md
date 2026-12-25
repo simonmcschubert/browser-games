@@ -10,7 +10,7 @@ Made for people who don't use smartphones: there is nothing to aim at.
 
 - **Slide** a finger anywhere to move the animal, **tap** anywhere to turn it.
 - A finger has to travel 16 pixels sideways before anything moves. Everything else counts as a tap, also a trembling, long or crooked touch.
-- Before each game everyone tries out both, without a clock. Who has played before only taps when ready.
+- Before a game everyone tries out both, without a clock. Who has played before only taps when ready. “Play again” starts at once, unless somebody new has joined.
 - Menus are a few buttons that fill the phone. They appear on every phone, and anyone may press them.
 - Animals sink slowly by themselves. A dashed outline shows where they will land.
 
@@ -18,7 +18,7 @@ Made for people who don't use smartphones: there is nothing to aim at.
 
 | Game | Players | Goal |
 | --- | --- | --- |
-| Tower | against each other | Hold the finish for three seconds. After two minutes the finish slowly comes down, so every race ends. With one player: as high as possible, until the third fall. |
+| Tower | against each other | Hold the finish for three seconds. After two minutes the finish slowly comes down, and after five and a half the highest tower wins, so every race ends. With one player: as high as possible, until the third fall. |
 | Big scale | together | Get 14 to 25 animals onto a plank that a walrus balances. |
 | Tiny planet | together | Pile animals around a planet that turns in its sleep, until they have touched all twelve stars. The number of animals is limited. |
 | Upside down | together | Hang animals from a giant sloth down to the line. Each one grips whatever it touches, and a grip rips under too much weight. |

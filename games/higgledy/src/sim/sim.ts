@@ -11,7 +11,7 @@ export const REST: Input = { dx: 0, turn: 0, fast: false };
 /** All sizes and timings. Lengths in units, times in seconds. */
 export const T = {
   dt: 1 / 60, gravity: 10, sink: { calm: 1.5, brisk: 2.7 }, fast: 8, slide: 16, wait: 0.55, hold: 3, chances: [5, 6, 7, 8], solo: 3, /** Falls within this time cost one chance together. */ group: 1.6,
-  tower: { goal: 12, half: 2.6, reach: 3.7, /** After this time the finish comes down, so every race ends. */ patience: 120, sinking: 0.06, /** So low that a single animal reaches it. */ least: 0.6 },
+  tower: { goal: 12, half: 2.6, reach: 3.7, /** After this time the finish comes down, so every race ends. */ patience: 120, sinking: 0.06, /** So low that a single animal reaches it. */ least: 0.6, /** When nobody has won by now, the highest tower so far wins. On a tie the first player does. */ end: 330 },
   scale: { half: 10.5, stiff: 2300, damp: 2600, most: 0.5, goal: [14, 18, 22, 25] },
   planet: { r: 2.5, ring: 6.3, stars: 12, reach: 1.35, roll: 0.7, /** It turns in its sleep, so every star comes around. Radians per second. */ turn: 0.11, animals: [28, 34, 39, 44] },
   ceiling: { half: 9, goal: [7, 7.6, 8, 8.4], floor: -15, grip: 190 },
@@ -130,7 +130,7 @@ export class Sim {
   /** How long the goal has been reached, with a number every second. */
   private wait(s: Site, good: boolean, winner: number) { if (!good) { s.held = Math.max(0, s.held - T.dt * 3); if (!s.held) s.bell = 0; return; } s.held += T.dt; const k = Math.ceil(s.held); if (k > s.bell && k <= T.hold) { s.bell = k; this.say('count', 0, 0, winner, s.i, T.hold + 1 - k); } }
   private judge() {
-    this.look(); const there = this.sites.filter(s => s.held >= T.hold).sort((a, b) => b.top - a.top); if (there.length) this.end(true, this.mode === 'tower' ? there[0].i : -1);
+    this.look(); const there = this.sites.filter(s => s.held >= T.hold).sort((a, b) => b.top - a.top); if (there.length) this.end(true, this.mode === 'tower' ? there[0].i : -1); else if (this.mode === 'tower' && !this.solo && this.time > T.tower.end) this.end(true, [...this.sites].sort((a, b) => b.best - a.best)[0].i);
   }
   private look() {
     for (const s of this.sites) {
