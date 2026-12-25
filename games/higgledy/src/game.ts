@@ -14,7 +14,7 @@ import { Pause, Ready, Results, Settings, Title, type Act, type Screen } from '.
 
 type State = 'title' | 'ready' | 'play' | 'pause' | 'results';
 /** A place at the table. `slid`, `tapped`: tried out on the ready page. `known`: has played before. */
-export interface Seat { src: 'key' | `p${number}`; gone: number; slid: boolean; tapped: boolean; ready: boolean; known: boolean; x: number; turns: number }
+export interface Seat { src: 'key' | `p${number}`; /** Which phone it is: another one may get the same number later. */ id: string; gone: number; slid: boolean; tapped: boolean; ready: boolean; known: boolean; x: number; turns: number }
 const KEYS: Record<string, Act> = { KeyW: 'up', ArrowUp: 'up', KeyA: 'left', ArrowLeft: 'left', KeyS: 'down', ArrowDown: 'down', KeyD: 'right', ArrowRight: 'right', Space: 'ok', Enter: 'ok' };
 /** Each player's animal in the menus. */
 const PETS: Kind[] = ['cat', 'penguin', 'toad', 'hippo'];
@@ -28,7 +28,7 @@ export class Game {
 
   constructor(view: HTMLCanvasElement) {
     load(); this.view = view; this.g = view.getContext('2d', { alpha: false })!; addEventListener('resize', () => this.resize()); addEventListener('keydown', e => this.key(e)); addEventListener('keyup', e => this.held.delete(e.code)); addEventListener('blur', () => this.held.clear()); addEventListener('pointerdown', () => sound.start()); document.addEventListener('visibilitychange', () => { sound.suspend(document.hidden); if (document.hidden) this.pause(); });
-    this.phones.onPause = () => this.pause(); this.phones.onPress = (i, label) => { if (this.seatOf(i) >= 0 && this.state !== 'play') this.screen?.press(label); }; this.phones.onGone = i => { const s = this.seatOf(i); if (this.crew.includes(s)) this.pause(`${SEATS[s].name}’s phone is gone`); }; this.phones.onBack = i => { const p = this.crew.indexOf(this.seatOf(i)); if (p >= 0 && this.sim.players[p].away) this.sim.leave(p, false); }; this.apply();
+    this.phones.onPause = i => { if (this.crew.includes(this.seatOf(i))) this.pause(); }; this.phones.onPress = (i, label) => { if (this.seatOf(i) >= 0 && this.state !== 'play') this.screen?.press(label); }; this.phones.onGone = i => { const s = this.seatOf(i); if (this.crew.includes(s)) this.pause(`${SEATS[s].name}’s phone is gone`); }; this.phones.onBack = i => { const p = this.crew.indexOf(this.seatOf(i)); if (p >= 0 && this.sim.players[p].away) this.sim.leave(p, false); }; this.apply();
   }
   boot() { void this.phones.open(); this.home(); requestAnimationFrame(t => { this.last = t; this.frame(t); }); }
   apply() { sound.vol = { music: save.settings.music, sfx: save.settings.sfx }; sound.apply(); if (this.stage) this.stage.calm = save.settings.calm; if (this.sim) this.sim.pace = save.settings.pace; this.scale = save.settings.quality === 'low' ? 0.6 : 1; this.frames = []; this.resize(); }
@@ -55,7 +55,11 @@ export class Game {
   }
   private rest() { for (const s of this.phones.slots) s?.release(); this.held.clear(); this.turns = 0; }
   pause(why = '') { if (this.state !== 'play' || this.auto || this.sim.over) return; this.state = 'pause'; this.show(new Pause(this, why)); }
-  resume() { if (this.state !== 'pause') return; this.state = 'play'; this.show(null); this.rest(); this.crew.forEach((seat, i) => { if (this.away(seat) !== this.sim.players[i].away) this.sim.leave(i, this.away(seat)); }); }
+  /** Nobody is there to go on. */
+  get alone() { return this.crew.every(s => this.away(s)); }
+  /** Whoever has joined since the last game tries out the phone first. */
+  again() { if (this.seats.some(s => s && !s.known)) this.pick(this.mode); else this.play(); }
+  resume() { if (this.state !== 'pause' || this.alone) return; this.state = 'play'; this.show(null); this.rest(); this.crew.forEach((seat, i) => { if (this.away(seat) !== this.sim.players[i].away) this.sim.leave(i, this.away(seat)); }); }
   settings() { const from = this.screen; if (!from) return; from.el.remove(); this.screen = new Settings(this, () => { this.screen?.el.remove(); this.under = null; this.screen = from; this.ui.append(from.el); }); this.under = from; this.ui.append(this.screen.el); }
   private finish() {
     const s = this.sim, i = s.n - 1; let record = false; if (s.solo) { record = s.progress > save.height + 0.01; save.height = Math.max(save.height, s.progress); } else if (s.mode === 'tower') this.wins[this.crew[s.winner]]++; else { record = s.rating > save.stars[s.mode][i]; save.stars[s.mode][i] = Math.max(save.stars[s.mode][i], s.rating); } persist();
@@ -63,7 +67,7 @@ export class Game {
   }
 
   // --- Keys and phones
-  private join(src: Seat['src']) { if (this.seats.some(s => s?.src === src)) return; const i = this.seats.findIndex(s => !s); if (i < 0) return; this.seats[i] = { src, gone: 0, slid: false, tapped: false, ready: false, known: false, x: 0, turns: 0 }; this.wins[i] = 0; sound.play('join'); }
+  private join(src: Seat['src'], id = '') { if (this.seats.some(s => s?.src === src)) return; const i = this.seats.findIndex(s => !s); if (i < 0) return; this.seats[i] = { src, id, gone: 0, slid: false, tapped: false, ready: false, known: false, x: 0, turns: 0 }; this.wins[i] = 0; sound.play('join'); }
   private key(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return; const k = KEYS[e.code]; if (k || e.code === 'Escape') e.preventDefault(); if (e.repeat && (!k || k === 'ok' || this.state === 'play' || this.state === 'ready')) return; sound.start(); this.held.add(e.code);
     if (e.code === 'Escape') { if (this.state === 'play') this.pause(); else this.screen?.act('back'); return; } if (!k) return;
@@ -77,7 +81,7 @@ export class Game {
   }
   /** Players take or leave their places while a menu is open, and practise on the ready page. */
   private guests(dt: number) {
-    this.phones.slots.forEach((s, i) => { const at = this.seatOf(i); if (s?.on) { if (at < 0) { if (this.phones.welcome) this.join(`p${i}`); } else this.seats[at]!.gone = 0; } else if (at >= 0) { const q = this.seats[at]!; q.gone += dt; if (!s || (q.gone > 6 && this.phones.welcome)) { this.seats[at] = null; this.phones.slots[i] = null; this.phones.version++; } } });
+    this.phones.slots.forEach((s, i) => { let at = this.seatOf(i); if (s && at >= 0 && this.seats[at]!.id !== s.id) { this.seats[at] = null; at = -1; } if (s?.on) { if (at < 0) { if (this.phones.welcome) this.join(`p${i}`, s.id); } else this.seats[at]!.gone = 0; } else if (at >= 0) { const q = this.seats[at]!; q.gone += dt; if (!s || (q.gone > 6 && this.phones.welcome)) { this.seats[at] = null; this.phones.slots[i] = null; this.phones.version++; } } });
     if (this.state === 'play') return; if (this.state !== 'ready') { for (const s of this.phones.slots) s?.release(); return; }
     this.seats.forEach((s, i) => { if (!s) return; const q = this.hands(i, dt, 0.011), was = s.ready; s.x = Math.max(-1, Math.min(1, s.x + q.dx)); s.turns += q.turn; if (q.turn) sound.play('turn'); if (Math.abs(q.dx) > 0 && !s.slid) { s.slid = true; sound.play('done'); } if (q.turn && (s.slid || s.known)) s.tapped = true; s.ready = s.tapped && (s.slid || s.known); if (s.ready && !was) sound.play('done'); });
   }

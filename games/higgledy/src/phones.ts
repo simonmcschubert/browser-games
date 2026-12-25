@@ -4,7 +4,7 @@ import { type FromPhone, Slot, Slots, type ToPhone, type View } from './pads.ts'
 const KEY = 'higgledy.room';
 /** The game's side: keeps the room open, knows the phones and tells them what to show. */
 export class Phones extends Slots {
-  code = ''; failed = false; /** Counts every change that a screen may want to show. */ version = 0; /** Whether new phones get a place now. */ welcome = true; onPause: () => void = () => {}; /** A large button on a phone, by its label. */ onPress: (slot: number, label: string) => void = () => {}; onGone: (slot: number) => void = () => {}; onBack: (slot: number) => void = () => {};
+  code = ''; failed = false; /** Counts every change that a screen may want to show. */ version = 0; /** Whether new phones get a place now. */ welcome = true; onPause: (slot: number) => void = () => {}; /** A large button on a phone, by its label. */ onPress: (slot: number, label: string) => void = () => {}; onGone: (slot: number) => void = () => {}; onBack: (slot: number) => void = () => {};
   private link: Link | null = null; private lines = new Map<string, { pc: RTCPeerConnection; dc: RTCDataChannel | null }>(); private lock: any = null; private opening = false; private late = new Map<string, number>();
   constructor() { super(); document.addEventListener('visibilitychange', () => { if (!document.hidden) void this.awake(); }); }
   /** Opens the room, or returns to the one from before a reload so nobody has to scan again. */
@@ -25,7 +25,7 @@ export class Phones extends Slots {
     if (m.k === 'bye') { if (known >= 0 && this.slots[known]!.on) { this.lose(this.slots[known]!); this.version++; this.onGone(known); } return; }
     const i = this.place(id, now, this.welcome); if (i < 0) { if (now - (this.late.get(id) ?? -1e9) < 900) return; this.late.set(id, now); return this.to(id, { k: 'view', view: { v: 0, s: this.welcome ? 'full' : 'wait', seat: 0, c: '#f6b91d', name: '', title: '', note: '', btns: [], todo: '' } }); }
     const s = this.slots[i]!; if (known < 0) { this.version++; this.remember(); void this.awake(); }
-    if (m.k === 'i') { if (s.input(m, now)) { this.version++; this.onBack(i); } this.quick(id, { k: 'echo', n: m.n }); } else if (m.k === 'pause') this.onPause(); else if (m.k === 'press') this.onPress(i, String(m.t));
+    if (m.k === 'i') { if (s.input(m, now)) { this.version++; this.onBack(i); } this.quick(id, { k: 'echo', n: m.n }); } else if (m.k === 'pause') this.onPause(i); else if (m.k === 'press') this.onPress(i, String(m.t));
   }
   private to(id: string, m: ToPhone) { this.link?.send({ t: 'b', id, m }); }
   /** The direct line may lose a message, so only what is worthless a moment later goes there. */

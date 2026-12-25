@@ -11,7 +11,7 @@ export const REST: Input = { dx: 0, turn: 0, fast: false };
 /** All sizes and timings. Lengths in units, times in seconds. */
 export const T = {
   dt: 1 / 60, gravity: 10, sink: { calm: 1.5, brisk: 2.7 }, fast: 8, slide: 16, wait: 0.55, hold: 3, chances: [5, 6, 7, 8], solo: 3, /** Falls within this time cost one chance together. */ group: 1.6,
-  tower: { goal: 12, half: 2.6, reach: 3.7, /** After this time the finish comes down, so every race ends. */ patience: 120, sinking: 0.06 },
+  tower: { goal: 12, half: 2.6, reach: 3.7, /** After this time the finish comes down, so every race ends. */ patience: 120, sinking: 0.06, /** So low that a single animal reaches it. */ least: 0.6 },
   scale: { half: 10.5, stiff: 2300, damp: 2600, most: 0.5, goal: [14, 18, 22, 25] },
   planet: { r: 2.5, ring: 6.3, stars: 12, reach: 1.35, roll: 0.7, /** It turns in its sleep, so every star comes around. Radians per second. */ turn: 0.11, animals: [28, 34, 39, 44] },
   ceiling: { half: 9, goal: [7, 7.6, 8, 8.4], floor: -15, grip: 190 },
@@ -112,7 +112,7 @@ export class Sim {
       if (s.mode === 'ceiling') this.hang(s, b); else if (b.sp.habit === 'sticks' && !b.grips.length && b.age < 2 && b.age > 0.05) this.hold(s, b);
       if (b.sp.habit === 'sleeps' && b.still > 2.5 && b.body.getAngularDamping() < 2 && s.mode !== 'ceiling') { b.body.setAngularDamping(4); b.body.setLinearDamping(0.6); }
       const gone = s.mode === 'tower' ? p.y < -3.2 : s.mode === 'scale' ? p.y < -6 : s.mode === 'ceiling' ? p.y < T.ceiling.floor : Math.hypot(p.x, p.y) > 13; if (!b.falling && (s.mode === 'tower' ? p.y < -0.6 : s.mode === 'scale' ? p.y < -4.6 : false)) { b.falling = true; this.say('fall', p.x, p.y, b.by, s.i, 0, b.kind); }
-      if (gone) { this.say('lost', p.x, p.y, b.by, s.i, 0, b.kind); this.lose(b.by); s.world.destroyBody(b.body); b.falling = true; b.id = -1; }
+      if (gone) { this.say('lost', p.x, p.y, b.by, s.i, 0, b.kind); this.lose(b.by); b.falling = true; b.id = -1; /* The physics removes the joints of a body together with it. */ for (const o of s.beasts) o.grips = o.grips.filter(g => g.joint.getBodyA() !== b.body && g.joint.getBodyB() !== b.body); s.world.destroyBody(b.body); }
     }
     s.beasts = s.beasts.filter(b => b.id >= 0);
   }
@@ -126,12 +126,15 @@ export class Sim {
   }
 
   /** Whoever falls takes nobody along and hits nobody. */
-  private plunge(s: Site, b: Beast) { b.falling = true; b.strain = 0; for (const g of b.grips) if (g.joint.getBodyA() === s.ground) s.world.destroyJoint(g.joint); b.grips = []; for (let f = b.body.getFixtureList(); f; f = f.getNext()) f.setFilterData({ groupIndex: 0, categoryBits: 1, maskBits: 0 }); const p = b.body.getPosition(); this.say('fall', p.x, p.y, b.by, s.i, 0, b.kind); }
+  private plunge(s: Site, b: Beast) { b.falling = true; b.strain = 0; for (let f = b.body.getFixtureList(); f; f = f.getNext()) f.setFilterData({ groupIndex: 0, categoryBits: 1, maskBits: 0 }); const p = b.body.getPosition(); this.say('fall', p.x, p.y, b.by, s.i, 0, b.kind); }
   /** How long the goal has been reached, with a number every second. */
-  private wait(s: Site, good: boolean, winner: number) { if (!good) { s.held = Math.max(0, s.held - T.dt * 3); if (!s.held) s.bell = 0; return; } s.held += T.dt; const k = Math.ceil(s.held); if (k > s.bell && k <= T.hold) { s.bell = k; this.say('count', 0, 0, winner, s.i, T.hold + 1 - k); } if (s.held >= T.hold) this.end(true, winner); }
+  private wait(s: Site, good: boolean, winner: number) { if (!good) { s.held = Math.max(0, s.held - T.dt * 3); if (!s.held) s.bell = 0; return; } s.held += T.dt; const k = Math.ceil(s.held); if (k > s.bell && k <= T.hold) { s.bell = k; this.say('count', 0, 0, winner, s.i, T.hold + 1 - k); } }
   private judge() {
+    this.look(); const there = this.sites.filter(s => s.held >= T.hold).sort((a, b) => b.top - a.top); if (there.length) this.end(true, this.mode === 'tower' ? there[0].i : -1);
+  }
+  private look() {
     for (const s of this.sites) {
-      if (this.mode === 'tower') { s.top = s.beasts.reduce((m, b) => (b.still > 0.35 && !b.falling ? Math.max(m, bounds(b.body).upperBound.y) : m), 0); s.best = Math.max(s.best, s.top); if (!this.solo) { if (this.time > T.tower.patience) this.goal = Math.max(3, T.tower.goal - (this.time - T.tower.patience) * T.tower.sinking); this.wait(s, s.top >= this.goal, s.i); if (this.over) return; } else this.progress = s.best; }
+      if (this.mode === 'tower') { s.top = s.beasts.reduce((m, b) => (b.still > 0.35 && !b.falling ? Math.max(m, bounds(b.body).upperBound.y) : m), 0); s.best = Math.max(s.best, s.top); if (!this.solo) { if (this.time > T.tower.patience) this.goal = Math.max(T.tower.least, T.tower.goal - (this.time - T.tower.patience) * T.tower.sinking); this.wait(s, s.top >= this.goal, s.i); } else this.progress = s.best; }
       if (this.mode === 'scale') { this.progress = s.beasts.filter(b => !b.falling && b.age > 0.6).length; this.wait(s, this.progress >= this.goal, -1); }
       if (this.mode === 'ceiling') { s.top = s.beasts.reduce((m, b) => (b.falling || b.age < 0.6 ? m : Math.max(m, -bounds(b.body).lowerBound.y)), 0); s.best = Math.max(s.best, s.top); this.progress = s.top; this.wait(s, s.top >= this.goal, -1); }
       if (this.mode === 'planet') {

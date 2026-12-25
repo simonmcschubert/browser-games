@@ -9,7 +9,7 @@ if (!/^[a-z0-9]{12}$/.test(id)) { id = Array.from(crypto.getRandomValues(new Uin
 
 let link: Link | null = null, view: View | null = null, here = false, linked = false;
 function join(code: string) {
-  link?.close(); view = null; here = false; note('Connecting …');
+  link?.close(); pc?.close(); pc = dc = null; echo = -1e9; view = null; here = false; note('Connecting …');
   link = new Link(code, 'id=' + id, m => { if (m.t === 'b') hear(m.m); else if (m.t === 'tv') { here = m.an; if (m.an) { tries = 0; echo = -1e9; void direct(); send(true); } else { view = null; note('The game is over. Open Higgledy on the big screen.'); } } }, s => {
     linked = s === 'ok'; if (s === 'ok') { here = true; tries = 0; send(true); void direct(); } else if (s === 'gone') note('This code no longer works. Scan the code on the big screen again, or type it here.', true); else if (s === 'full') note('Too many phones are connected.'); else if (s === 'replaced') note('The game is open in another tab.'); else if (!view) note('No connection. Trying again …'); status();
   });

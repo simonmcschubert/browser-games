@@ -75,8 +75,10 @@ export class Ready extends Screen {
 }
 
 export class Pause extends Screen {
-  constructor(g: Game, why: string) { super(g, 'pause'); this.title = why || 'Paused'; this.el.append(h('div', { cls: 'card' }, h('h2', null, why || 'Paused'), why && h('p', null, 'Open the page on the phone again, or go on without it.'), h('nav', null, this.btn('Go on', () => g.resume(), 'big', 'Go on'), this.btn('Start again', () => g.play(), '', 'Start again'), this.btn('Other game', () => g.home(), '', 'Other game'), this.btn('Settings', () => g.settings())))); this.focus(0); }
+  private text = h('p'); private why: string;
+  constructor(g: Game, why: string) { super(g, 'pause'); this.why = why; this.title = why || 'Paused'; this.el.append(h('div', { cls: 'card' }, h('h2', null, why || 'Paused'), this.text, h('nav', null, this.btn('Go on', () => g.resume(), 'big', 'Go on'), this.btn('Start again', () => g.play(), '', 'Start again'), this.btn('Other game', () => g.home(), '', 'Other game'), this.btn('Settings', () => g.settings())))); this.text.hidden = true; this.focus(0); }
   back() { this.g.resume(); }
+  tick() { const t = !this.why && !this.g.alone ? '' : this.g.alone ? 'Open the page on the phone again. “Start again” uses the keyboard.' : 'Open the page on the phone again, or go on without it.'; if (this.text.textContent !== t) { this.text.textContent = t; this.btns[0].disabled = this.g.alone; this.text.hidden = !t; this.focus(this.g.alone ? 1 : 0); } }
 }
 
 export class Settings extends Screen {
@@ -93,7 +95,7 @@ export class Results extends Screen {
     super(g, 'results'); const s = g.sim, me = g.crew[s.winner], title = s.solo ? (record ? 'Your highest tower!' : 'What a tower!') : s.mode === 'tower' ? `${SEATS[me].name} wins!` : s.won ? ['Just made it!', 'Well done!', 'Brilliant!'][s.rating - 1] : 'So close!'; this.title = title;
     const facts = s.solo ? `${metres(s.progress)}${record || !save.height ? '' : `. Your best is ${metres(save.height)}.`}` : s.mode === 'tower' ? '' : s.won ? { scale: 'Everyone is on board.', planet: 'All twelve stars are shining.', ceiling: 'The sloth is a little proud.' }[s.mode] : `You had ${count(s)}. Try again, it was not far.`;
     this.el.append(h('div', { cls: 'card', style: s.mode === 'tower' && !s.solo ? { '--c': SEATS[me].c } : {} }, h('h2', null, title), s.mode !== 'tower' && s.won && stars(s.rating), facts && h('p', null, facts, record && s.mode !== 'tower' ? ' That is your best so far.' : ''),
-      s.mode === 'tower' && !s.solo && h('div', { cls: 'crew' }, g.crew.map((seat, i) => h('div', { cls: 'seat' + (i === s.winner ? ' done' : ''), style: { '--c': SEATS[seat].c } }, g.badge(seat), h('b', null, SEATS[seat].name), h('span', null, `Highest: ${metres(s.sites[i].best)}`), h('span', null, `${g.wins[seat]} ${g.wins[seat] === 1 ? 'win' : 'wins'} today`)))), h('nav', null, this.btn('Play again', () => g.play(), 'big', 'Play again'), this.btn('Other game', () => g.home(), '', 'Other game')))); this.focus(0);
+      s.mode === 'tower' && !s.solo && h('div', { cls: 'crew' }, g.crew.map((seat, i) => h('div', { cls: 'seat' + (i === s.winner ? ' done' : ''), style: { '--c': SEATS[seat].c } }, g.badge(seat), h('b', null, SEATS[seat].name), h('span', null, `Highest: ${metres(s.sites[i].best)}`), h('span', null, `${g.wins[seat]} ${g.wins[seat] === 1 ? 'win' : 'wins'} today`)))), h('nav', null, this.btn('Play again', () => g.again(), 'big', 'Play again'), this.btn('Other game', () => g.home(), '', 'Other game')))); this.focus(0);
   }
   back() { this.g.home(); }
 }

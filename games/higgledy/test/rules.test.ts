@@ -19,7 +19,7 @@ test('too much weight rips a grip, and the animal falls through the others', () 
 test('Tower: three seconds at the finish win, less does not', () => {
   const s = new Sim('tower', 2, 1), a = s.sites[1]; s.goal = 0.5; while (!a.beasts.length) s.step([]); while (!a.held) s.step([]); run(s, 1); assert.ok(!s.over); run(s, 4); assert.ok(s.over && s.won); assert.ok(s.winner >= 0);
 });
-test('Tower: every race ends, because the finish comes down', () => { const s = new Sim('tower', 2, 1); s.time = T.tower.patience + 50; s.step([]); assert.ok(s.goal < T.tower.goal && s.goal >= 3); });
+test('Tower: every race ends, because the finish comes down', () => { const s = new Sim('tower', 2, 1); s.time = T.tower.patience + 50; s.step([]); assert.ok(s.goal < T.tower.goal); s.time = 9999; while (!s.over && s.time < 10030) s.step([]); assert.ok(s.won); });
 test('everyone gets the same animals in Tower', () => { const s = new Sim('tower', 4, 7), got: string[][] = [[], [], [], []]; for (let i = 0; i < 60 * 40; i++) { s.step([]); for (const e of s.events) if (e.k === 'new') got[e.who].push(e.kind!); s.events = []; } const n = Math.min(...got.map(g => g.length)); assert.ok(n > 3); for (const g of got) assert.deepEqual(g.slice(0, n), got[0].slice(0, n)); });
 test('Big scale: the plank tilts to the heavy side', () => { const s = begun('scale'); s.step([{ dx: 7, turn: 0, fast: false }]); run(s, 9, REST); assert.ok(s.sites[0].base.getAngle() < -0.03); });
 test('falls shortly after each other cost one chance, later ones another', () => {
