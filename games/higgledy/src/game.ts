@@ -72,7 +72,7 @@ export class Game {
   keys(on: boolean) { if (on) return this.join('key'); this.seats = this.seats.map(s => (s?.src === 'key' ? null : s)); this.rest(); }
   private key(e: KeyboardEvent) {
     if (e.ctrlKey || e.metaKey || e.altKey) return; const k = KEYS[e.code]; if (k || e.code === 'Escape') e.preventDefault(); if (e.repeat && (!k || k === 'ok' || this.state === 'play' || this.state === 'ready')) return; sound.start(); this.held.add(e.code);
-    if (e.code === 'Escape') { if (this.state === 'play') this.pause(); else this.screen?.act('back'); return; } if (!k) return;
+    if (e.code === 'Escape') { if (this.state === 'play') this.pause(); else this.screen?.act('back'); return; } if (e.code === 'Tab' && this.screen) { e.preventDefault(); return this.screen.step(e.shiftKey); } if (!k) return;
     if (this.state === 'play' || (this.state === 'ready' && this.keyboard && k !== 'ok')) { if (k === 'up' || k === 'ok') this.turns++; return; }
     if (this.state === 'title' && !this.under && e.code === 'Space' && !this.keyboard && this.count < PLACES) return this.keys(true); this.screen?.act(k);
   }
