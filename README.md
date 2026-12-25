@@ -4,12 +4,13 @@ One website for all browser games: https://games.simonmcschubert.workers.dev
 
 - [Polterprix](games/polterprix/README.md): split-screen racing with possessed furniture
 - [Hullabaloo](games/hullabaloo/README.md): flying a sleeping head through its own dream, one screen and up to four phones
+- [Higgledy](games/higgledy/README.md): stacking odd animals into wobbly towers, one screen and up to four phones
 - [Lanternfall](games/unterm-schnee/README.md): exploring together, one TV and up to eight phones
 - [Sproutbreak](games/sproutbreak/README.md): cooking a Christmas dinner that bites back, with one to four players
 - [Overcommit](games/overcommit/README.md): real-time strategy
 - [Thornkeep](games/thornkeep/README.md): tower defense
 
-One Cloudflare Worker named `games` serves everything as plain files, so requests are free and unlimited. Only `/api/*` runs code ([server/index.ts](server/index.ts)): it passes messages between the big screen and the phones of Lanternfall, Polterprix, Sproutbreak and Hullabaloo through a Durable Object. The free plan allows 100,000 requests a day for all of them together; 20 messages from a phone count as one request.
+One Cloudflare Worker named `games` serves everything as plain files, so requests are free and unlimited. Only `/api/*` runs code ([server/index.ts](server/index.ts)): it passes messages between the big screen and the phones of Lanternfall, Polterprix, Sproutbreak, Hullabaloo and Higgledy through a Durable Object. The free plan allows 100,000 requests a day for all of them together; 20 messages from a phone count as one request.
 
 ## Commands
 

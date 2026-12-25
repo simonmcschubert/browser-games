@@ -28,6 +28,7 @@ nav button[aria-current]::before{width:32px;background:#fff}
 #lanternfall{--at:92%;--tint:#0a1a33;--shade:#0a1734;--logo:42%}
 #sproutbreak{--at:50%;--tint:#130a11;--shade:#3a1530;--logo:24%}
 #hullabaloo{--at:34%;--tint:#7a4a94;--shade:#2f2050;--logo:40%}
+#higgledy{--at:50%;--tint:#f7c8a0;--shade:#3b2350;--logo:44%}
 #overcommit{--at:0%;--tint:#d9a3a0;--shade:#4d1420;--logo:46%}
 #thornkeep{--at:50%;--tint:#0b2a2c;--shade:#0a2420;--logo:32%}
 @media(max-width:700px){
