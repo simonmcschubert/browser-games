@@ -21,7 +21,7 @@ function hear(m: ToPhone) {
 let shown = 0;
 function show(w: View) {
   if (w.s === 'full') { view = null; return note('Four people are playing already.'); } if (w.s === 'wait') { view = null; return note('You can join when this game is over.'); }
-  const fresh = JSON.stringify([view?.s, view?.btns]) !== JSON.stringify([w.s, w.btns]); if (view?.s !== w.s) finger.clear(); view = w; body.dataset.s = w.s; body.dataset.todo = w.todo; body.dataset.seat = String(w.seat); body.style.setProperty('--c', w.c); $('name').textContent = 'You are ' + w.name; $('title').textContent = w.title; $('hint').textContent = w.note;
+  const fresh = JSON.stringify([view?.s, view?.btns]) !== JSON.stringify([w.s, w.btns]); if (view?.s !== w.s) finger.clear(); view = w; body.dataset.s = w.s; body.dataset.todo = w.todo; body.dataset.seat = String(w.seat); body.classList.toggle('lead', !!w.lead); body.style.setProperty('--c', w.c); $('name').textContent = 'You are ' + w.name; $('title').textContent = w.title; $('hint').textContent = w.note;
   // A finger that is still down from playing must not press a button that has just appeared.
   if (fresh) { shown = performance.now(); $('btns').replaceChildren(...w.btns.map(t => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.addEventListener('click', () => { if (performance.now() - shown < 450) return; navigator.vibrate?.(12); link?.send({ t: 'h', m: { k: 'press', t } satisfies FromPhone }); }); return b; })); } touch(); send(true);
 }

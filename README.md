@@ -19,6 +19,7 @@ npm ci
 npm run dev        # local site, rebuilds when a file changes
 npm test           # types and rules of all games
 npm run test:site  # opens every game in a browser and plays it
+ONLY=higgledy npm run test:site  # only one game
 node test/site.mjs https://games.simonmcschubert.workers.dev/   # the same checks on the live site
 ```
 
@@ -45,7 +46,7 @@ gh variable delete PUBLISHING && gh workflow run publish.yml   # go on, and publ
 ## Structure
 
 - `games/<id>/`: one folder per game. Every `*.html` file directly in it becomes a page. The page names its script, style and pictures with relative addresses, for example `src/page.js`.
-- `shared/`: code that several games use, such as the line between phone and big screen.
+- `shared/`: code that several games use, such as the line between phone and big screen, and the [difficulties](shared/difficulty.ts) of Higgledy, Hullabaloo and Sproutbreak.
 - `home/`: the page that shows all games. [games.json](games.json) sets their order and texts: games for several players first, Thornkeep last. The card in the middle is the selected one.
 - [build.mjs](build.mjs): packs everything into `dist`. File names there change with their content, so browsers use their stored copies at once. Fonts are cut down to the letters the game uses.
 

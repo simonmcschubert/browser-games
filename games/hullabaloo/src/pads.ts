@@ -3,7 +3,7 @@ import type { Station } from './sim/data.ts';
 export const SEATS = 4;
 export type Mode = 'menu' | 'run' | Station | 'full' | 'wait';
 /** What the phone shows. `v` counts changes: a phone that reports an old number gets the view again. */
-export interface View { v: number; s: Mode; seat: number; c: string; name: string; /** Labels of the two buttons. Empty: nothing to do here. */ a: string; b: string; note: string; /** Which button to press now. */ go: 'a' | 'b' | ''; /** Where Zed is sent, 'auto', or '' without Zed. */ zed: Station | 'auto' | ''; /** How full the nose is, in tenths. */ full: number }
+export interface View { v: number; s: Mode; seat: number; c: string; name: string; /** The primary player, who chooses the difficulty. */ lead?: boolean; /** Labels of the two buttons. Empty: nothing to do here. */ a: string; b: string; note: string; /** Which button to press now. */ go: 'a' | 'b' | ''; /** Where Zed is sent, 'auto', or '' without Zed. */ zed: Station | 'auto' | ''; /** How full the nose is, in tenths. */ full: number }
 export type FromPhone = { k: 'i'; n: number; x: number; y: number; b: number; /** How often each button went down so far, so a lost message never costs a tap. */ ta: number; tb: number; v: number } | { k: 'zed'; to: string } | { k: 'pause' } | { k: 'bye' } | { k: 'rtc'; sdp: string };
 export type ToPhone = { k: 'view'; view: View } | { k: 'buzz'; ms: number } | { k: 'rtc'; sdp: string } | { k: 'echo'; n: number };
 /** A phone sends at least every BEAT ms. After SILENT ms without a word it counts as gone. */

@@ -20,14 +20,20 @@ Everyone runs through the corridors of the head and jumps onto a station. The ph
 - With one player, a snore on legs called Zed helps. Zed chooses a station, or goes where the phone sends it. Two players can switch Zed on on the title page.
 - The phone and, in the first two parts, the big screen say what to do next.
 
-The first dream has four parts to fly through, one of them without attackers, and a boss: The Upright, a grand piano with far too many knees. Best points and stars stay in the browser.
+The first dream has four parts to fly through, one of them without attackers, and a boss: The Upright, a grand piano with far too many knees. Best points and stars stay in the browser, for each difficulty. Those of medium are where all scores were before there was a choice.
+
+## Difficulty
+
+Very easy, easy, medium, hard or very hard: how many attackers come, how much they and the boss stand, and how much sleep a hit costs (`RULES` in [data.ts](src/sim/data.ts)). Even on very hard, nobody can lose.
+
+Only the primary player sets it, on the title page or with the second button of the phone. That is whoever joined first and has the small crown. When that player leaves, the next one takes over. The mouse, and the keyboard while nobody plays with it, may always choose.
 
 ## Code
 
 - [sim/](src/sim) holds the rules without any graphics, at 60 steps per second. The same seed and input give the same night.
   - [night.ts](src/sim/night.ts): the parts of the dream and who attacks when. More dreams can follow in the same form. [data.ts](src/sim/data.ts): sizes, rooms, attackers and all timings. [dream.ts](src/sim/dream.ts): everything that happens.
   - [guide.ts](src/sim/guide.ts): what each player should do next.
-  - [brain.ts](src/sim/brain.ts): thinks for Zed. In the tests, whole crews of it play the night, so run the tests after changing an attacker or a timing.
+  - [brain.ts](src/sim/brain.ts): thinks for Zed. In the tests, whole crews of it play the night, so run the tests after changing an attacker or a timing. `node --test --test-name-pattern="^veryHard:" games/hullabaloo/test/night.test.ts` plays only one difficulty.
 - [render/](src/render) draws a living paper collage on a 2D canvas. No picture files are loaded: [paper.ts](src/render/paper.ts) cuts shapes out of paper with engraved lines and a pale edge, [head.ts](src/render/head.ts) and [beasts.ts](src/render/beasts.ts) hold the figures, [sky.ts](src/render/sky.ts) the painted skies and what floats there, and [stage.ts](src/render/stage.ts) moves everything.
 - [audio/](src/audio/audio.ts) plays all music and voices from code. In the fights, every manned station adds a part to the music.
 - [ui/](src/ui) has the menus and the display. [game.ts](src/game.ts) connects the parts and lowers the resolution when pictures take too long.

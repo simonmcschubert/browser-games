@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parse, SONGS } from '../src/audio/songs.ts';
+import { DIFFICULTIES } from '../../../shared/difficulty.ts';
 import { Flick, Slot, Slots, Stick } from '../src/pads.ts';
-import { DISHES, FOODS, ready, T, type Food } from '../src/sim/data.ts';
+import { DISHES, FOODS, ready, RULES, T, type Food } from '../src/sim/data.ts';
 import { Kitchen, REST, type Input, type Item } from '../src/sim/kitchen.ts';
-import { CRATES, LEVELS } from '../src/sim/levels.ts';
-import { parseSave, unlocked } from '../src/store.ts';
+import { CRATES, goals, LEVELS } from '../src/sim/levels.ts';
+import { parseSave, scores, unlocked } from '../src/store.ts';
 
 const press = (o: Partial<Input>): Input => ({ ...REST, ...o });
 /** A kitchen without surprises, with one cook in front of a chosen kind of station. */
@@ -55,6 +56,11 @@ test('the stick follows a thumb that slides too far, a flick moves one step', ()
 });
 test('saves survive damage, kitchens open one after the other', () => {
   assert.deepEqual(parseSave('{broken'), parseSave(null)); const s = parseSave(JSON.stringify({ stars: { wake: 2, teeth: 9 }, best: { wake: [5, 'x'] }, chars: [5, 77], settings: { music: 4, quality: 'x' } })); assert.deepEqual(s.stars, { wake: 2 }); assert.deepEqual(s.best.wake, [5, 0, 0, 0]); assert.equal(s.chars[0], 5); assert.equal(s.chars[1], 1); assert.equal(s.settings.music, 1); assert.equal(s.settings.quality, 'auto'); assert.equal(s.learned, false); assert.ok(parseSave('{"learned":true}').learned); assert.ok(unlocked(1, s) && !unlocked(2, s));
+});
+test('difficulties: each is harder, scores stay apart, a kitchen opened once is open on all', () => {
+  DIFFICULTIES.slice(1).forEach((d, i) => { const r = RULES[d], q = RULES[DIFFICULTIES[i]]; assert.ok(r.every < q.every && r.patience < q.patience && r.burn < q.burn && r.grip < q.grip && r.stars > q.stars); });
+  for (const l of LEVELS) for (const n of [1, 2, 3, 4]) { assert.deepEqual(goals(l, n, 'medium'), l.stars[n - 1]); for (const d of DIFFICULTIES) { const [a, b, c] = goals(l, n, d); assert.ok(0 < a && a < b && b < c); } }
+  const s = parseSave('{"difficulty":"hard","stars":{"wake":2},"other":{"easy":{"stars":{"teeth":1},"best":{"teeth":[90]}}}}'); assert.equal(s.difficulty, 'hard'); assert.deepEqual([scores('medium', s).stars, scores('hard', s).stars, scores('easy', s).best.teeth], [{ wake: 2 }, {}, [90, 0, 0, 0]]); assert.ok(unlocked(1, s) && unlocked(2, s) && !unlocked(3, s));
 });
 test('every song fills its bars and has a chord for each', () => { for (const [id, s] of Object.entries(SONGS)) { const d = parse(s); assert.equal(d.len % s.bar, 0, id); assert.equal(d.len / s.bar, d.chords.length, id); } });
 test('stolen food stays in the beak until somebody whacks the goose', () => {

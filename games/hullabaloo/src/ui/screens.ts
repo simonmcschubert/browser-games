@@ -1,4 +1,5 @@
 import { renderSVG } from 'uqr';
+import { DIFFICULTIES, label, LABELS } from '../../../../shared/difficulty.ts';
 import logo from '../../../../home/art/hullabaloo-logo.svg';
 import type { Game } from '../game.ts';
 import { NAMES, SEATS } from '../render/head.ts';
@@ -7,29 +8,48 @@ import { persist, save } from '../store.ts';
 import { h, kbd, stars } from './dom.ts';
 
 export type Act = 'left' | 'right' | 'up' | 'down' | 'ok' | 'back';
-/** A page of the menus. Every player can press its buttons. */
+/** A page of the menus. Every player can press its buttons, but only the primary player sets the difficulty. */
 export abstract class Screen {
   el: HTMLElement; g: Game; protected btns: HTMLButtonElement[] = []; protected at = 0;
   constructor(g: Game, cls: string) { this.g = g; this.el = h('section', { cls: 'screen ' + cls }); }
   protected btn(label: string, run: () => void, cls = '') { const i = this.btns.length, b = h('button', { type: 'button', cls: 'btn ' + cls, onclick: () => { this.at = i; this.g.sound.start(); this.g.sound.play('ok'); run(); }, onpointerenter: () => this.focus(i) }, label); b.tabIndex = -1; this.btns.push(b); return b; }
   protected focus(i: number) { this.at = i; this.btns.forEach((b, k) => b.classList.toggle('on', k === i)); }
-  act(a: Act) { if (a === 'ok') return this.btns[this.at]?.click(); if (a === 'back') return this.back(); let i = this.at; do i = (i + (a === 'up' || a === 'left' ? -1 : 1) + this.btns.length) % this.btns.length; while (this.btns[i].hidden && i !== this.at); this.focus(i); this.g.sound.play('move'); }
+  /** `seat`: who pressed, -1 for keys without a player. */
+  act(a: Act, _seat = -1) { if (a === 'ok') return this.btns[this.at]?.click(); if (a === 'back') return this.back(); let i = this.at; do i = (i + (a === 'up' || a === 'left' ? -1 : 1) + this.btns.length) % this.btns.length; while (this.btns[i].hidden && i !== this.at); this.focus(i); this.g.sound.play('move'); }
   back() {}
   tick() {}
   note = '';
+  /** The line of help on the phone in this seat. */
+  hint(_seat: number) { return this.note; }
+}
+const chooses = (g: Game) => `${NAMES[g.lead]} sets the difficulty.`;
+
+/** Only the primary player chooses here. Everybody else waits. */
+export class Difficulties extends Screen {
+  private done: () => void;
+  constructor(g: Game, done: () => void) {
+    super(g, 'settings'); this.done = done; this.note = 'How hard should the dream be?';
+    this.el.append(h('div', { cls: 'card' }, h('h2', null, 'Difficulty'), h('p', null, 'The harder it is, the more attackers come, the more they can take, and the more sleep they cost.'), h('nav', null, DIFFICULTIES.map(d => this.btn(LABELS[d], () => { save.difficulty = d; persist(); this.done(); }))))); this.focus(DIFFICULTIES.indexOf(save.difficulty));
+  }
+  hint(seat: number) { return this.g.leads(seat) ? this.note : chooses(this.g); }
+  act(a: Act, seat = -1) { if (this.g.leads(seat)) super.act(a); else if (a === 'ok') this.g.sound.play('no'); }
+  back() { this.done(); }
 }
 
 export class Title extends Screen {
-  private join = h('div', { cls: 'join' }); private row = h('div', { cls: 'seats' }); private seen = ''; private zed: HTMLButtonElement;
+  private join = h('div', { cls: 'join' }); private row = h('div', { cls: 'seats' }); private seen = ''; private zed: HTMLButtonElement; private hard: HTMLButtonElement;
   constructor(g: Game) {
-    super(g, 'title'); this.note = 'Everyone in? Then fall asleep.'; const go = this.btn('Fall asleep', () => g.play(), 'big'); this.zed = this.btn('', () => { save.zed2 = !save.zed2; persist(); this.seen = ''; });
-    this.el.append(h('div', { cls: 'head' }, h('h1', null, h('img', { src: logo, alt: 'Hullabaloo' })), h('p', { cls: 'strip' }, 'You live in a sleeping head. Its dream has noticed.'), h('nav', null, go, this.zed, this.btn('Settings', () => g.settings()), this.btn('All games', () => g.quit()))), this.join, this.row); this.focus(0); this.tick();
+    super(g, 'title'); this.note = 'Everyone in? Then fall asleep.'; const go = this.btn('Fall asleep', () => g.play(), 'big'); this.zed = this.btn('', () => { save.zed2 = !save.zed2; persist(); this.seen = ''; }); this.hard = this.btn('', () => g.difficulty());
+    this.el.append(h('div', { cls: 'head' }, h('h1', null, h('img', { src: logo, alt: 'Hullabaloo' })), h('p', { cls: 'strip' }, 'You live in a sleeping head. Its dream has noticed.'), h('nav', null, go, this.zed, this.hard, this.btn('Settings', () => g.settings()), this.btn('All games', () => g.quit()))), this.join, this.row); this.focus(0); this.tick();
   }
   back() { this.g.quit(); }
+  private get picking() { return this.btns[this.at] === this.hard; }
+  hint(seat: number) { return this.picking && !this.g.leads(seat) ? chooses(this.g) : this.note; }
+  act(a: Act, seat = -1) { if (a === 'ok' && this.picking && !this.g.leads(seat)) return this.g.sound.play('no'); super.act(a); }
   tick() {
-    const { phones: p, seats } = this.g, n = this.g.count, key = p.version + p.code + p.failed + JSON.stringify(seats) + save.zed2; if (key === this.seen) return; this.seen = key; const url = p.address + '#' + p.code; this.zed.hidden = n !== 2; this.zed.textContent = save.zed2 ? 'Zed helps: yes' : 'Zed helps: no'; if (this.zed.hidden && this.at === 1) this.focus(0);
+    const { phones: p, seats } = this.g, n = this.g.count, key = p.version + p.code + p.failed + JSON.stringify(seats) + save.zed2 + save.difficulty; if (key === this.seen) return; this.seen = key; const url = p.address + '#' + p.code, { lead } = this.g; this.hard.textContent = label(save.difficulty); this.zed.hidden = n !== 2; this.zed.textContent = save.zed2 ? 'Zed helps: yes' : 'Zed helps: no'; if (this.zed.hidden && this.at === 1) this.focus(0);
     this.join.replaceChildren(...(p.code && !p.failed ? [h('div', { cls: 'qr', html: renderSVG(url, { border: 1, ecc: 'L', blackColor: '#2b1f3a', whiteColor: '#f8ead0' }) }), h('div', { cls: 'how' }, h('h2', null, 'Bring your phone'), h('p', null, 'Scan with up to four phones, or type the code at ', h('b', { cls: 'url' }, p.address.replace(/^https?:\/\//, ''))), h('b', { cls: 'code' }, p.code))] : [h('div', { cls: 'how' }, h('h2', null, p.failed ? 'No connection for phones' : 'Dimming the light …'), h('p', null, p.failed ? 'One player can use the keyboard.' : ''), p.failed && h('button', { type: 'button', cls: 'btn', onclick: () => void p.open() }, 'Try again'))]));
-    this.row.replaceChildren(...seats.map((s, i) => s ? h('div', { cls: 'seat' + (s.gone ? ' gone' : ''), style: { '--c': SEATS[i] } }, this.g.face(i), h('div', null, h('b', null, NAMES[i]), h('span', null, s.gone ? 'Phone is gone' : s.src === 'key' ? 'Keyboard' : 'Phone'))) : h('div', { cls: 'seat free' }, h('p', null, !this.g.keyboard && !seats.slice(0, i).some(q => !q) ? h('span', null, 'Scan, or press ', kbd('Space')) : n === 1 && i === seats.findIndex(q => !q) ? 'Zed will help you' : 'Free place'))));
+    this.row.replaceChildren(...seats.map((s, i) => s ? h('div', { cls: 'seat' + (s.gone ? ' gone' : ''), style: { '--c': SEATS[i] } }, this.g.face(i), h('div', null, h('b', null, NAMES[i], i === lead && h('em', { cls: 'crown', role: 'img', 'aria-label': 'sets the difficulty' })), h('span', null, s.gone ? 'Phone is gone' : s.src === 'key' ? 'Keyboard' : 'Phone'))) : h('div', { cls: 'seat free' }, h('p', null, !this.g.keyboard && !seats.slice(0, i).some(q => !q) ? h('span', null, 'Scan, or press ', kbd('Space')) : n === 1 && i === seats.findIndex(q => !q) ? 'Zed will help you' : 'Free place'))));
   }
 }
 

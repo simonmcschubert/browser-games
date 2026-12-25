@@ -12,10 +12,10 @@ import { LEVELS } from './sim/levels.ts';
 import { Flick, type View } from './pads.ts';
 import { Phones } from './phones.ts';
 import { Seats } from './seats.ts';
-import { load, persist, save } from './store.ts';
+import { load, persist, save, scores } from './store.ts';
 import { h } from './ui/dom.ts';
 import { Hud } from './ui/hud.ts';
-import { Courses, Finale, Intro, Pause, Results, Settings, Title, type Act, type Screen } from './ui/screens.ts';
+import { Courses, Difficulties, Finale, Intro, Pause, Results, Settings, Title, type Act, type Screen } from './ui/screens.ts';
 
 type State = 'title' | 'menu' | 'intro' | 'play' | 'pause' | 'over' | 'results' | 'finale';
 const KEYS: Record<string, [number, Act]> = { KeyW: [0, 'up'], KeyA: [0, 'left'], KeyS: [0, 'down'], KeyD: [0, 'right'], Space: [0, 'ok'], KeyE: [0, 'back'], ArrowUp: [1, 'up'], ArrowLeft: [1, 'left'], ArrowDown: [1, 'down'], ArrowRight: [1, 'right'], Enter: [1, 'ok'], NumpadEnter: [1, 'ok'], Slash: [1, 'back'], ShiftRight: [1, 'back'], Minus: [1, 'back'] };
@@ -42,13 +42,13 @@ export class Game {
   /** Builds a kitchen. `demo`: computer cooks play it behind the menus. */
   private build(i: number, demo: boolean) {
     this.stage?.dispose(); this.level = i; const crew = this.seats.all.flatMap((s, seat) => (s ? [{ seat, char: s.char }] : [])); this.crew = demo ? [0, 1, 2, 3].map(k => ({ seat: k, char: (save.chars[k] ?? k) })) : crew; if (demo) { const used = new Set<number>(); for (const c of this.crew) { while (used.has(c.char)) c.char = (c.char + 1) % 6; used.add(c.char); } }
-    this.kitchen = new Kitchen(LEVELS[i], this.crew.length, this.seed++); this.bots = demo || this.auto ? this.crew.map((_, k) => new Bot(this.kitchen, k, demo ? 0.9 : 0.28)) : []; for (const b of this.bots) b.mates = this.bots; this.stage = new Stage(this.kitchen, this.crew, this.low ? 1024 : 2048); this.stage.calm = save.settings.calm; this.steps = []; this.news = []; this.acc = 0; this.fade = 1; this.seenLevel = demo ? i : -1;
+    this.kitchen = new Kitchen(LEVELS[i], this.crew.length, this.seed++, demo ? 'medium' : save.difficulty); this.bots = demo || this.auto ? this.crew.map((_, k) => new Bot(this.kitchen, k, demo ? 0.9 : 0.28)) : []; for (const b of this.bots) b.mates = this.bots; this.stage = new Stage(this.kitchen, this.crew, this.low ? 1024 : 2048); this.stage.calm = save.settings.calm; this.steps = []; this.news = []; this.acc = 0; this.fade = 1; this.seenLevel = demo ? i : -1;
   }
   home() { this.state = 'title'; this.noHud(); if (!this.stage || this.seenLevel !== 0) this.build(0, true); this.show(new Title(this)); sound.music('title'); this.phones.welcome = true; }
   quit() { location.href = '../'; }
   /** The start button of the title page. Without any player the left half of the keyboard joins. */
   fromTitle() { if (!this.seats.count) this.seats.join('k0'); this.menu(); }
-  menu() { this.state = 'menu'; this.noHud(); this.phones.welcome = true; let at = LEVELS.findIndex((l, i) => i > 0 && !save.stars[LEVELS[i - 1].id] && !save.stars[l.id]) - 1; if (at < 0) at = save.stars[LEVELS.at(-1)!.id] ? 0 : LEVELS.length - 1; if (this.screen instanceof Results || this.screen instanceof Pause || this.screen instanceof Intro) at = this.level; this.show(new Courses(this, at)); sound.music('title'); }
+  menu() { this.state = 'menu'; this.noHud(); this.phones.welcome = true; const { stars } = scores(); let at = LEVELS.findIndex((l, i) => i > 0 && !stars[LEVELS[i - 1].id] && !stars[l.id]) - 1; if (at < 0) at = stars[LEVELS.at(-1)!.id] ? 0 : LEVELS.length - 1; if (this.screen instanceof Results || this.screen instanceof Pause || this.screen instanceof Intro) at = this.level; this.show(new Courses(this, at)); sound.music('title'); }
   /** Shows the kitchen of a course behind the menu, a moment after the choice settles. */
   preview(i: number) { this.want = i; this.wantT = this.seenLevel === i ? 0 : 0.35; }
   intro(i: number) { this.state = 'intro'; this.noHud(); if (this.seenLevel !== i) this.build(i, true); this.want = -1; this.show(new Intro(this, i)); }
@@ -59,11 +59,16 @@ export class Game {
   graduate() { save.learned = true; persist(); this.open(0); }
   pause(why = '') { if (this.state !== 'play' || this.auto) return; this.state = 'pause'; sound.fry(0); this.show(new Pause(this, why)); }
   resume() { if (this.state !== 'pause') return; this.state = 'play'; this.show(null); for (const s of this.phones.slots) s?.release(); this.held.clear(); }
-  settings() { const from = this.screen; if (!from) return; from.el.remove(); this.screen = new Settings(this, () => { this.screen?.el.remove(); this.under = null; this.screen = from; this.ui.append(from.el); }); this.under = from; this.ui.append(this.screen.el); }
+  settings() { this.lay(done => new Settings(this, done)); }
+  difficulty() { this.lay(done => new Difficulties(this, done)); }
+  /** Opens a page on top of another one. */
+  private lay(make: (done: () => void) => Screen) { const from = this.screen; if (!from) return; from.el.remove(); this.screen = make(() => { this.screen?.el.remove(); this.under = null; this.screen = from; this.ui.append(from.el); }); this.under = from; this.ui.append(this.screen.el); }
+  /** Whether this seat may choose the kitchen and the difficulty. The computer itself (-1: the mouse, or a key without a player) always may, so nobody gets stuck. */
+  leads(seat: number) { const { lead } = this.seats; return seat < 0 || lead < 0 || seat === lead; }
   /** Back on the title page: a keyboard player gets up, and with nobody left the page closes. */
   leave(seat: number) { const s = seat >= 0 ? this.seats.all[seat] : null; if (s?.src.startsWith('k')) { this.seats.leave(seat); sound.play('back'); } else if (seat < 0) this.quit(); }
   finale() { this.state = 'finale'; save.ended = true; persist(); this.noHud(); this.stage?.cheer(true); this.show(new Finale(this)); sound.music('title'); }
-  private finish() { const k = this.kitchen, id = k.level.id, first = !save.ended, b = (save.best[id] ??= [0, 0, 0, 0]); b[k.n - 1] = Math.max(b[k.n - 1], k.score); save.stars[id] = Math.max(save.stars[id] ?? 0, k.stars); if (!save.stars[id]) delete save.stars[id]; persist(); this.state = 'results'; this.phones.welcome = true; this.noHud(); this.stage?.cheer(k.stars > 0); this.show(new Results(this, this.level, first)); if (k.stars) for (let i = 0; i < k.stars; i++) setTimeout(() => sound.play('star'), 250 + i * 380); }
+  private finish() { const k = this.kitchen, id = k.level.id, first = !save.ended, { best, stars } = scores(k.difficulty), b = (best[id] ??= [0, 0, 0, 0]); b[k.n - 1] = Math.max(b[k.n - 1], k.score); stars[id] = Math.max(stars[id] ?? 0, k.stars); if (!stars[id]) delete stars[id]; persist(); this.state = 'results'; this.phones.welcome = true; this.noHud(); this.stage?.cheer(k.stars > 0); this.show(new Results(this, this.level, first)); if (k.stars) for (let i = 0; i < k.stars; i++) setTimeout(() => sound.play('star'), 250 + i * 380); }
 
   // --- Keys and phones
   private key(e: KeyboardEvent) {
@@ -81,8 +86,8 @@ export class Game {
     return this.crew.map(c => { const src = this.seats.all[c.seat]?.src; if (!src) return REST; if (src.startsWith('p')) { const s = this.phones.slots[+src.slice(1)]; return s?.on ? { x: s.x, z: s.y, ...s.take() } : REST; } const half = +src[1], H = this.held, d = (q: string) => (H.has(q) ? 1 : 0), t = this.taps[half], r = half ? { x: d('ArrowRight') - d('ArrowLeft'), z: d('ArrowDown') - d('ArrowUp'), ...t } : { x: d('KeyD') - d('KeyA'), z: d('KeyS') - d('KeyW'), ...t }; t.a = t.b = false; return r; });
   }
   private look(slot: number): Omit<View, 'v'> {
-    const seat = this.seats.find('p' + slot), s = seat >= 0 ? this.seats.all[seat] : null; if (!s) return { s: 'full', seat: 0, c: '#f3c845', name: '', a: '', b: '', note: '' }; const base = { seat, c: COLORS[seat], name: CAST[s.char].name };
-    if (this.state === 'play' || this.state === 'over') { const c = this.kitchen.cooks[this.crew.findIndex(q => q.seat === seat)]; return { ...base, s: 'cook', ...(c ? this.kitchen.hint(c) : { a: '', b: '' }), ...(c ? this.tell(c) : { note: '' }) }; } return { ...base, s: 'menu', ...(this.screen?.pad() ?? { a: 'OK', b: 'Back', note: '' }) };
+    const seat = this.seats.find('p' + slot), s = seat >= 0 ? this.seats.all[seat] : null; if (!s) return { s: 'full', seat: 0, c: '#f3c845', name: '', a: '', b: '', note: '' }; const base = { seat, c: COLORS[seat], name: CAST[s.char].name, lead: seat === this.seats.lead };
+    if (this.state === 'play' || this.state === 'over') { const c = this.kitchen.cooks[this.crew.findIndex(q => q.seat === seat)]; return { ...base, s: 'cook', ...(c ? this.kitchen.hint(c) : { a: '', b: '' }), ...(c ? this.tell(c) : { note: '' }) }; } return { ...base, s: 'menu', ...(this.screen?.pad(seat) ?? { a: 'OK', b: 'Back', note: '' }) };
   }
 
   /** The next step for a phone. */
