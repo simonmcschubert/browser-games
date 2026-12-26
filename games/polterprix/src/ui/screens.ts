@@ -1,7 +1,7 @@
 import type { MenuAct } from '../input.ts';
 import { keysFor } from '../input.ts';
 import type { Game, Plan } from '../game.ts';
-import { CLASSES, colorOf, GHOSTS, PLAYER_COLORS, POINTS, RIDES, SPELL_IDS, SPELLS } from '../sim/data.ts';
+import { CLASSES, colorOf, GHOSTS, MAX_PLAYERS, PLAYER_COLORS, POINTS, RIDES, SPELL_IDS, SPELLS } from '../sim/data.ts';
 import { getTrack, TRACKS } from '../sim/tracks.ts';
 import { PALETTES } from '../render/palette.ts';
 import { ACTS, DEFAULT_KEYS, persist, save, type Act } from '../store.ts';
@@ -42,58 +42,72 @@ abstract class Nav implements Screen {
 const btn = (t: string, go: () => void, sub = '', cls = '') => { const b = h('button', { cls: 'btn ' + cls, 'data-f': 1, type: 'button', tabindex: -1 }, h('span', null, t), sub ? h('small', null, sub) : null); (b as any)._go = go; return b; };
 
 export class Title extends Nav {
+  private cnt: HTMLElement[]; private n = 0;
+  /** The number also changes by itself when another phone joins. */
+  update() { const n = this.g.plan.players; if (n !== this.n) { this.n = n; this.cnt.forEach((c, i) => c.setAttribute('aria-pressed', String(i + 1 === n))); } }
   constructor(g: Game) {
-    super(g); const n = g.plan.players, set = (k: number) => () => { g.plan.players = k; g.input.players = k; [...cnt.children].forEach((c, i) => c.setAttribute('aria-pressed', String(i + 1 === k))); };
-    const cnt = h('div', { cls: 'count' }, btn('1 player', set(1)), btn('2 players', set(2))); [...cnt.children].forEach((c, i) => c.setAttribute('aria-pressed', String(i + 1 === n)));
-    const home = () => g.show(new Title(g)), pick = (c: 'keys' | 'phones') => () => { save.settings.controls = c; persist(); mark(); if (c === 'phones') g.show(new Join(g, home, home)); else g.input.phones.close(); }, how = h('div', { cls: 'count' }, btn('Keyboard', pick('keys')), btn('Smartphones', pick('phones'))), mark = () => [...how.children].forEach((c, i) => c.setAttribute('aria-pressed', String((i === 1) === (save.settings.controls === 'phones')))); mark();
-    const go = (mode: Plan['mode']) => () => { g.plan.mode = mode; const next = () => g.show(new Setup(g)); if (save.settings.controls === 'phones' && g.input.phones.count() < g.plan.players) g.show(new Join(g, next, home)); else next(); };
+    super(g); g.input.forget(); this.cnt = Array.from({ length: MAX_PLAYERS }, (_, i) => { const b = btn(String(i + 1), () => { g.players(i + 1); this.update(); }); b.setAttribute('aria-label', i ? `${i + 1} players` : '1 player'); return b; }); this.update(); const cnt = h('div', { cls: 'count players' }, h('b', null, 'Players'), this.cnt);
+    const home = () => g.show(new Title(g)), pick = (c: 'keys' | 'phones') => () => { save.settings.controls = c; persist(); mark(); if (c === 'phones') g.show(new Join(g, home, home)); else { g.input.phones.close(); g.input.forget(); } }, how = h('div', { cls: 'count' }, btn('Keyboard', pick('keys')), btn('Smartphones', pick('phones'))), mark = () => [...how.children].forEach((c, i) => c.setAttribute('aria-pressed', String((i === 1) === (save.settings.controls === 'phones')))); mark();
+    const go = (mode: Plan['mode']) => () => { g.plan.mode = mode; const next = () => g.show(new Setup(g)), I = g.input; g.players(g.plan.players); I.forget(); if (save.settings.controls === 'phones' ? I.without().length : I.missing().length) { save.settings.controls = 'phones'; persist(); g.show(new Join(g, next, home)); } else next(); }; // The keyboard alone has room for two.
     this.mount(h('div', { cls: 'screen title' }, h('div', { cls: 'side' }, h('div', { cls: 'logo', role: 'heading', 'aria-label': 'Polterprix' }, print('Polter'), print('prix')), h('p', { cls: 'tag' }, 'The furniture is possessed. The race is on.'), h('nav', { cls: 'menu' }, cnt, how, btn('Grand Prix', go('cup'), 'a cup of races'), btn('Quick race', go('race'), 'any track'), btn('Time trial', go('trial'), 'beat your ghost'), h('div', { cls: 'row' }, btn('How to play', () => g.show(new Help(g, () => g.show(new Title(g)))), '', 'slim'), btn('Settings', () => g.show(new Options(g, () => g.show(new Title(g)))), '', 'slim'), btn('Quit', () => g.quit(), '', 'slim'))))), '.menu > .btn');
   }
 }
 
-/** Connects the phones: scan the code, and the first phone is player 1. */
+/** "player 2" or "players 2, 3 and 4", for players counted from 0. */
+const names = (p: number[]) => { const n = p.map(i => String(i + 1)); return n.length === 1 ? `player ${n[0]}` : `players ${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`; };
+
+/** Connects the phones: scan the code, and the first phone is player 1. Whoever finds no place at the keyboard needs one, or a gamepad. */
 export class Join extends Nav {
-  private seen = -1; private had: number; private wait = 0; private next: () => void; private quit: () => void; private code = h('div', { cls: 'qr' }); private by = h('p', { cls: 'by' }); private who = h('div', { cls: 'who2' }); private go: HTMLElement;
-  constructor(g: Game, next: () => void, quit: () => void) {
-    super(g); this.next = next; this.quit = quit; this.had = g.input.phones.count(); void g.input.phones.open(); this.go = btn('', () => next(), '', 'go');
-    this.mount(h('div', { cls: 'screen sheet' }, h('div', { cls: 'card join' }, h('h1', null, 'Phones are the controllers'), h('div', { cls: 'pair2' }, this.code, h('div', null, h('p', null, g.plan.players === 1 ? 'Scan the code with the camera of your phone.' : 'Each player scans the code with the camera of their phone. The first phone is player 1.'), this.by, this.who)), h('div', { cls: 'row' }, this.go, btn('Back', () => this.back(), '', 'slim')))), '.btn'); this.update(0);
+  private seen = ''; private had: number; private wait = 0; private next: () => void; private quit: () => void; private text = h('p'); private code = h('div', { cls: 'qr' }); private by = h('p', { cls: 'by' }); private who = h('div', { cls: 'who2' }); private go: HTMLElement;
+  /** `grows`: another phone means another player. Not once the racers are chosen. */
+  grows: boolean; constructor(g: Game, next: () => void, quit: () => void, grows = true) {
+    super(g); this.grows = grows; this.next = next; this.quit = quit; this.had = g.plan.players - g.input.without().length; void g.input.phones.open(); this.go = btn('', () => { if (!g.input.missing().length) next(); }, '', 'go');
+    this.mount(h('div', { cls: 'screen sheet' }, h('div', { cls: 'card join' }, h('h1', null, 'Phones are the controllers'), h('div', { cls: 'pair2' }, this.code, h('div', null, this.text, this.by, this.who)), h('div', { cls: 'row' }, this.go, btn('Back', () => this.back(), '', 'slim')))), '.btn'); this.update(0);
   }
   update(dt: number) {
-    const P = this.g.input.phones, n = this.g.plan.players, on = P.count(); if (this.wait > 0 && (this.wait -= dt) <= 0) return this.next(); if (P.version === this.seen) return; this.seen = P.version;
+    const I = this.g.input, P = I.phones, n = this.g.plan.players; if (this.wait > 0 && (this.wait -= dt) <= 0) return this.next(); if (this.g.state !== 'paused') I.forget(); const left = I.without(), on = n - left.length, none = I.missing().length, now = [P.version, n, left, none].join(); if (now === this.seen) return; this.seen = now;
+    this.text.textContent = n === 1 ? 'Scan the code with the camera of your phone.' : 'Each player scans the code with the camera of their phone. The first phone is player 1.' + (n > 2 ? ' Gamepads work too: press a button.' : ''); this.who.classList.toggle('many', n > 2);
     if (P.code && !P.failed) { const link = `${P.address}#${P.code}`; if (this.code.dataset.for !== link) { this.code.dataset.for = link; this.code.innerHTML = renderSVG(link, { border: 2 }); } this.by.replaceChildren('Or open ', h('b', null, P.address.replace(/^https?:\/\//, '')), ' and enter ', h('b', { cls: 'code' }, P.code)); }
     else { this.code.dataset.for = ''; this.code.replaceChildren(h('p', null, P.failed ? 'No connection' : 'One moment …')); this.by.textContent = P.failed ? 'Phones need the internet to connect. Go back and try again, or use the keyboard.' : ''; }
-    this.who.replaceChildren(...Array.from({ length: n }, (_, p) => { const ok = this.g.input.hasPhone(p); return h('div', { cls: ok ? 'on' : '', style: { '--me': n > 1 ? PLAYER_COLORS[p] : 'var(--lime)' } }, h('b', null, `Player ${p + 1}`), h('span', null, ok ? 'connected' : 'waiting …')); }));
-    this.go.firstElementChild!.textContent = on >= n ? 'Go on' : on ? 'Go on, the other uses the keyboard' : 'Go on with the keyboard'; if (on > this.had && on >= n) { this.g.sound.play('ok'); this.wait = 1.2; } else if (on < n) this.wait = 0; this.had = on;
+    this.who.replaceChildren(...Array.from({ length: n }, (_, p) => { const phone = I.hasPhone(p), ok = phone || I.hasPad(p); return h('div', { cls: ok ? 'on' : '', style: { '--me': n > 1 ? PLAYER_COLORS[p] : 'var(--lime)' } }, h('b', null, `Player ${p + 1}`), h('span', null, phone ? 'connected' : ok ? 'gamepad' : 'waiting …')); }));
+    this.go.firstElementChild!.textContent = none ? `Waiting for ${none} more` : on >= n ? 'Go on' : on ? `Go on, ${names(left)} on the keyboard` : 'Go on with the keyboard'; this.go.toggleAttribute('data-off', !!none); if (on > this.had && on >= n) { this.g.sound.play('ok'); this.wait = 1.2; } else if (on < n) this.wait = 0; this.had = on;
   }
   back() { this.quit(); }
 }
 
 export class Setup implements Screen {
-  el: HTMLElement; row = [0, 0]; ready = [false, false]; private cols: { sel: HTMLElement[]; stats: HTMLElement; rdy: HTMLElement }[] = [];
+  el: HTMLElement; row: number[]; ready: boolean[]; private seen = ''; private cols: { sel: HTMLElement[]; stats: HTMLElement; rdy: HTMLElement; hint: HTMLElement }[] = [];
   g: Game; constructor(g: Game) { this.g = g;
-    const n = g.plan.players; g.stageOn(); this.el = h('div', { cls: 'screen setup' + (n === 1 ? ' one' : '') });
+    const n = g.plan.players; this.row = Array(n).fill(0); this.ready = Array(n).fill(false); g.stageOn(); this.el = h('div', { cls: `screen setup ${['one', 'two', 'three', 'four'][n - 1]}` });
+    for (let p = 1; p < n; p++) this.free(p, 1); // Alone or in an older save, two may have taken the same ghost.
     for (let p = 0; p < n; p++) {
       const mk = (i: number) => { const s = h('div', { cls: 'sel' }, h('button', { type: 'button', tabindex: -1, 'aria-label': 'Previous' }, '‹'), h('div', null, h('b'), h('small')), h('button', { type: 'button', tabindex: -1, 'aria-label': 'Next' }, '›')); s.children[0].addEventListener('click', () => { this.row[p] = i; this.turn(p, -1); }); s.children[2].addEventListener('click', () => { this.row[p] = i; this.turn(p, 1); }); return s; };
       const sel = [mk(0), mk(1)], stats = h('div', { cls: 'stats' }), rdy = h('button', { cls: 'btn ready', type: 'button', tabindex: -1 }); rdy.addEventListener('click', () => { this.row[p] = 2; this.act(p, 'ok'); });
-      this.cols.push({ sel, stats, rdy }); const k = save.settings.keys[p]; this.el.append(h('div', { cls: 'pick', style: { '--me': PLAYER_COLORS[p] } }, h('div', { cls: 'who' }, print(n === 1 ? 'Pick your ghost' : `Player ${p + 1}`)), h('div', { cls: 'picker' }, sel[0], sel[1], stats, rdy, h('div', { cls: 'row', style: { 'justify-content': 'center' } }, h('span', { cls: 'hint' }, g.input.hasPhone(p) ? 'Choose with your phone' : [kbd(k.gas), ' ', kbd(k.left), ' ', kbd(k.down), ' ', kbd(k.right), ' choose   ', kbd(p ? 'Enter' : k.cast), ' confirm'])))));
+      const hint = h('span', { cls: 'hint' }); this.cols.push({ sel, stats, rdy, hint }); this.el.append(h('div', { cls: 'pick', style: { '--me': PLAYER_COLORS[p] } }, h('div', { cls: 'who' }, print(n === 1 ? 'Pick your ghost' : `Player ${p + 1}`)), h('div', { cls: 'picker' }, sel[0], sel[1], stats, rdy, h('div', { cls: 'row', style: { 'justify-content': 'center' } }, hint))));
       this.draw(p);
-    }
+    } this.update();
   }
+  /** Says what each player chooses with. That changes when a phone comes or goes. */
+  update() {
+    const I = this.g.input, by = this.cols.map((_, p) => (I.hasPhone(p) ? 'phone' : I.device(p))), sets = by.map((_, p) => I.setOf(p)), now = [by, sets].join(); if (now === this.seen) return; this.seen = now;
+    this.cols.forEach((c, p) => { const s = sets[p], k = save.settings.keys[s]; c.hint.replaceChildren(...(by[p] === 'phone' ? ['Choose with your phone'] : by[p] === 'pad' ? ['Choose with your gamepad'] : !k ? ['Nothing to steer with'] : [h('span', null, kbd(k.gas), ' ', kbd(k.left), ' ', kbd(k.down), ' ', kbd(k.right), ' choose'), '   ', h('span', null, kbd(s ? 'Enter' : k.cast), ' confirm')])); });
+  }
+  /** Moves on to a ghost that no other player has. */
+  private free(p: number, d: number) { const o = save.pick.slice(0, this.g.plan.players).filter((_, i) => i !== p).map(q => q[0]); while (o.includes(save.pick[p][0])) save.pick[p][0] = (save.pick[p][0] + d + 8) % 8; }
   private draw(p: number) {
     const [gi, ri] = save.pick[p], G = GHOSTS[gi], R = RIDES[ri], c = this.cols[p]; const put = (e: HTMLElement, a: string, b: string) => { e.querySelector('b')!.textContent = a; e.querySelector('small')!.textContent = b; }; put(c.sel[0], G.name, G.tag); put(c.sel[1], R.name, R.tag);
     c.stats.replaceChildren(...([['Speed', R.speed], ['Pickup', R.accel], ['Grip', R.handling], ['Weight', R.weight]] as [string, number][]).flatMap(([t, v]) => [h('span', null, t), h('div', { cls: 'pips', style: { '--c': this.g.plan.players > 1 ? PLAYER_COLORS[p] : G.color }, role: 'img', 'aria-label': `${v} of 5` }, Array.from({ length: 5 }, (_, i) => h('i', { cls: i < v ? 'on' : '' })))]));
     c.rdy.textContent = this.ready[p] ? 'Ready!' : "Let's haunt"; c.rdy.classList.toggle('set', this.ready[p]); [...c.sel, c.rdy].forEach((e, i) => e.classList.toggle('focus', !this.ready[p] && this.row[p] === i)); this.g.stagePick(p, gi, ri);
   }
-  private turn(p: number, d: number) { if (this.ready[p]) return; const r = this.row[p]; if (r < 2) { save.pick[p][r] = (save.pick[p][r] + d + 8) % 8; const o = save.pick[1 - p]; if (r === 0 && this.g.plan.players === 2 && save.pick[p][0] === o[0]) save.pick[p][0] = (save.pick[p][0] + d + 8) % 8; this.g.sound.play('move'); if (r === 1) this.g.sound.hoof(RIDES[save.pick[p][1]].id, 0, 90); } this.draw(p); }
+  private turn(p: number, d: number) { if (this.ready[p]) return; const r = this.row[p]; if (r < 2) { save.pick[p][r] = (save.pick[p][r] + d + 8) % 8; if (r === 0) this.free(p, d); this.g.sound.play('move'); if (r === 1) this.g.sound.hoof(RIDES[save.pick[p][1]].id, 0, 90); } this.draw(p); }
   act(p: number, a: MenuAct) {
     const n = this.g.plan.players; if (a === 'back' || a === 'pause') { const q = this.ready.findIndex(Boolean); this.g.sound.play('back'); if (q >= 0) { this.ready[q] = false; return this.draw(q); } this.g.stageOff(); return this.g.home(); }
     p = n === 1 ? 0 : p < 0 ? 0 : p; // Ready, but changed your mind: any direction opens the choice again.
-    if (this.ready[p]) { if (a !== 'ok' && !this.ready.slice(0, n).every(Boolean)) { this.ready[p] = false; this.g.sound.play('back'); this.draw(p); } return; }
+    if (this.ready[p]) { if (a !== 'ok' && !this.ready.every(Boolean)) { this.ready[p] = false; this.g.sound.play('back'); this.draw(p); } return; }
     if (a === 'left' || a === 'right') return this.turn(p, a === 'left' ? -1 : 1);
     if (a === 'up' || a === 'down') { this.row[p] = (this.row[p] + (a === 'up' ? 2 : 1)) % 3; this.g.sound.play('move'); return this.draw(p); }
     if (this.row[p] < 2) { this.row[p]++; this.g.sound.play('move'); return this.draw(p); }
-    if (n === 2 && save.pick[0][0] === save.pick[1][0] && this.ready[1 - p]) save.pick[p][0] = (save.pick[p][0] + 1) % 8;
-    this.ready[p] = true; this.g.sound.play('ok'); this.draw(p); if (this.ready.slice(0, n).every(Boolean)) { persist(); setTimeout(() => { if (this.g.screen === this) { this.g.stageOff(); this.g.show(new Tracks(this.g)); } }, 420); }
+    this.ready[p] = true; this.g.sound.play('ok'); this.draw(p); if (this.ready.every(Boolean)) { persist(); setTimeout(() => { if (this.g.screen === this) { this.g.stageOff(); this.g.show(new Tracks(this.g)); } }, 420); }
   }
 }
 
@@ -121,9 +135,9 @@ export class Tracks extends Nav {
 
 export class Pause extends Nav {
   private note = h('p', { cls: 'gone' }); private seen = -1;
-  constructor(g: Game) { super(g); const again = () => g.show(new Pause(g)); this.mount(h('div', { cls: 'screen sheet' }, h('div', { cls: 'card' }, h('h1', null, 'Paused'), this.note, h('div', { cls: 'menu', style: { 'margin-top': 'calc(var(--u) * 2)' } }, btn('Keep racing', () => g.resume()), btn('Start over', () => g.restart()), save.settings.controls === 'phones' ? btn('Connect phones', () => g.show(new Join(g, again, again))) : null, btn('How to play', () => g.show(new Help(g, () => g.show(new Pause(g))))), btn('Settings', () => g.show(new Options(g, () => g.show(new Pause(g))))), btn('Leave race', () => g.home()))))); this.update(); }
+  constructor(g: Game) { super(g); const again = () => g.show(new Pause(g)); this.mount(h('div', { cls: 'screen sheet' }, h('div', { cls: 'card' }, h('h1', null, 'Paused'), this.note, h('div', { cls: 'menu', style: { 'margin-top': 'calc(var(--u) * 2)' } }, btn('Keep racing', () => g.resume()), btn('Start over', () => g.restart()), save.settings.controls === 'phones' ? btn('Connect phones', () => g.show(new Join(g, again, again, false))) : null, btn('How to play', () => g.show(new Help(g, () => g.show(new Pause(g))))), btn('Settings', () => g.show(new Options(g, () => g.show(new Pause(g))))), btn('Leave race', () => g.home()))))); this.update(); }
   /** Says whose phone is missing, as long as it is missing. */
-  update() { const I = this.g.input; if (I.phones.version === this.seen) return; this.seen = I.phones.version; const n = this.g.plan.players, lost = save.settings.controls === 'phones' ? Array.from({ length: n }, (_, p) => p).filter(p => I.by[p] === 'phone' && !I.hasPhone(p)) : []; this.note.textContent = lost.length ? `${n === 1 ? 'The phone' : lost.length === 2 ? 'Both phones are' : `The phone of player ${lost[0] + 1}`}${lost.length === 2 ? '' : ' is'} not connected. Unlock it and open its page again.` : ''; }
+  update() { const I = this.g.input; if (I.phones.version === this.seen) return; this.seen = I.phones.version; const n = this.g.plan.players, lost = save.settings.controls === 'phones' ? Array.from({ length: n }, (_, p) => p).filter(p => I.by[p] === 'phone' && !I.hasPhone(p)) : []; this.note.textContent = lost.length ? n === 1 ? 'The phone is not connected. Unlock it and open its page again.' : `The phone${lost.length > 1 ? 's' : ''} of ${names(lost)} ${lost.length > 1 ? 'are' : 'is'} not connected. Unlock and open the page again.` : ''; }
   back() { this.g.resume(); }
 }
 
@@ -152,7 +166,7 @@ export class Help extends Nav {
     super(g); this.done = done; const S = save.settings, both = S.auto[0] && S.auto[1], cell = (p: number, ...a: Act[]) => { const k = a.flatMap(x => keysFor(p, x)); return h('td', null, k.length ? k.map(c => [kbd(c), ' ']).flat() : 'by itself'); }, key = (a: Act) => kbd(keysFor(0, a)[0]), key2 = (a: Act) => kbd(keysFor(1, a)[0]);
     const line = (t: string, pad: string, phone: string, ...a: Act[]) => h('tr', null, h('td', null, t), cell(0, ...a), cell(1, ...a), h('td', null, pad), h('td', null, phone));
     this.mount(h('div', { cls: 'screen sheet' }, h('div', { cls: 'card' }, h('h1', null, 'How to play'), h('div', { cls: 'how' }, h('table', { cls: 'keys' }, h('tr', null, h('th', null, 'Keys'), h('th', null, 'Player 1'), h('th', null, 'Player 2'), h('th', null, 'Gamepad'), h('th', null, 'Phone')), line('Steer', 'Stick', 'Slide', 'left', 'right'), line('Cast a spell', 'B, X or Y', 'Double tap', 'cast'), both ? null : line('Gallop', 'A or right trigger', 'by itself', 'gas')),
-      h('div', null, h('p', null, both ? 'You gallop on your own, and one hand is enough. ' : '', 'Steer hard through a bend and you start to drift: the longer the drift, the bigger the boost when you straighten out. Ramps give a boost too. Cast when the countdown says 1 for a flying start.'), h('p', { style: { 'margin-top': '.8em' } }, 'Drive through a surprise box to get a spell, and cast it with ', key('cast'), ' or ', key2('cast'), '. You hold one spell at a time. In front the boxes help you defend, further back they help you catch up. After every lap a wild hex changes the rules for everybody.')),
+      h('div', null, h('p', null, both ? 'You gallop on your own, and one hand is enough. ' : '', 'Steer hard through a bend and you start to drift: the longer the drift, the bigger the boost when you straighten out. Ramps give a boost too. Cast when the countdown says 1 for a flying start.'), h('p', { style: { 'margin-top': '.8em' } }, 'Drive through a surprise box to get a spell, and cast it with ', key('cast'), ' or ', key2('cast'), '. You hold one spell at a time. In front the boxes help you defend, further back they help you catch up. After every lap a wild hex changes the rules for everybody.'), h('p', { style: { 'margin-top': '.8em' } }, 'Up to four can race. Two of them fit at the keyboard, everyone else takes a phone or a gamepad.')),
       h('div', { cls: 'spells' }, SPELL_IDS.map(s => h('div', null, h('span', { html: spellSvg(s) }), h('span', null, h('b', null, SPELLS[s].name), h('br'), SPELLS[s].text))))), btn('Got it', () => done(), '', 'go slim'))), '.btn'); save.seen = true; persist();
   }
   back() { this.done(); }
@@ -164,8 +178,8 @@ export class Options extends Nav {
     const vol = (n: string, k: 'master' | 'music' | 'sfx') => add(n, () => h('div', { cls: 'meter', role: 'img', 'aria-label': Math.round(S[k] * 100) + '%' }, h('i', { style: { width: S[k] * 100 + '%' } })), d => { S[k] = S[k] >= 0.999 && d > 0 ? S[k] : Math.min(1, Math.max(0, Math.round((S[k] + d * 0.1) * 10) / 10)); }), cyc = <T,>(l: readonly T[], c: T, d: number) => l[(l.indexOf(c) + d + l.length) % l.length];
     /** Builds the page again with the same row chosen. */
     const again = (o: HTMLElement) => { if (g.screen !== this) return; const n = new Options(g, done), i = [...this.el.querySelectorAll('[data-f]')].indexOf(o); g.show(n); n.focus(n.el.querySelectorAll<HTMLElement>('[data-f]')[i], true); };
-    vol('Volume', 'master'); vol('Music', 'music'); vol('Effects', 'sfx'); add('Split screen', () => (S.split === 'side' ? 'side by side' : 'top and bottom'), () => (S.split = S.split === 'side' ? 'stack' : 'side')); add('Picture quality', () => S.quality, d => (S.quality = cyc(['auto', 'low', 'medium', 'high'] as const, S.quality, d))); add('Camera motion', () => (S.motion === 'full' ? 'wild' : 'calm'), () => (S.motion = S.motion === 'full' ? 'calm' : 'full')); const full: HTMLElement = add('Full screen', () => (g.isFull() ? 'on' : 'off'), () => { const o = full as any; addEventListener('fullscreenchange', () => o._dr(), { once: true }); for (const t of [300, 1000]) setTimeout(() => o._dr(), t); void g.fullscreen(); }); add('Show frame rate', () => (S.fps ? 'on' : 'off'), () => (S.fps = !S.fps));
-    for (const p of [0, 1]) { const o = add(`Player ${p + 1} controls`, () => (S.auto[p] ? 'one hand, gallops alone' : 'classic, hold to gallop'), () => { S.auto[p] = !S.auto[p]; queueMicrotask(() => again(o)); }); add(`Player ${p + 1} steering help`, () => (S.assist[p] ? 'on' : 'off'), () => (S.assist[p] = !S.assist[p])); } const names = (p: number): Record<Act, string> => ({ gas: S.auto[p] ? 'up, only in menus' : 'gallop', down: 'down: cast', left: 'left', right: 'right', cast: 'cast, extra key' });
+    vol('Volume', 'master'); vol('Music', 'music'); vol('Effects', 'sfx'); add('Two views', () => (S.split === 'side' ? 'side by side' : 'top and bottom'), () => (S.split = S.split === 'side' ? 'stack' : 'side')); add('Picture quality', () => S.quality, d => (S.quality = cyc(['auto', 'low', 'medium', 'high'] as const, S.quality, d))); add('Camera motion', () => (S.motion === 'full' ? 'wild' : 'calm'), () => (S.motion = S.motion === 'full' ? 'calm' : 'full')); const full: HTMLElement = add('Full screen', () => (g.isFull() ? 'on' : 'off'), () => { const o = full as any; addEventListener('fullscreenchange', () => o._dr(), { once: true }); for (const t of [300, 1000]) setTimeout(() => o._dr(), t); void g.fullscreen(); }); add('Show frame rate', () => (S.fps ? 'on' : 'off'), () => (S.fps = !S.fps));
+    for (let p = 0; p < Math.max(2, g.plan.players); p++) { const o = add(`Player ${p + 1} controls`, () => (S.auto[p] ? 'one hand, gallops alone' : 'classic, hold to gallop'), () => { S.auto[p] = !S.auto[p]; queueMicrotask(() => again(o)); }); add(`Player ${p + 1} steering help`, () => (S.assist[p] ? 'on' : 'off'), () => (S.assist[p] = !S.assist[p])); } const names = (p: number): Record<Act, string> => ({ gas: S.auto[p] ? 'up, only in menus' : 'gallop', down: 'down: cast', left: 'left', right: 'right', cast: 'cast, extra key' });
     const keyRows = ACTS.flatMap(a => [0, 1].map(p => { const s = h('span', null, kbd(S.keys[p][a])), o = h('div', { cls: 'opt', 'data-f': 1 }, `P${p + 1} ${names(p)[a]}`, s); (o as any)._go = () => { s.textContent = 'press a key'; g.input.capture = c => { if (c !== 'Escape') { for (const q of [0, 1]) for (const b of ACTS) if (S.keys[q][b] === c) S.keys[q][b] = S.keys[p][a]; S.keys[p][a] = c; persist(); } again(o); }; }; return o; }));
     this.mount(h('div', { cls: 'screen sheet' }, h('div', { cls: 'card' }, h('h1', null, 'Settings'), h('div', { cls: 'set' }, rows, h('h2', { cls: 'full' }, 'Keys'), keyRows, h('h2', { cls: 'full' }, 'Haunting achievements'), FEATS.map(f => h('div', { cls: 'opt', style: save.feats.includes(f.id) ? null : { opacity: '.55' } }, f.name, h('span', null, save.feats.includes(f.id) ? '★ ' + f.text : f.text)))), h('div', { cls: 'row' }, btn('Done', () => done(), '', 'go slim'), btn('Reset keys', () => { S.keys = structuredClone(DEFAULT_KEYS); persist(); g.show(new Options(g, done)); }, '', 'slim')))));
   }

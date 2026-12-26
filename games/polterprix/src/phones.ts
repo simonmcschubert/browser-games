@@ -4,7 +4,7 @@ import { ACTS, type FromPhone, type PadAct, Slot, Slots, type ToPhone, type View
 const KEY = 'polterprix.room';
 /** The game's side: keeps the room open, knows the phones and tells them what to show. */
 export class Phones extends Slots {
-  code = ''; failed = false; /** Counts every change that a screen may want to show. */ version = 0; onMenu: (slot: number, a: PadAct) => void = () => {}; onGone: (slot: number) => void = () => {}; onBack: (slot: number) => void = () => {}; /** `pressed`: the buttons that went down just now. */ onInput: (slot: number, pressed: number) => void = () => {};
+  code = ''; /** How many play: a new phone replaces a lost one of theirs before it becomes a spare one. */ players = 2; failed = false; /** Counts every change that a screen may want to show. */ version = 0; onMenu: (slot: number, a: PadAct) => void = () => {}; /** A phone reports for the first time since this page opened. */ onJoin: (slot: number) => void = () => {}; onGone: (slot: number) => void = () => {}; onBack: (slot: number) => void = () => {}; /** `pressed`: the buttons that went down just now. */ onInput: (slot: number, pressed: number) => void = () => {};
   private link: Link | null = null; private lines = new Map<string, { pc: RTCPeerConnection; dc: RTCDataChannel | null }>(); private lock: any = null; private opening = false;
   constructor() { super(); document.addEventListener('visibilitychange', () => { if (!document.hidden) void this.awake(); }); }
   /** Opens the room, or returns to the one from before a reload so the phones needn't scan again. */
@@ -24,16 +24,18 @@ export class Phones extends Slots {
   private from(id: string, m: FromPhone) {
     if (typeof id !== 'string' || !m) return; if (m.k === 'rtc') return void this.answer(id, m.sdp); const now = performance.now();
     if (m.k === 'bye') { const i = this.slots.findIndex(s => s?.id === id); if (i >= 0 && this.slots[i]!.on) { this.lose(this.slots[i]!); this.version++; this.onGone(i); } return; }
-    const fresh = !this.slots.some(s => s?.id === id), i = this.place(id, now); if (i < 0) return this.to(id, { k: 'view', view: { v: 0, s: 'full', p: 0, two: true, c: '#ff4d2e', name: '', spell: '', trial: false } });
-    const s = this.slots[i]!; if (fresh) { this.version++; this.remember(); void this.awake(); }
+    const fresh = !this.slots.some(s => s?.id === id), at = this.place(id, now, this.players); if (at < 0) return this.to(id, { k: 'view', view: { v: 0, s: 'full', p: 0, many: true, c: '#ff4d2e', name: '', spell: '', trial: false } });
+    const s = this.slots[at]!; if (fresh) { this.version++; this.remember(); void this.awake(); } if (!s.n) this.onJoin(at); const i = this.slots.indexOf(s); // Joining may have moved it.
     if (m.k === 'i') { const old = s.b; if (this.input(s, m, now)) { this.version++; this.onBack(i); } if (s.b & ~old || Math.abs(s.x) > 0.3) this.onInput(i, s.b & ~old); this.quick(id, { k: 'echo', n: m.n }); } else if (m.k === 'm' && ACTS.includes(m.a)) { this.onInput(i, 0); this.onMenu(i, m.a); }
   }
   private to(id: string, m: ToPhone) { this.link?.send({ t: 'b', id, m }); }
   /** The direct line may lose a message, so only what is worthless a moment later goes there. */
   private quick(id: string, m: ToPhone) { const dc = this.lines.get(id)?.dc; if (dc?.readyState !== 'open') return false; try { dc.send(JSON.stringify(m)); return true; } catch { return false; } }
-  /** Who is player 1 and who is player 2 survives a reload. */
+  /** Moves phones to the places of the first n players, where some are free. */
+  seat(n: number) { this.players = n; if (this.pack(n)) { this.version++; this.remember(); } }
+  /** Who is which player survives a reload. */
   private remember() { try { sessionStorage.setItem(KEY + '.ids', JSON.stringify(this.slots.map(s => s?.id ?? null))); } catch { /* works without */ } }
-  private recall() { if (this.slots.some(Boolean)) return; try { (JSON.parse(sessionStorage.getItem(KEY + '.ids') ?? '[]') as unknown[]).slice(0, 2).forEach((id, i) => { if (typeof id === 'string') { const s = (this.slots[i] = new Slot(id, 0)); s.on = false; } }); } catch { /* works without */ } }
+  private recall() { if (this.slots.some(Boolean)) return; try { (JSON.parse(sessionStorage.getItem(KEY + '.ids') ?? '[]') as unknown[]).slice(0, this.slots.length).forEach((id, i) => { if (typeof id === 'string') { const s = (this.slots[i] = new Slot(id, 0)); s.on = false; } }); } catch { /* works without */ } }
   /** Back to the keyboard. The room stays, so the same phones can return. */
   close() { this.link?.close(); this.link = null; for (const l of this.lines.values()) l.pc.close(); this.lines.clear(); for (const s of this.slots) if (s) this.lose(s); this.version++; }
   private async answer(id: string, sdp: string) {
