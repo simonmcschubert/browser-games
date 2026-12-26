@@ -60,7 +60,7 @@ export class Controls {
   /** Flying start: casting in the last second before the start counts as gas from then on. A double tap on a phone cannot be held. */
   private launch(i: number, on: boolean) { const was = this.castWas[i]; this.castWas[i] = on; if (this.countdown === null) { this.castAt[i] = null; return false; } if (on && !was) this.castAt[i] = this.countdown; return (this.castAt[i] ?? -9) > -1.1; }
   /** The player who holds this phone, or -1 when it is one too many. */
-  whose(slot: number) { return this.players === 1 ? 0 : slot < this.players ? slot : -1; }
+  whose(slot: number) { return slot < this.players ? slot : -1; }
   hasPhone(p: number) { return this.phones.slots.some((s, i) => s?.on && this.whose(i) === p); }
   read(): Input[] {
     const out = Array.from({ length: MAX_PLAYERS }, noInput), K = save.settings.keys, at = this.sets(), dn = (c: string) => this.held.has(c) || this.tapped.has(c);

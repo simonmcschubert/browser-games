@@ -36,7 +36,7 @@ export class Game {
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.lost = true; if (this.state === 'race') this.pause(); }); canvas.addEventListener('webglcontextrestored', () => { this.lost = false; });
     addEventListener('resize', () => this.resize()); addEventListener('gamepaddisconnected', () => { if (this.state === 'race' && !this.bot) this.pause(); else if (this.state === 'intro') this.wait = true; }); const away = () => { if (this.bot) return; if (this.state === 'race') this.pause(); else if (this.state === 'intro') this.wait = true; }; addEventListener('blur', away); addEventListener('focus', () => (this.wait = false)); document.addEventListener('visibilitychange', () => sound.suspend(document.hidden));
     const ph = this.input.phones; ph.onMenu = (i, a) => { const p = this.input.whose(i); if (p < 0 && (this.screen instanceof Setup || !this.screen)) return; sound.start(); this.menu(a === 'pause' ? -1 : p, a); }; // A spare phone walks through menus, but picks nobody's ghost and stops no race.
-    ph.onJoin = i => { if (this.screen instanceof Title || this.screen instanceof Join && this.state === 'menu') this.players(Math.max(this.plan.players, i + 1)); }; // Whoever joins wants to play.
+    ph.onJoin = i => { if (this.screen instanceof Title || this.screen instanceof Join && this.screen.grows) this.players(Math.max(this.plan.players, i + 1)); }; // Whoever joins wants to play.
     ph.onInput = (i, b) => { const p = this.input.whose(i); if (p < 0) return; this.input.by[p] = 'phone'; if (b & CAST && this.state === 'intro') this.menu(p, 'ok'); };
     // A phone that rings, locks or loses its connection must not cost its player the race.
     ph.onGone = i => { const p = this.input.whose(i); if (this.input.by[p] !== 'phone' || this.input.hasPhone(p)) return; away(); }; ph.onBack = () => { if (document.hasFocus()) this.wait = false; };
@@ -76,6 +76,8 @@ export class Game {
   nextCup() { const c = this.cup!; c.i++; c.showTotal = false; this.begin(c.tracks[c.i], c.entries); }
   restart() { this.begin(this.trackId, this.cup ? this.cup.entries : this.race!.cfg.entries); }
   private begin(id: string, e: Entry[]) {
+    // A phone or gamepad may have gone since everyone chose.
+    this.input.forget(); if (!this.bot && this.input.missing().length) return this.show(new Join(this, () => this.begin(id, e), () => this.home(), false));
     this.show(null); this.cut(() => {
       this.leave(); this.stageOff(); const mode: Mode = this.plan.mode === 'trial' ? 'trial' : 'race'; this.build(id, mode, e, this.plan.players); this.note = ''; const T = TRACKS.find(t => t.id === id)!; if (mode === 'trial' && this.plan.players === 1) this.ghost(id);
       this.intro = h('div', { cls: 'intro' }, print(T.name), h('p', null, this.cup ? `${CUPS.find(c => c.id === this.cup!.id)!.name}, race ${this.cup.i + 1} of ${this.cup.tracks.length}` : T.tag)); this.ui.append(this.intro); this.state = 'intro'; this.t = 0; sound.music(id); this.renderer.compile(this.view!.world.scene, this.view!.cams[0].cam);
