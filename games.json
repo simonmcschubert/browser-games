@@ -18,14 +18,6 @@
     "players": "1–4 players"
   },
   {
-    "id": "lanternfall",
-    "folder": "unterm-schnee",
-    "was": "unterm-schnee",
-    "title": "Lanternfall",
-    "pitch": "Explore a strange winter night together.",
-    "players": "1–8 players"
-  },
-  {
     "id": "sproutbreak",
     "was": "silent-bite",
     "title": "Sproutbreak",
