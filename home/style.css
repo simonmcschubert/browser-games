@@ -25,7 +25,6 @@ nav button{padding:10px 6px;border:0;background:none;cursor:pointer}
 nav button::before{content:"";display:block;width:10px;height:10px;border-radius:9px;background:#fff6;transition:width .3s,background-color .3s}
 nav button[aria-current]::before{width:32px;background:#fff}
 #polterprix{--at:58%;--tint:#f0629b;--shade:#2b0f63;--logo:30%}
-#lanternfall{--at:92%;--tint:#0a1a33;--shade:#0a1734;--logo:42%}
 #sproutbreak{--at:50%;--tint:#130a11;--shade:#3a1530;--logo:24%}
 #hullabaloo{--at:34%;--tint:#7a4a94;--shade:#2f2050;--logo:40%}
 #higgledy{--at:50%;--tint:#f7c8a0;--shade:#3b2350;--logo:44%}
