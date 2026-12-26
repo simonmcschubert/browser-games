@@ -1,11 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { keySets } from '../src/input.ts';
 import { CAST, Finger, SILENT, Slots } from '../src/pads.ts';
 import { parse } from '../src/store.ts';
 
 test('phones take the places in order and keep them', () => {
-  const s = new Slots(); assert.equal(s.place('a', 0), 0); assert.equal(s.place('b', 0), 1); assert.equal(s.place('a', 0), 0); assert.equal(s.place('c', 0), -1);
-  s.lose(s.slots[0]!); assert.equal(s.place('a', 0), 0, 'a phone that comes back gets its own place'); assert.equal(s.place('c', 0), 0, 'a new phone takes the place of one that is gone');
+  const s = new Slots(); assert.equal(s.place('a', 0), 0); assert.equal(s.place('b', 0), 1); assert.equal(s.place('a', 0), 0); for (const [i, id] of ['c', 'd'].entries()) assert.equal(s.place(id, 0), i + 2); assert.equal(s.place('e', 0), -1);
+  s.lose(s.slots[0]!); assert.equal(s.place('a', 0), 0, 'a phone that comes back gets its own place'); assert.equal(s.place('c', 0), 2); s.lose(s.slots[0]!); assert.equal(s.place('e', 0), 0, 'a new phone takes the place of one that is gone');
+});
+test('a new phone replaces the lost one of a player before it becomes a spare one', () => { const s = new Slots(); s.place('a', 0, 2); s.place('b', 0, 2); s.lose(s.slots[1]!); assert.equal(s.place('c', 0, 2), 1); assert.equal(s.place('d', 0, 2), 2); });
+test('with fewer players, phones move up to free places and nobody who plays moves', () => {
+  const s = new Slots(), ids = () => s.slots.map(q => (q?.on ? q.id : '-')).join(''); for (const id of 'abcd') s.place(id, 0); assert.equal(s.pack(4), false); assert.equal(s.pack(2), false); s.lose(s.slots[1]!); assert.equal(s.pack(3), true); assert.equal(ids(), 'adc-'); assert.equal(s.pack(3), false); assert.equal(s.place('b', 0), 3, 'the lost phone still knows its place');
+});
+test('the keyboard goes to whoever has neither phone nor gamepad', () => {
+  const at = (n: number, ...has: number[]) => keySets(n, p => has.includes(p)).join(); assert.equal(at(1), '0,0'); assert.equal(at(2), '0,1'); assert.equal(at(2, 0), '0,1'); assert.equal(at(2, 0, 1), '0,1');
+  assert.equal(at(3, 2), '0,1'); assert.equal(at(3, 0), '2,1'); assert.equal(at(3, 1), '0,2'); assert.equal(at(4, 0, 1), '2,3'); assert.equal(at(4, 0, 3), '2,1'); assert.equal(at(4, 0, 1, 2), '3,1'); assert.equal(at(4, 0, 1, 2, 3), '0,1');
 });
 test('a press shorter than one picture still counts, and late messages do not', () => {
   const s = new Slots(); s.place('a', 0); const p = s.slots[0]!; s.input(p, { n: 5, x: 0.5, b: CAST, v: 1 }, 10); s.input(p, { n: 6, x: 0, b: 0, v: 1 }, 12); assert.equal(p.taps, CAST); assert.equal(p.b, 0);

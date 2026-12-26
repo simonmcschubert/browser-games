@@ -2,7 +2,7 @@
 
 One website for all browser games: https://games.simonmcschubert.workers.dev
 
-- [Polterprix](games/polterprix/README.md): split-screen racing with possessed furniture
+- [Polterprix](games/polterprix/README.md): split-screen racing with possessed furniture, for one to four players
 - [Hullabaloo](games/hullabaloo/README.md): flying a sleeping head through its own dream, one screen and up to four phones
 - [Higgledy](games/higgledy/README.md): stacking odd animals into wobbly towers, one screen and up to four phones
 - [Lanternfall](games/unterm-schnee/README.md): exploring together, one TV and up to eight phones

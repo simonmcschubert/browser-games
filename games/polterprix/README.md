@@ -1,13 +1,17 @@
 # Polterprix
 
-Two-player split-screen racing with possessed, galloping furniture. Pick a ghost, pick a bathtub, and race through eight impossible rooms.
+Split-screen racing for one to four players with possessed, galloping furniture. Pick a ghost, pick a bathtub, and race through eight impossible rooms.
 
-With two players, player 1 is lime green and player 2 is blue. The frame around their view, their ghost, the ring under their furniture and the frame on their phone all have this colour, and no rival looks alike ([data.ts](src/sim/data.ts), `dress`).
+With several players, player 1 is lime green, player 2 blue, player 3 pink and player 4 orange. The frame around their view, their ghost, the ring under their furniture and the frame on their phone all have this colour, and no rival looks alike ([data.ts](src/sim/data.ts), `dress`).
+
+Two views lie side by side or on top of each other (**Settings**). Three and four are two by two, and with three the free quarter shows the map.
 
 One hand per player is enough. Two ways to steer, chosen on the title page:
 
-- **Keyboard**: both players share it. Gamepads work too.
+- **Keyboard**: room for two players. Gamepads work too.
 - **Smartphones**: each player scans the code on the screen with their phone. The whole screen steers: slide one finger left or right, and tap twice to cast. The phone also moves through the menus. If a phone locks or loses its connection, the race pauses until it is back.
+
+Both can be mixed. Phones take the first players, gamepads the last ones, and the keyboard goes to whoever is left (`keySets` in [input.ts](src/input.ts)). A race with three or four players starts only when everyone has something to steer with; otherwise the game shows the code to scan. A phone that joins on the title page raises the number of players, and one too many is a spare: it can use the menus, but does not race.
 
 | | Player 1 | Player 2 |
 | --- | --- | --- |
@@ -18,7 +22,7 @@ Steering hard through a bend starts a drift by itself, and straightening out giv
 
 Driving through a surprise box gives one of five spells, ready to cast. A player holds one at a time and drives through further boxes without taking them. What is inside fits the place in the race: mostly Spilled Tea in front, more often Comet, Moth Squad and Overgrown further back ([data.ts](src/sim/data.ts), `luck`).
 
-The furniture gallops on its own and has no brake. **Settings** has classic controls with a gas key for each player, all keys, and the picture quality.
+The furniture gallops on its own and has no brake. **Settings** has classic controls with a gas key and the steering help for each player, all keys, and the picture quality.
 
 ## Code
 

@@ -51,11 +51,11 @@ export class Sound {
       default: this.tone(74, 0.1, { v: v * 2.6, to: 48, ...p }); this.noise(0.06, { f: 260, v: v * 1.3, ...p });
     }
   }
-  /** Rushing air and a ghostly hum per player, rising with speed. */
-  engine(i: number, on: boolean, speed: number, pan: number, boost: boolean) {
+  /** Rushing air and a ghostly hum per player, rising with speed. `vol`: less when many race. */
+  engine(i: number, on: boolean, speed: number, pan: number, boost: boolean, vol = 1) {
     if (!this.ctx) return; const c = this.ctx;
     if (!this.wind[i]) { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(), o = c.createOscillator(), og = c.createGain(); n.buffer = this.noiseB; n.loop = true; f.type = 'bandpass'; f.Q.value = 0.9; g.gain.value = 0; og.gain.value = 0; o.type = 'triangle'; n.connect(f).connect(g).connect(p); o.connect(og).connect(p); p.connect(this.sfx); n.start(); o.start(); this.wind[i] = { n, f, g, p, o, og }; }
-    const w = this.wind[i], t = c.currentTime, k = clamp(speed / 38, 0, 1.4); w.f.frequency.setTargetAtTime(280 + k * k * 1300 + (boost ? 900 : 0), t, 0.08); w.g.gain.setTargetAtTime(on ? k * k * 0.055 + (boost ? 0.06 : 0) : 0, t, 0.08); w.o.frequency.setTargetAtTime(58 + k * 74 + (boost ? 36 : 0), t, 0.1); w.og.gain.setTargetAtTime(on ? 0.028 + k * 0.022 : 0, t, 0.1); w.p.pan.setTargetAtTime(pan, t, 0.1);
+    const w = this.wind[i], t = c.currentTime, k = clamp(speed / 38, 0, 1.4); w.f.frequency.setTargetAtTime(280 + k * k * 1300 + (boost ? 900 : 0), t, 0.08); w.g.gain.setTargetAtTime(on ? (k * k * 0.055 + (boost ? 0.06 : 0)) * vol : 0, t, 0.08); w.o.frequency.setTargetAtTime(58 + k * 74 + (boost ? 36 : 0), t, 0.1); w.og.gain.setTargetAtTime(on ? (0.028 + k * 0.022) * vol : 0, t, 0.1); w.p.pan.setTargetAtTime(pan, t, 0.1);
   }
   play(n: string, pan = 0, x = 0) {
     if (!this.ctx) return; const t0 = this.ctx.currentTime, p = { pan }, T = (d: number) => ({ t: t0 + d, pan });

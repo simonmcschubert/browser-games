@@ -1,9 +1,9 @@
-import type { SpellId } from './sim/data.ts';
+import { MAX_PLAYERS, type SpellId } from './sim/data.ts';
 /** What a phone shows and sends, and which phone belongs to which player. No browser features here, so tests can run it. */
 export const ACTS = ['left', 'right', 'up', 'down', 'ok', 'back', 'pause'] as const;
 export type PadAct = (typeof ACTS)[number];
-/** What the phone shows. `v` counts changes: a phone that reports an old number gets the view again. */
-export interface View { v: number; s: 'menu' | 'race' | 'full'; p: number; two: boolean; c: string; name: string; spell: SpellId | ''; trial: boolean }
+/** What the phone shows. `watch`: a race runs that this phone has no part in, because more phones are here than players. Its `p` is -1. `many`: several players race. `v` counts changes: a phone that reports an old number gets the view again. */
+export interface View { v: number; s: 'menu' | 'race' | 'watch' | 'full'; p: number; many: boolean; c: string; name: string; spell: SpellId | ''; trial: boolean }
 export type FromPhone = { k: 'i'; n: number; x: number; b: number; v: number } | { k: 'm'; a: PadAct } | { k: 'bye' } | { k: 'rtc'; sdp: string };
 export type ToPhone = { k: 'view'; view: View } | { k: 'buzz'; ms: number } | { k: 'rtc'; sdp: string } | { k: 'echo'; n: number };
 export const CAST = 2;
@@ -16,11 +16,15 @@ export class Slot {
   release() { this.x = this.b = this.taps = 0; }
 }
 export class Slots {
-  slots: (Slot | null)[] = [null, null];
-  /** Finds the phone's place. Known phones return to theirs, new ones take a free place or that of a phone that is gone. -1: full. */
-  place(id: string, now: number): number {
+  slots: (Slot | null)[] = Array(MAX_PLAYERS).fill(null);
+  /** Finds the phone's place. Known phones return to theirs, new ones take a free place or that of a phone that is gone, first among the n players. -1: full. */
+  place(id: string, now: number, n = this.slots.length): number {
     let i = this.slots.findIndex(s => s?.id === id); if (i >= 0) return i;
-    i = this.slots.findIndex(s => !s); if (i < 0) i = this.slots.findIndex(s => !s!.on); if (i >= 0) this.slots[i] = new Slot(id, now); return i;
+    for (const [from, to] of [[0, n], [n, this.slots.length]]) { const at = (f: (s: Slot | null) => boolean) => this.slots.findIndex((s, k) => k >= from && k < to && f(s)); if (i < 0) i = at(s => !s); if (i < 0) i = at(s => !s!.on); } if (i >= 0) this.slots[i] = new Slot(id, now); return i;
+  }
+  /** Phones beyond the first n places move to places there that nobody uses. Returns true when one moved. */
+  pack(n: number) {
+    let moved = false; for (let i = n; i < this.slots.length; i++) { if (!this.slots[i]?.on) continue; const j = this.slots.findIndex((s, k) => k < n && !s?.on); if (j < 0) break; [this.slots[i], this.slots[j]] = [this.slots[j], this.slots[i]]; moved = true; } return moved;
   }
   /** Takes a message with the thumb and buttons. Returns true when the phone was gone before. */
   input(s: Slot, m: { n: number; x: number; b: number; v: number }, now: number): boolean {

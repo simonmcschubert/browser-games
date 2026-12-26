@@ -60,6 +60,7 @@ await Promise.all([
     await page.waitForSelector('.menu .btn'); await page.getByRole('button', { name: /Quick race/ }).click(); await page.waitForSelector('.setup'); ok(true, 'the setup opens');
     for (const k of ['Space', 'Space', 'Space', 'Slash', 'Slash', 'Slash']) await page.keyboard.press(k); await page.waitForSelector('.tracks'); ok(true, 'both players join on one keyboard');
     await page.keyboard.press('Space'); await page.waitForTimeout(2500); ok(!await page.locator('.tracks').count(), 'a race starts');
+    await page.reload(); await page.getByRole('button', { name: '4 players' }).click(); await page.getByRole('button', { name: /Quick race/ }).click(); await page.waitForSelector('.join .who2 div:nth-child(4)'); ok(/Waiting for 2 more/.test(await page.locator('.join .btn').first().innerText()), 'four players are asked for two more phones or gamepads');
     await page.reload(); await page.getByRole('button', { name: 'Quit' }).click(); await quit(page, ok); await escape(page, ok, 'polterprix/', '.menu .btn');
   }),
   open('polterprix-phone', 'polterprix/', async (page, ok) => {

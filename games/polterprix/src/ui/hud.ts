@@ -1,24 +1,30 @@
 import { colorOf, GHOSTS, HEXES, type SpellId, SPELLS } from '../sim/data.ts';
 import { type Ev, type Race, type Racer } from '../sim/race.ts';
 import { h, kbd, ord, time } from './dom.ts';
-import { keysFor, type Device } from '../input.ts';
+import { keysFor, type Controls } from '../input.ts';
+import { save } from '../store.ts';
 import { spellSvg } from './spells.ts';
 
+/** What a player steers with. */
+type Hands = Pick<Controls, 'device' | 'setOf'>;
+/** Two views lie side by side or on top of each other. Three and four are two by two; with three the free quarter shows the map. */
+export type Layout = 'one' | 'side' | 'stack' | 'four';
+export const layout = (n: number): Layout => (n < 2 ? 'one' : n > 2 ? 'four' : save.settings.split);
 /** The keys of one player, shown while the countdown runs. */
-function keyCard(p: number, by: Device, trial: boolean) {
-  const row = (k: HTMLElement[], t: string) => h('div', null, h('span', null, k), h('b', null, t)), K = (a: 'left' | 'right' | 'cast', pad = '', phone = '') => (by === 'keys' ? kbd(keysFor(p, a)[0]) : kbdText(by === 'pad' ? pad : phone));
+function keyCard(p: number, hands: Hands, trial: boolean) {
+  const by = hands.device(p) ?? 'phone', row = (k: HTMLElement[], t: string) => h('div', null, h('span', null, k), h('b', null, t)), K = (a: 'left' | 'right' | 'cast', pad = '', phone = '') => (by === 'keys' ? kbd(keysFor(hands.setOf(p), a)[0]) : kbdText(by === 'pad' ? pad : phone));
   return h('div', { cls: 'card-keys' }, row(by === 'keys' ? [K('left'), K('right')] : [K('left', 'Stick', 'Slide')], 'steer'), trial ? null : row([K('cast', 'X', 'Double tap')], 'cast a spell'));
 }
 const kbdText = (t: string) => h('span', { cls: 'kbd' }, t);
 class Panel {
   el: HTMLElement; rank = h('b'); suf = h('i'); lap = h('span'); clock = h('span'); pic = h('div', { cls: 'pic' }); does = h('b', { cls: 'does' }); msg = h('div', { cls: 'msg' }); big = h('div', { cls: 'big' }); flash = h('div', { cls: 'flash' }); wrong = 0; msgT = 0; private last: Record<string, string> = {}; bar = h('div', { cls: 'charge' }, h('i'));
   card: HTMLElement; private key = h('span', { cls: 'key' });
-  r: Racer; private by: Device[]; constructor(r: Racer, race: Race, by: Device[]) { this.r = r; this.by = by;
-    const trial = race.cfg.mode === 'trial', solo = race.racers.length === 1; this.card = keyCard(r.e.human, by[r.e.human], trial);
+  r: Racer; private hands: Hands; constructor(r: Racer, race: Race, hands: Hands) { this.r = r; this.hands = hands;
+    const trial = race.cfg.mode === 'trial', solo = race.racers.length === 1; this.card = keyCard(r.e.human, hands, trial);
     this.el = h('div', { cls: 'hud', style: { '--me': colorOf(r.e) } }, this.flash, h('div', { cls: 'hud-top' }, h('div', { cls: 'chip' }, this.lap), h('div', { cls: 'chip thin' }, this.clock)), solo ? null : h('div', { cls: 'rank' }, this.rank, this.suf), trial ? null : h('div', { cls: 'spell' }, this.key, this.pic, this.does), this.bar, this.card, this.big, this.msg);
   }
   /** Shows the spell in hand, what it does, and the key that casts it. */
-  hold(s: SpellId | '') { this.does.textContent = s && SPELLS[s].does; this.pic.innerHTML = s && spellSvg(s); const p = this.r.e.human; this.key.replaceChildren(this.by[p] === 'keys' ? kbd(keysFor(p, 'cast')[0]) : kbdText(this.by[p] === 'pad' ? 'X' : 'Double tap')); this.pic.parentElement?.classList.toggle('on', !!s); }
+  hold(s: SpellId | '') { this.does.textContent = s && SPELLS[s].does; this.pic.innerHTML = s && spellSvg(s); const p = this.r.e.human, by = this.hands.device(p); this.key.replaceChildren(by === 'keys' ? kbd(keysFor(this.hands.setOf(p), 'cast')[0]) : kbdText(by === 'pad' ? 'X' : 'Double tap')); this.pic.parentElement?.classList.toggle('on', !!s); }
   put(k: string, v: string, f: (v: string) => void) { if (this.last[k] !== v) { this.last[k] = v; f(v); } }
   say(t: string, cls = '', dur = 1.5) { this.msg.className = 'msg ' + cls; this.msg.textContent = t; void this.msg.offsetWidth; this.msg.classList.add('in'); this.msgT = dur; }
   shout(t: string, cls = '') { this.big.className = 'big ' + cls; this.big.textContent = t; void this.big.offsetWidth; this.big.classList.add('in'); }
@@ -26,9 +32,10 @@ class Panel {
 const BY: Record<string, string> = { tumble: 'Bonked by', spin: 'Spun by', squash: 'Flattened by', duck: 'Quacked by' };
 export class Hud {
   el = h('div', { cls: 'huds' }); panels: Panel[]; map: HTMLCanvasElement; hex = h('div', { cls: 'hexbar' }); private pts: [number, number][] = []; private bg: HTMLCanvasElement; private hexT = h('i'); private lastMap = 0;
-  race: Race; split: 'side' | 'stack'; constructor(race: Race, split: 'side' | 'stack', by: Device[] = ['keys', 'keys']) { this.race = race; this.split = split;
-    this.panels = race.racers.filter(r => r.isHuman).sort((a, b) => a.e.human - b.e.human).map(r => new Panel(r, race, by)); this.el.classList.add(this.panels.length > 1 ? split : 'one'); this.panels.forEach(p => this.el.append(p.el)); if (this.panels.length > 1) this.el.append(h('div', { cls: 'divider' }));
-    this.map = h('canvas', { cls: 'map', width: 260, height: 260 }); this.bg = h('canvas', { width: 260, height: 260 }); this.el.append(this.map, this.hex); this.drawBg();
+  race: Race; layout: Layout; constructor(race: Race, hands: Hands) { this.race = race;
+    this.panels = race.racers.filter(r => r.isHuman).sort((a, b) => a.e.human - b.e.human).map(r => new Panel(r, race, hands)); const n = this.panels.length; this.layout = layout(n); this.el.classList.add(this.layout); if (n === 3) this.el.classList.add('spare'); this.panels.forEach(p => this.el.append(p.el)); if (n > 1) this.el.append(h('div', { cls: 'divider' })); if (n > 2) this.el.append(h('div', { cls: 'divider flat' }));
+    // Drawn on a field of 260 by 260, with twice as many pixels.
+    const field = (cls: string) => { const c = h('canvas', { cls, width: 520, height: 520 }); c.getContext('2d')!.scale(2, 2); return c; }; this.map = field('map'); this.bg = field(''); this.el.append(this.map, this.hex); this.drawBg();
   }
   private drawBg() {
     const t = this.race.track; let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < t.n; i++) { a = Math.min(a, t.P[i * 3]); b = Math.max(b, t.P[i * 3]); c = Math.min(c, t.P[i * 3 + 2]); d = Math.max(d, t.P[i * 3 + 2]); }
@@ -57,6 +64,6 @@ export class Hud {
       if (p.msgT > 0 && (p.msgT -= dt) <= 0) p.msg.classList.remove('in');
     }
     if (race.hex) this.hexT.style.transform = `scaleX(${Math.max(0, race.hex.t / 14)})`;
-    if ((this.lastMap += dt) > 0.05) { this.lastMap = 0; const g = this.map.getContext('2d')!; g.clearRect(0, 0, 260, 260); g.drawImage(this.bg, 0, 0); const n = this.pts.length; for (const r of [...race.racers].sort((a, b) => a.e.human - b.e.human)) { const i = Math.floor((((r.dist % race.L) + race.L) % race.L) / race.track.ds) % n, [x, y] = this.pts[i]; const R = r.isHuman ? 12 : 7; g.fillStyle = colorOf(r.e); g.strokeStyle = '#1a0b2e'; g.lineWidth = 3.5; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.stroke(); if (r.isHuman) { g.fillStyle = '#1a0b2e'; g.font = '800 15px "Bricolage Grotesque"'; g.textAlign = 'center'; g.fillText(String(r.e.human + 1), x, y + 5.5); } } }
+    if ((this.lastMap += dt) > 0.05) { this.lastMap = 0; const g = this.map.getContext('2d')!; g.clearRect(0, 0, 260, 260); g.drawImage(this.bg, 0, 0, 260, 260); const n = this.pts.length; for (const r of [...race.racers].sort((a, b) => a.e.human - b.e.human)) { const i = Math.floor((((r.dist % race.L) + race.L) % race.L) / race.track.ds) % n, [x, y] = this.pts[i]; const big = this.layout === 'four' && this.panels.length > 3 ? 1.5 : 1, R = (r.isHuman ? 12 : 7) * big; g.fillStyle = colorOf(r.e); g.strokeStyle = '#1a0b2e'; g.lineWidth = 3.5; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.stroke(); if (r.isHuman) { g.fillStyle = '#1a0b2e'; g.font = `800 ${15 * big}px "Bricolage Grotesque"`; g.textAlign = 'center'; g.fillText(String(r.e.human + 1), x, y + 5.5 * big); } } }
   }
 }
