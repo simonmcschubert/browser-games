@@ -1,8 +1,9 @@
 // Plays the real game with real key presses. Every part runs in its own browser, all at the same time:
 // node games/polterprix/test/play.mjs [part...] while `npm run dev` runs. SHOTS=folder saves pictures of the phones.
 import { chromium } from 'playwright';
+import { graphics } from '../../../test/graphics.mjs';
 const URL = process.env.URL ?? 'http://localhost:8787/polterprix/', want = process.argv.slice(2); let bad = 0;
-const launch = () => chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const launch = () => chromium.launch({ args: [...graphics, '--autoplay-policy=no-user-gesture-required'] });
 const parts = {
   async keys(p, ok) {
     await p.keyboard.press('ArrowDown'); await p.keyboard.press('Slash'); await p.waitForTimeout(200); ok(await p.evaluate(() => window.game.screen.constructor && !!document.querySelector('.setup')), 'menu opens the selection'); const before = await p.evaluate(() => [...document.querySelectorAll('.sel b')].map(e => e.textContent));

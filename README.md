@@ -23,6 +23,7 @@ node test/site.mjs https://games.simonmcschubert.workers.dev/   # the same check
 ```
 
 The browser checks need Chromium once: `npx playwright install chromium-headless-shell`.
+They draw on the graphics card (Linux, needs a Vulkan driver) or, without one and on GitHub, on the processor. `CI=1` does the same here.
 
 ## Publishing
 
