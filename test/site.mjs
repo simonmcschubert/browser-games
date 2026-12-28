@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { availableParallelism } from 'node:os';
 import { chromium } from 'playwright';
+import { graphics } from './graphics.mjs';
 let url = process.argv[2], server, bad = 0;
 if (!url) {
   // A free port each time, so two checks at once don't end each other.
@@ -15,7 +16,7 @@ if (!url) {
 }
 const games = JSON.parse(readFileSync('games.json', 'utf8')).filter(g => !g.hidden);
 const ok = (part, good, what) => { console.log(`${good ? 'ok  ' : 'FAIL'} ${part}: ${what}`); if (!good) bad++; };
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ args: graphics });
 // The home page has no 3D. Drawn like the games, without a graphics card, it would wait many seconds for them.
 const plain = await chromium.launch();
 // One lost connection is not a broken site.
